@@ -69,6 +69,26 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Note for CC (`HomeScene.ts` / `LabScene.ts`):** Import `addTierCardBorder` and `strengthTierFromLevel` from `@rendering/constants.ts` to reuse the exact Blue/Purple/Red glowing borders on Lab/Home cards, and play `'sellMonster'` via `AudioManager` on sale.
 - **Blocking?** yes (blocks Store/Lab sell-back buttons and tier-3 cap enforcement).
 
+### Store beast stock & storage capacity upgrade (Lv 1 = 3 beasts)
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Add persistent **`storageLevel: number`** (starts at `1`) to `PlayerProfile` (`src/ui/profile/profile.ts`) controlling the maximum beast stock the player can hold.
+  2. **Level 1 storage holds at most 3 beasts.** When stock is full (`totalOwnedBeasts(p) >= storageCapacity(p.storageLevel)`), buying a beast in the Store MUST be blocked (`'storage-full'`) — the player cannot buy any more beasts until they **upgrade storage** (or sell / fuse beasts to free space).
+  3. Add pure profile helpers (`totalOwnedBeasts`, `storageCapacity`, `buyBeastBlock`, `buyBeast`, `upgradeStorage`) spending **Coins** to raise `storageLevel` and expand capacity (e.g., Lv 1 = 3 → Lv 2 = 6 → Lv 3 = 9 → Lv 4 = 12 → Lv 5 = 15…).
+  4. Review `STARTING_COUNT` in `newProfile()` so starting stock respects Level 1 storage capacity (max 3 beasts total at Lv 1, or clearly defines how starter stock interacts with the Lv 1 cap).
+- **Why:** User requested a Store stock / storage limit starting at **3 beasts max at Level 1**, blocking further purchases when full until the player upgrades storage.
+- **Proposed shape:**
+  ```ts
+  export type BuyBlock = 'storage-full' | 'insufficient-coins';
+  export interface PlayerProfile {
+    // ...existing fields
+    readonly coins: number;
+    readonly storageLevel: number; // starts at 1 (max 3 beasts)
+  }
+  ```
+- **Blocking?** yes (blocks Monster Store purchase & storage upgrade flow in Task 06).
+
 ## Done
 
 _None._

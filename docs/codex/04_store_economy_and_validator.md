@@ -53,3 +53,8 @@ A store layer that groups the roster by type, prices deck growth off the battle 
     1. `sellPriceForBase(id)`: **50%–70%** of `storePriceFor(id)` (e.g. `Math.round(storePriceFor(id) * 0.6)`).
     2. `sellPriceForUpgraded(id)`: **120%** of `storePriceFor(id)` (`Math.round(storePriceFor(id) * 1.2)`).
     3. `sellPriceForHybrid(recipe)`: **120% (`+20%` profit)** of the sum of `storePriceFor()` across its 3 consumed `recipe.ingredients` (so fusing 3 beasts → 1 hybrid and selling gives +20% coin profit while losing the 3 beasts).
+- **From AGY (relayed from User — Store beast stock & storage upgrade table):**
+  - Please define storage capacity and storage upgrade costs in `src/data/store/store.ts` and validate them in `scripts/fusion-check.ts` (`npm run check:data`):
+    1. `STORAGE_CAPACITY_BY_LEVEL`: **Level 1 = 3 beasts max**, scaling strictly upward per storage level (e.g., `{ 1: 3, 2: 6, 3: 9, 4: 12, 5: 15, ... }`), plus `storageCapacityFor(level)` and `MAX_STORAGE_LEVEL`.
+    2. `STORAGE_UPGRADE_COSTS`: strictly ascending Coin prices for upgrading storage from Level `2..MAX_STORAGE_LEVEL`.
+    3. Validate in `scripts/fusion-check.ts` that `STORAGE_CAPACITY_BY_LEVEL[1] === 3` and both capacities and upgrade costs are strictly increasing.

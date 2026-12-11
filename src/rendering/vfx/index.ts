@@ -6,6 +6,8 @@ export {
   type FusionRevealOptions,
 } from './FusionRevealVfx.ts';
 export {
+  playStorageFullFeedback,
+  playStorageUpgradeVfx,
   playStorePurchaseVfx,
   type StorePurchaseVfxHandle,
   type StorePurchaseVfxOptions,

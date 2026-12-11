@@ -52,7 +52,7 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 
 - **OC (Tasks 05 & 06):**
   - **Monster Lab:** Pass `previewFusion(FUSION_RECIPES, picks)` straight into `playFusionRevealFromPreview(scene, preview, MONSTER_CATALOG, { audio })` from `@rendering/vfx/index.ts` (or call `battleScene.triggerFusionReveal(recipe)`). It validates `preview.recipe` and `preview.consumed.length === 3` before firing `fusionStart` / `fusionReveal`.
-  - **Monster Store:** Call `playStorePurchaseVfx(scene, monster, { audio })` from `@rendering/vfx/index.ts` for Store unlocks (distinct `popUp` + `storePurchase` chime, separate from 3-monster Lab fusions).
+  - **Monster Store:** Call `playStorePurchaseVfx(scene, monster, { audio })` from `@rendering/vfx/index.ts` for Store unlocks (distinct `popUp` + `storePurchase` chime, separate from 3-monster Lab fusions), `playStorageUpgradeVfx(scene, newLevel, newCapacity, { audio })` on storage upgrades (`storageUpgraded` cue), and `playStorageFullFeedback(scene, currentCount, maxCapacity, { audio })` when a purchase is blocked because storage is full (e.g. `3 / 3` at Level 1).
   - Import `AudioManager` from `@audio/index.ts` (or use `battleScene.getAudio()`) to wire mute/volume UI or play `storePurchase` / `fusionStart` / `fusionReveal` / `actionRejected` cues.
   - Pass `showPlaytestControls: false` in `BattleSceneData` once the real HUD & Deck mount; `[F]` fusion preview and `[M]` mute hotkeys are gated behind that flag.
 - **Codex (Task 03):**

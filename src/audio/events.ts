@@ -30,6 +30,7 @@ export type AudioCue =
   | 'actionRejected'
   | 'storePurchase'
   | 'sellMonster'
+  | 'storageUpgraded'
   | 'fusionStart'
   | 'fusionReveal';
 
@@ -44,6 +45,8 @@ export interface AudioEventContext {
   readonly tier?: number;
   readonly waveKind?: WaveKind;
   readonly damage?: number;
+  readonly storageLevel?: number;
+  readonly capacity?: number;
 }
 
 export interface AudioCuePayload {
