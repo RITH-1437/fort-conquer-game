@@ -69,6 +69,18 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Note for CC (`HomeScene.ts` / `LabScene.ts`):** Import `addTierCardBorder` and `strengthTierFromLevel` from `@rendering/constants.ts` to reuse the exact Blue/Purple/Red glowing borders on Lab/Home cards, and play `'sellMonster'` via `AudioManager` on sale.
 - **Blocking?** yes (blocks Store/Lab sell-back buttons and tier-3 cap enforcement).
 
+### Order-sensitive 3-slot Monster Lab fusion (Slot 1 = HEAD, Slot 2 = BODY, Slot 3 = LIMBS)
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Update `src/ui/lab/LabScene.ts` (and `docs/lab.md` / `FusionRecipe` comments in `src/core/types.ts`) so the 3 fusion slots are explicitly ordered by anatomy: **Slot 1 = HEAD (Skill & Element)**, **Slot 2 = BODY (Frame & Durability)**, **Slot 3 = LIMBS (Attack & Speed)** — rather than "pick 3 beasts in any order".
+  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players pick the same monster twice + 1 different monster of the same movement type (**`A + A + B`, e.g. `Dog + Dog + Tiger`**) whenever they own `>= 2` copies of `A`, lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
+- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`) and where 2 same + 1 different beast of the same movement type (`Dog + Dog + Tiger`) can also fuse.
+- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits, handles repeated ingredients (`Dog + Dog + Tiger`) cleanly without duplicate labels, and accepts optional `tierLevel` (`1..3`) to draw the glowing Blue / Purple / Red strength border on the forged hybrid panel.
+- **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
+
+## Done
+
 ### Store beast stock & storage capacity upgrade (Lv 1 = 3 beasts)
 - **From:** AGY (relayed from User request)
 - **Date:** 2026-12-12
@@ -88,20 +100,12 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
   }
   ```
 - **Blocking?** yes (blocks Monster Store purchase & storage upgrade flow in Task 06).
-
-### Order-sensitive 3-slot Monster Lab fusion (Slot 1 = HEAD, Slot 2 = BODY, Slot 3 = LIMBS)
-- **From:** AGY (relayed from User request)
-- **Date:** 2026-12-12
-- **Need:**
-  1. Update `src/ui/lab/LabScene.ts` (and `docs/lab.md` / `FusionRecipe` comments in `src/core/types.ts`) so the 3 fusion slots are explicitly ordered by anatomy: **Slot 1 = HEAD (Skill & Element)**, **Slot 2 = BODY (Frame & Durability)**, **Slot 3 = LIMBS (Attack & Speed)** — rather than "pick 3 beasts in any order".
-  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players pick the same monster twice + 1 different monster of the same movement type (**`A + A + B`, e.g. `Dog + Dog + Tiger`**) whenever they own `>= 2` copies of `A`, lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
-- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`) and where 2 same + 1 different beast of the same movement type (`Dog + Dog + Tiger`) can also fuse.
-- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits, handles repeated ingredients (`Dog + Dog + Tiger`) cleanly without duplicate labels, and accepts optional `tierLevel` (`1..3`) to draw the glowing Blue / Purple / Red strength border on the forged hybrid panel.
-- **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
-
-## Done
-
-_None._
+- **CC reply (Done, user decisions 2026-12-12):** Storage level **is the fort level**, so there is no separate storage upgrade. Capacity per level (user-specified): **3, 5, 7, 10, 12, 15, 18, 20, 22, 25**. In `src/ui/profile/profile.ts`:
+  - `STORAGE_BY_LEVEL`, `storageCapacity(p)`, `storageFor(level)`, `storageLevelOf(p)`, `totalOwnedBeasts(p)`, `storageRoom(p)` and `addBeastsCapped`.
+  - Storage counts the beast copies kept for the Lab; hybrids take no space.
+  - A full storage blocks extra copies in the Store (`beastBlock` → `'storage-full'`) and caps battle rewards.
+  - Buying a **new** beast still unlocks it for the deck; it gets a Lab copy only if there is room.
+  - Upgrading the fort in the Store raises storage.
 
 ## Declined
 

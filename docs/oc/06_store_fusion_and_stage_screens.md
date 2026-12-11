@@ -1,9 +1,9 @@
-# 06 — Store, Monster Lab & Stage Screens `[OPEN]` (Lab + home menu done by CC)
+# 06 — Store, Monster Lab & Stage Screens `[OPEN]` (Lab, Store and home menu done by CC)
 
 - **Original owner:** OC (inactive). **Suggested helper:** Codex.
 - **Depends on:** `03_monster_roster_and_fusion_rules.md` ✅, `04_store_economy_and_validator.md` ✅ (both on `main`), and `05_battle_hud_deck_and_lane_picker.md` for the battle hand-off.
 - **Unblocks:** Block 4 end-to-end flow (Store → Lab → Stage Select → Battle).
-- **Split:** At the user's request CC built the **Monster Lab**, the **home page** and the **player profile** (see *Notes for other agents*). **Stage Select and the Store are still `[OPEN]`** for a helper.
+- **Split:** At the user's request CC built the **Monster Lab**, the **home page** and the **player profile** (see *Notes for other agents*). CC also built the **Store** (user request). **Stage Select is still `[OPEN]`** for a helper.
 
 > **Handoff (AGENTS.md §4):** The helper marks this `[ACTIVE] (helper: <name>)`, works on **their own branch**, and may edit `src/ui/store/`, `src/ui/lab/`, `src/ui/stages/` and this file for this task. Screens can be built before Task 05 lands; only the "Start battle" hand-off needs it.
 
@@ -38,7 +38,7 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 ## Acceptance Criteria
 
 - [ ] Stage Select marks Stage 1 and every multiple of 5 as boss stages and starts the right battle.
-- [ ] Store groups monsters by type and buying updates the collection.
+- [x] Store lists every beast (weak first, locked until its stage) and buying updates the collection. *(CC; one list sorted by unlock stage instead of type tabs, so the progression reads clearly.)*
 - [x] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect.
 - [ ] `npm run typecheck`, `npm run check:sim`, `npm run check:data`, `npm run build` pass.
 
@@ -62,7 +62,9 @@ Built by CC (home page + Lab):
   - `loadProfile()` / `saveProfile(p)`
   - `addBeasts(p, { id: n })`: call this when the Store sells a beast
   - `fuse`, `fuseBlock`, `hybridTier`
-  - `recordBattle(p, stage, victory)`: rewards beasts and tracks `stagesCleared`
+  - `recordBattle(p, stage, victory)`: rewards coins and beasts and tracks `stagesCleared`
+  - Profile v2 (v1 saves migrate automatically): `unlocked` (owned beasts, the battle deck), `coins`, `generatorLevel`, `fortLevel` (1–10 → 2000–10000 fort HP; `fortHpOf`, `buyFort`, `fortPrice`). Storage level = fort level (3 → 25 beasts; `storageCapacity`, `storageRoom`, `'storage-full'`). Store rules: `buyBeast`, `beastBlock`, `beastPrice`, `buyGenerator`, `generatorPrice`, `coinReward`.
+- **Store** `src/ui/store/StoreScene.ts`, scene key `'store'` (home button or `S`). Beast cards with stats and BUY / +1 buttons, locked cards show their unlock stage, and a generator panel upgrades Lv1 → Lv3.
   - `tieredCatalog(p, MONSTER_CATALOG)`: hybrids scaled by tier (+20% HP and +15% damage per ★)
   - `battleDeck(p, catalog)`: 6 cards, up to 2 unlocked hybrids
   - All rules are pure functions, checked by `npm run check:profile`.

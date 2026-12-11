@@ -225,6 +225,11 @@ export interface BattleConfig {
   /** Points stop accumulating at this cap. */
   readonly pointCap: number;
   readonly generatorUpgradeCosts: GeneratorUpgradeCosts;
+  /**
+   * Generator level the battle starts at (default 1). Set from the player's
+   * Store upgrades; the in-battle upgrade can still raise it further.
+   */
+  readonly startingGeneratorLevel?: GeneratorLevel;
   /** Max active units per side per lane. */
   readonly unitCapPerLane: number;
   /** Max active units per side across all lanes. */
