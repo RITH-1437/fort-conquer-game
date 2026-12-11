@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { AnatomyPart, FusionRecipe, MonsterCatalog, MonsterDef } from '@core/types.ts';
+import type { FusionPreview } from '@data/fusion/matcher.ts';
 import { elementCss, elementHex } from '@rendering/constants.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 
@@ -355,4 +356,20 @@ export const playFusionReveal = (
   });
 
   return { dismiss };
+};
+
+/**
+ * Convenience adapter for OC's Monster Lab (Task 06): triggers the 3-monster
+ * fusion reveal directly from a `FusionPreview` returned by `previewFusion()`.
+ * Returns `null` without playing VFX when the preview has no valid recipe or
+ * fewer than 3 consumed ingredients.
+ */
+export const playFusionRevealFromPreview = (
+  scene: Phaser.Scene,
+  preview: FusionPreview,
+  catalog: MonsterCatalog,
+  options: FusionRevealOptions = {},
+): FusionRevealHandle | null => {
+  if (!preview.recipe || preview.consumed.length !== 3) return null;
+  return playFusionReveal(scene, preview.recipe, catalog, options);
 };
