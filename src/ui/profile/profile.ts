@@ -12,13 +12,22 @@
  * - The first fusion unlocks the hybrid at tier 1; fusing the same recipe
  *   again upgrades it (+1 tier, up to MAX_HYBRID_TIER).
  * - Higher tiers make the hybrid stronger in battle (tieredCatalog).
- * - Winning stages earns more beasts to keep fusing.
+ * - Winning stages earns coins and more beasts to keep fusing.
+ *
+ * Store loop:
+ * - A new player owns only the Dog.
+ * - Coins from battles buy new beasts (each unlocks at a stage, weak beasts
+ *   first: see src/data/monsters/unlocks.ts), extra Lab copies, and
+ *   generator upgrades. Battles start at the bought generator level.
  */
-import type { FusionRecipe, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
+import type { FusionRecipe, GeneratorLevel, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
+import { GENERATOR_RATES, MAX_GENERATOR_LEVEL } from '../../core/types.ts';
 import { MAX_STAGE } from '../../core/waves/worlds.ts';
 import { BASE_MONSTERS } from '../../data/monsters/base.ts';
+import { STARTER_BEASTS, storeUnlockStage } from '../../data/monsters/unlocks.ts';
+import { storePriceFor } from '../../data/store/store.ts';
 
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 export const MAX_HYBRID_TIER = 5;
 /** Battle deck size (keys Q W E R T Y). */
 export const DECK_SIZE = 6;
@@ -26,8 +35,10 @@ export const DECK_SIZE = 6;
 export const MAX_HYBRIDS_IN_DECK = 2;
 
 const STORAGE_KEY = 'fort-conquer.profile';
-/** Each beast you start with this many of. */
+/** Copies of each starter beast a new player gets for the Lab. */
 const STARTING_COUNT = 3;
+/** Coin price of each generator upgrade bought in the Store. */
+export const GENERATOR_COIN_PRICES: Readonly<Record<2 | 3, number>> = { 2: 30, 3: 80 };
 
 export interface PlayerProfile {
   readonly version: typeof PROFILE_VERSION;
@@ -37,13 +48,22 @@ export interface PlayerProfile {
   readonly hybrids: Readonly<Record<MonsterId, number>>;
   /** Highest stage won (0 = none). */
   readonly stagesCleared: number;
+  /** Base beasts the player owns (bought in the Store); only these join the battle deck. */
+  readonly unlocked: readonly MonsterId[];
+  /** Store currency, earned from battles. */
+  readonly coins: number;
+  /** Generator level every battle starts at (Store upgrade). */
+  readonly generatorLevel: GeneratorLevel;
 }
 
 export const newProfile = (): PlayerProfile => ({
   version: PROFILE_VERSION,
-  beasts: Object.fromEntries(BASE_MONSTERS.map((m) => [m.id, STARTING_COUNT])),
+  beasts: Object.fromEntries(STARTER_BEASTS.map((id) => [id, STARTING_COUNT])),
   hybrids: {},
   stagesCleared: 0,
+  unlocked: [...STARTER_BEASTS],
+  coins: 0,
+  generatorLevel: 1,
 });
 
 /** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
@@ -92,22 +112,81 @@ export const addBeasts = (p: PlayerProfile, gains: Readonly<Record<MonsterId, nu
   return { ...p, beasts };
 };
 
-/**
- * Beasts earned after a battle.
- * Victory: +1 of every base beast (+1 more on boss stages).
- * Defeat: +1 of the two cheapest beasts, so the player can still progress.
- */
-export const battleReward = (stage: number, victory: boolean): Record<MonsterId, number> => {
-  const byCost = [...BASE_MONSTERS].sort((a, b) => a.cost - b.cost);
-  if (!victory) return Object.fromEntries(byCost.slice(0, 2).map((m) => [m.id, 1]));
+export const isUnlocked = (p: PlayerProfile, id: MonsterId): boolean => p.unlocked.includes(id);
+
+/** Owned base beasts, cheapest first. */
+export const unlockedBeasts = (p: PlayerProfile): MonsterDef[] =>
+  BASE_MONSTERS.filter((m) => isUnlocked(p, m.id)).sort((a, b) => a.cost - b.cost);
+
+/** Coins earned for a battle: wins pay more on later and boss stages. */
+export const coinReward = (stage: number, victory: boolean): number => {
+  if (!victory) return 4;
   const boss = stage === 1 || stage % 5 === 0;
-  return Object.fromEntries(BASE_MONSTERS.map((m) => [m.id, boss ? 2 : 1]));
+  return (10 + 2 * stage) * (boss ? 2 : 1) - (stage === 1 ? 12 : 0);
 };
 
-/** Applies a finished battle to the profile. */
+/**
+ * Beasts earned after a battle (Lab copies of beasts you own).
+ * Victory: +1 of every owned beast (+1 more on boss stages).
+ * Defeat: +1 of your cheapest beast, so the player can still progress.
+ */
+export const battleReward = (p: PlayerProfile, stage: number, victory: boolean): Record<MonsterId, number> => {
+  const owned = unlockedBeasts(p);
+  if (!victory) return owned.length > 0 ? { [owned[0]!.id]: 1 } : {};
+  const boss = stage === 1 || stage % 5 === 0;
+  return Object.fromEntries(owned.map((m) => [m.id, boss ? 2 : 1]));
+};
+
+/** Applies a finished battle to the profile: coins, beasts and (on a win) progress. */
 export const recordBattle = (p: PlayerProfile, stage: number, victory: boolean): PlayerProfile => {
-  const rewarded = addBeasts(p, battleReward(stage, victory));
+  const rewarded = { ...addBeasts(p, battleReward(p, stage, victory)), coins: p.coins + coinReward(stage, victory) };
   return victory ? { ...rewarded, stagesCleared: Math.max(p.stagesCleared, stage) } : rewarded;
+};
+
+// ---------------------------------------------------------------------------
+// Store
+// ---------------------------------------------------------------------------
+
+export type StoreBlock = 'locked' | 'coins' | 'max';
+
+/** Price of a new beast, or of one more Lab copy of a beast you already own (half price). */
+export const beastPrice = (p: PlayerProfile, id: MonsterId): number =>
+  isUnlocked(p, id) ? Math.ceil(storePriceFor(id) / 2) : storePriceFor(id);
+
+/** Why a beast can't be bought now, or null. Beasts appear in the Store at their unlock stage. */
+export const beastBlock = (p: PlayerProfile, id: MonsterId): StoreBlock | null => {
+  if (storeUnlockStage(id) > nextStage(p)) return 'locked';
+  if (p.coins < beastPrice(p, id)) return 'coins';
+  return null;
+};
+
+/** Buys a beast: the first purchase adds it to your deck; every purchase adds a Lab copy. */
+export const buyBeast = (p: PlayerProfile, id: MonsterId): PlayerProfile => {
+  if (beastBlock(p, id)) return p;
+  return {
+    ...addBeasts(p, { [id]: 1 }),
+    coins: p.coins - beastPrice(p, id),
+    unlocked: isUnlocked(p, id) ? p.unlocked : [...p.unlocked, id],
+  };
+};
+
+/** Coin price of the next generator level, or null at max. */
+export const generatorPrice = (p: PlayerProfile): number | null =>
+  p.generatorLevel >= MAX_GENERATOR_LEVEL ? null : GENERATOR_COIN_PRICES[(p.generatorLevel + 1) as 2 | 3];
+
+export const generatorBlock = (p: PlayerProfile): StoreBlock | null => {
+  const price = generatorPrice(p);
+  if (price === null) return 'max';
+  return p.coins < price ? 'coins' : null;
+};
+
+/** Points per second at the profile's generator level. */
+export const generatorRateOf = (p: PlayerProfile): number => GENERATOR_RATES[p.generatorLevel];
+
+export const buyGenerator = (p: PlayerProfile): PlayerProfile => {
+  const price = generatorPrice(p);
+  if (price === null || generatorBlock(p)) return p;
+  return { ...p, coins: p.coins - price, generatorLevel: (p.generatorLevel + 1) as GeneratorLevel };
 };
 
 /** Stat multiplier for a hybrid tier: +20% HP and +15% damage per tier above 1. */
@@ -138,17 +217,20 @@ export const tieredCatalog = (p: PlayerProfile, catalog: MonsterCatalog): Monste
   return out;
 };
 
-/** Battle deck: up to 2 unlocked hybrids (highest tier first), filled with the cheapest base beasts. */
+/**
+ * Battle deck: up to 2 unlocked hybrids (highest tier first), then the beasts
+ * you own. If you own more than fit, the cheapest stays and the rest are the
+ * strongest.
+ */
 export const battleDeck = (p: PlayerProfile, catalog: MonsterCatalog): MonsterId[] => {
   const hybrids = Object.entries(p.hybrids)
     .filter(([id, tier]) => tier > 0 && catalog[id])
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, MAX_HYBRIDS_IN_DECK)
     .map(([id]) => id);
-  const base = [...BASE_MONSTERS]
-    .sort((a, b) => a.cost - b.cost)
-    .slice(0, DECK_SIZE - hybrids.length)
-    .map((m) => m.id);
+  const owned = unlockedBeasts(p).map((m) => m.id);
+  const slots = DECK_SIZE - hybrids.length;
+  const base = owned.length <= slots ? owned : [owned[0]!, ...owned.slice(owned.length - (slots - 1))];
   return [...base, ...hybrids];
 };
 
@@ -160,7 +242,7 @@ const isProfile = (v: unknown): v is PlayerProfile => {
   if (!v || typeof v !== 'object') return false;
   const p = v as Partial<PlayerProfile>;
   return (
-    p.version === PROFILE_VERSION &&
+    (p.version === PROFILE_VERSION || p.version === (1 as number)) &&
     typeof p.stagesCleared === 'number' &&
     typeof p.beasts === 'object' &&
     p.beasts !== null &&
@@ -176,12 +258,28 @@ export const loadProfile = (): PlayerProfile => {
     if (!raw) return newProfile();
     const parsed: unknown = JSON.parse(raw);
     if (!isProfile(parsed)) return newProfile();
-    // Make sure newly added base beasts exist in older saves.
-    return { ...parsed, beasts: { ...newProfile().beasts, ...parsed.beasts } };
+    if ((parsed.version as number) === 1) return migrateV1(parsed);
+    return {
+      ...parsed,
+      unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_BEASTS],
+      coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
+      generatorLevel: [1, 2, 3].includes(parsed.generatorLevel) ? parsed.generatorLevel : 1,
+    };
   } catch {
     return newProfile();
   }
 };
+
+/** Version 1 saves (before the Store) owned all six original beasts: keep them, start with no coins. */
+const migrateV1 = (old: PlayerProfile): PlayerProfile => ({
+  version: PROFILE_VERSION,
+  beasts: old.beasts,
+  hybrids: old.hybrids,
+  stagesCleared: old.stagesCleared,
+  unlocked: ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon'],
+  coins: 0,
+  generatorLevel: 1,
+});
 
 export const saveProfile = (p: PlayerProfile): void => {
   try {

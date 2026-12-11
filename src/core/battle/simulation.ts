@@ -52,7 +52,7 @@ export const createBattle = (config: BattleConfig): BattleState => ({
     player: { hp: config.playerFortHp, maxHp: config.playerFortHp },
     enemy: { hp: config.enemyFortHp, maxHp: config.enemyFortHp },
   },
-  economy: { points: config.startingPoints, generatorLevel: 1 },
+  economy: { points: config.startingPoints, generatorLevel: config.startingGeneratorLevel ?? 1 },
   cardReadyAtMs: {},
   waves: null,
   outcome: 'ongoing',

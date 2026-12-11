@@ -244,36 +244,26 @@ export class LabScene extends Phaser.Scene {
   }
 
   private drawBeasts(): void {
+    // 10 beasts: 2 columns × 5 rows of compact cards. Full stats are in the hover sheet.
     BASE_MONSTERS.forEach((m, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = 46 + col * 190;
-      const y = 150 + row * 170;
+      const y = 140 + row * 108;
       const have = this.available(m.id);
+      const color = hex(elementColor(m.element));
 
-      const card = this.add
-        .rectangle(x + 87, y + 75, 174, 150, C.slot)
-        .setStrokeStyle(2, hex(elementColor(m.element)), have > 0 ? 0.9 : 0.25);
+      const card = this.add.rectangle(x + 87, y + 50, 174, 100, C.slot).setStrokeStyle(2, color, have > 0 ? 0.9 : 0.25);
       this.dynamic.add(card);
-      this.dynamic.add(this.add.rectangle(x + 87, y + 6, 174, 10, hex(elementColor(m.element)), have > 0 ? 0.9 : 0.3));
+      this.dynamic.add(this.add.rectangle(x + 87, y + 3, 174, 6, color, have > 0 ? 0.9 : 0.3));
+      this.portrait(x + 42, y + 50, m.id, 74, 54, have > 0 ? 1 : 0.35);
 
-      this.portrait(x + 87, y + 38, m.id, 150, 46, have > 0 ? 1 : 0.35);
-      this.text(x + 87, y + 62, m.name, have > 0 ? C.text : C.muted, 13, true).setOrigin(0.5, 0);
       const st = monsterStats(m);
-      const rows: readonly [string, string | number, string, string | number][] = [
-        ['HP', st.durability, 'DMG', st.damage],
-        [m.movement === 'fly' ? 'FLY' : 'WALK', st.speed, 'ATK', `${st.attackSpeed}/s`],
-        ['FORT', st.fortDamage, 'RNG', st.range],
-      ];
-      rows.forEach(([a, av, b, bv], k) => {
-        const ry = y + 80 + k * 16;
-        this.text(x + 12, ry, a, C.muted, 11);
-        this.text(x + 82, ry, String(av), C.text, 12, true).setOrigin(1, 0);
-        this.text(x + 96, ry, b, C.muted, 11);
-        this.text(x + 162, ry, String(bv), C.text, 12, true).setOrigin(1, 0);
-      });
-      this.text(x + 12, y + 130, `cost ${st.cost}`, C.gold, 12, true);
-      this.text(x + 162, y + 128, `× ${have}`, have > 0 ? C.good : C.bad, 14, true).setOrigin(1, 0);
+      this.text(x + 86, y + 12, this.nameOf(m.id).split(' ').pop() ?? m.id, have > 0 ? C.text : C.muted, 13, true);
+      this.text(x + 86, y + 32, `HP ${st.durability} · DMG ${st.damage}`, C.text, 11);
+      this.text(x + 86, y + 48, `${m.movement.toUpperCase()} ${st.speed} · ${st.attackSpeed}/s`, C.muted, 11);
+      this.text(x + 86, y + 66, `cost ${st.cost}`, C.gold, 11, true);
+      this.text(x + 164, y + 74, `× ${have}`, have > 0 ? C.good : C.bad, 14, true).setOrigin(1, 0);
 
       card.setInteractive({ useHandCursor: have > 0 });
       card.on('pointerover', () => this.showTip(m, 440, y - 10));
@@ -423,58 +413,40 @@ export class LabScene extends Phaser.Scene {
   }
 
   private drawRecipes(): void {
+    // Compact cards: beast + beast + beast = hybrid, as pictures. Hover for the hybrid's stats.
     FUSION_RECIPES.forEach((recipe, i) => {
       const x = 866;
-      const y = 145 + i * 132;
+      const y = 140 + i * 90;
       const tier = hybridTier(this.profile, recipe.result);
-      const ready = !fuseBlock(this.profile, recipe);
+      const block = fuseBlock(this.profile, recipe);
       const result = this.def(recipe.result);
 
       const card = this.add
-        .rectangle(x + 184, y + 58, 368, 120, C.slot)
-        .setStrokeStyle(2, ready ? 0x15803d : 0x334155);
+        .rectangle(x + 184, y + 42, 368, 84, C.slot)
+        .setStrokeStyle(2, block === null ? 0x15803d : 0x334155);
       this.dynamic.add(card);
       card.setInteractive({ useHandCursor: true });
       card.on('pointerdown', () => this.loadRecipe(recipe));
       if (result) {
-        card.on('pointerover', () => this.showTip(result, 540, y - 20, Math.max(1, tier)));
+        card.on('pointerover', () => this.showTip(result, 540, y - 40, Math.max(1, tier)));
         card.on('pointerout', () => this.hideTip());
+        this.dynamic.add(this.add.rectangle(x + 4, y + 42, 5, 84, hex(elementColor(result.element))));
       }
+      this.text(x + 16, y + 6, result?.name ?? recipe.result, C.text, 14, true);
+      const status =
+        tier >= MAX_HYBRID_TIER ? `★${tier} MAX` : tier > 0 ? `★${tier}` : block === null ? 'READY' : block === 'mixed-movement' ? 'LOCKED' : 'NEW';
+      this.text(x + 356, y + 7, status, tier > 0 ? C.gold : block === null ? C.good : C.muted, 12, true).setOrigin(1, 0);
 
-      if (result) this.dynamic.add(this.add.rectangle(x + 6, y + 58, 6, 120, hex(elementColor(result.element))));
-      this.text(x + 20, y + 10, result?.name ?? recipe.result, C.text, 17, true);
-      this.text(
-        x + 352,
-        y + 12,
-        tier === 0 ? 'LOCKED' : `★${tier}${tier >= MAX_HYBRID_TIER ? ' MAX' : ''}`,
-        tier === 0 ? C.muted : C.gold,
-        15,
-        true,
-      ).setOrigin(1, 0);
-
-      // Ingredient + ingredient + ingredient = hybrid, as pictures.
       recipe.ingredients.forEach((id, j) => {
-        const cx = x + 46 + j * 62;
+        const cx = x + 40 + j * 58;
         const have = ownedCount(this.profile, id);
-        this.portrait(cx, y + 50, id, 56, 34);
-        this.text(cx, y + 70, `${this.nameOf(id).split(' ').pop() ?? id} ${have}`, have > 0 ? C.good : C.bad, 11).setOrigin(0.5, 0);
-        if (j < 2) this.text(cx + 31, y + 42, '+', C.muted, 14, true).setOrigin(0.5, 0);
+        this.portrait(cx, y + 46, id, 50, 30);
+        this.text(cx, y + 64, `${this.nameOf(id).split(' ').pop() ?? id} ${have}`, have > 0 ? C.good : C.bad, 10).setOrigin(0.5, 0);
+        if (j < 2) this.text(cx + 29, y + 38, '+', C.muted, 12, true).setOrigin(0.5, 0);
       });
-      this.text(x + 222, y + 42, '=', C.gold, 18, true).setOrigin(0.5, 0);
-      this.portrait(x + 296, y + 68, recipe.result, 118, 66, tier === 0 ? 0.85 : 1);
-      this.text(x + 20, y + 92, ready
-          ? 'Ready — click to load'
-          : fuseBlock(this.profile, recipe) === 'mixed-movement'
-            ? 'Locked: mixes walk + fly'
-            : tier >= MAX_HYBRID_TIER
-              ? 'Max tier reached'
-              : 'Need more beasts',
-        ready ? C.good : fuseBlock(this.profile, recipe) === 'mixed-movement' ? C.bad : C.muted,
-        12,
-      );
+      this.text(x + 204, y + 36, '=', C.gold, 16, true).setOrigin(0.5, 0);
+      this.portrait(x + 292, y + 50, recipe.result, 112, 50, tier === 0 ? 0.85 : 1);
     });
-
-    const totalOwned = BASE_MONSTERS.reduce((n, m) => n + ownedCount(this.profile, m.id), 0);
-    this.text(866, 672, `Beasts owned: ${totalOwned} · win battles to earn more`, C.muted, 13);
   }
+
 }

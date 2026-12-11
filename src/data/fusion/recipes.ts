@@ -1,6 +1,9 @@
 /**
  * Fusion recipes (Task 03). Owner: Codex.
  *
+ * Rules (user decisions): every recipe uses 3 beasts of ONE movement type
+ * (all walk or all fly); the same beast may appear more than once.
+ *
  * Matching is multiset-based, so slot order never matters: Tiger + Lion + Dog
  * and Dog + Tiger + Lion are the same recipe (docs/lab.md §3).
  *
@@ -27,16 +30,30 @@ export const seraphicDragonRecipe: FusionRecipe = {
 
 export const galeWardenRecipe: FusionRecipe = {
   id: 'galeWarden',
-  ingredients: ['falcon', 'angel', 'dog'],
+  ingredients: ['falcon', 'falcon', 'angel'],
   result: 'galeWarden',
   anatomy: { head: 'angel', body: 'angel', limbs: 'falcon' },
 };
 
 export const ironGaleRecipe: FusionRecipe = {
   id: 'ironGale',
-  ingredients: ['tiger', 'falcon', 'dog'],
+  ingredients: ['tiger', 'tiger', 'dog'],
   result: 'ironGale',
-  anatomy: { head: 'falcon', body: 'tiger', limbs: 'falcon' },
+  anatomy: { head: 'tiger', body: 'tiger', limbs: 'dog' },
+};
+
+export const titanBruteRecipe: FusionRecipe = {
+  id: 'titanBrute',
+  ingredients: ['gorilla', 'boar', 'tiger'],
+  result: 'titanBrute',
+  anatomy: { head: 'gorilla', body: 'gorilla', limbs: 'boar' },
+};
+
+export const stormPhoenixRecipe: FusionRecipe = {
+  id: 'stormPhoenix',
+  ingredients: ['phoenix', 'bat', 'falcon'],
+  result: 'stormPhoenix',
+  anatomy: { head: 'phoenix', body: 'phoenix', limbs: 'bat' },
 };
 
 export const FUSION_RECIPES: readonly FusionRecipe[] = [
@@ -44,4 +61,6 @@ export const FUSION_RECIPES: readonly FusionRecipe[] = [
   seraphicDragonRecipe,
   galeWardenRecipe,
   ironGaleRecipe,
+  titanBruteRecipe,
+  stormPhoenixRecipe,
 ];

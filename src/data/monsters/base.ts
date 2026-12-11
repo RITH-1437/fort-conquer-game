@@ -1,8 +1,9 @@
 /**
  * Base monster roster (Task 03). Owner: Codex.
  *
- * These six monsters are the foundation: Dog (2), Tiger (5), Lion (6),
- * Falcon, Angel and Dragon. All costs are derived from the statline
+ * Ten base monsters: walkers Dog (2), Boar (4), Tiger (5), Lion (6),
+ * Gorilla (6); fliers Bat (3), Falcon, Angel, Phoenix and Dragon.
+ * Boar, Gorilla, Bat and Phoenix were added by CC at the user's request. All costs are derived from the statline
  * via src/data/fusion/cost.ts; the anchors in that file must reproduce.
  */
 import type { MonsterCatalog, MonsterDef } from '../../core/types.ts';
@@ -113,6 +114,72 @@ const base: readonly MonsterDef[] = [
       id: 'seraphicBreath',
       name: 'Seraphic Breath',
       description: 'A radiant-edged fire breath that sears the lane.',
+      element: 'fire',
+    },
+  },
+  // Boar — fast, cheap ground charger. Cost 4. (Added by CC.)
+  {
+    id: 'boar',
+    name: 'Tusk Boar',
+    type: 'Beast',
+    role: 'Charger',
+    movement: 'walk',
+    durability: 40,
+    speed: 0.11,
+    attack: { damage: 5, range: 0.03, intervalMs: 700, targets: ['ground'] },
+    breachDamage: 15,
+    cost: 4,
+    summonCooldownMs: 1700,
+    element: 'physical',
+  },
+  // Gorilla — heavy ground brawler. Cost 6. (Added by CC.)
+  {
+    id: 'gorilla',
+    name: 'Stonefist Gorilla',
+    type: 'Beast',
+    role: 'Brawler',
+    movement: 'walk',
+    durability: 70,
+    speed: 0.09,
+    attack: { damage: 12, range: 0.03, intervalMs: 900, targets: ['ground'] },
+    breachDamage: 30,
+    cost: 6,
+    summonCooldownMs: 2600,
+    element: 'physical',
+  },
+  // Bat — cheapest flier, quick harrier. Cost 3. (Added by CC.)
+  {
+    id: 'bat',
+    name: 'Dusk Bat',
+    type: 'Avian',
+    role: 'Harrier',
+    movement: 'fly',
+    durability: 18,
+    speed: 0.16,
+    attack: { damage: 3, range: 0.05, intervalMs: 500, targets: ['air', 'ground'] },
+    breachDamage: 12,
+    cost: 3,
+    summonCooldownMs: 1300,
+    element: 'wind',
+  },
+  // Phoenix — fire flier with a skill. Cost 7. (Added by CC.)
+  {
+    id: 'phoenix',
+    name: 'Ember Phoenix',
+    type: 'Avian',
+    role: 'Firebird',
+    movement: 'fly',
+    durability: 45,
+    speed: 0.13,
+    attack: { damage: 9, range: 0.09, intervalMs: 750, targets: ['air', 'ground'] },
+    breachDamage: 35,
+    cost: 7,
+    summonCooldownMs: 2800,
+    element: 'fire',
+    skill: {
+      id: 'rebirthFlame',
+      name: 'Rebirth Flame',
+      description: 'A burst of fire that flares as the phoenix dives.',
       element: 'fire',
     },
   },

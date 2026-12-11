@@ -1,0 +1,252 @@
+import Phaser from 'phaser';
+import type { MonsterDef } from '@core/types.ts';
+import { BASE_MONSTERS } from '@data/monsters/base.ts';
+import { elementColor } from '@data/monsters/elements.ts';
+import { storeUnlockStage } from '@data/monsters/unlocks.ts';
+import { stageLabel } from '@core/waves/worlds.ts';
+import { preloadMonsterSprites } from '@rendering/entities/index.ts';
+import { addPortrait } from '@ui/common/portrait.ts';
+import { monsterStats } from '@ui/lab/monsterStats.ts';
+import {
+  beastBlock,
+  beastPrice,
+  buyBeast,
+  buyGenerator,
+  generatorBlock,
+  generatorPrice,
+  generatorRateOf,
+  isUnlocked,
+  loadProfile,
+  nextStage,
+  ownedCount,
+  saveProfile,
+  type PlayerProfile,
+} from '@ui/profile/profile.ts';
+import { GENERATOR_RATES, MAX_GENERATOR_LEVEL, type GeneratorLevel } from '@core/types.ts';
+
+/**
+ * Monster Store: spend coins from battles on new beasts, extra Lab copies,
+ * and generator upgrades. New beasts appear as stages are reached (weak
+ * beasts first). Progress is saved to the player profile.
+ */
+
+const FONT = 'system-ui, "Segoe UI", sans-serif';
+const C = {
+  bg: 0x0b1018,
+  panel: 0x101a27,
+  panelLine: 0x24344a,
+  slot: 0x16212f,
+  text: '#e8eef5',
+  muted: '#8aa0b8',
+  good: '#6ee7b7',
+  bad: '#fca5a5',
+  gold: '#fcd34d',
+} as const;
+
+const hex = (css: string): number => Number.parseInt(css.slice(1), 16);
+
+export class StoreScene extends Phaser.Scene {
+  private profile!: PlayerProfile;
+  private dynamic!: Phaser.GameObjects.Container;
+  private message = '';
+
+  constructor() {
+    super('store');
+  }
+
+  preload(): void {
+    preloadMonsterSprites(this);
+  }
+
+  create(): void {
+    this.profile = loadProfile();
+    this.message = '';
+    const { width, height } = this.scale;
+    this.add.rectangle(width / 2, height / 2, width, height, C.bg);
+    this.add
+      .text(width / 2, 36, 'MONSTER STORE', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: C.text })
+      .setOrigin(0.5);
+    this.add
+      .text(width / 2, 70, 'Win battles to earn coins · new beasts arrive as you clear stages', {
+        fontFamily: FONT,
+        fontSize: '15px',
+        color: C.muted,
+      })
+      .setOrigin(0.5);
+    this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
+    this.input.keyboard?.on('keydown-ESC', () => this.goHome());
+
+    this.panel(30, 100, 830, 590, 'BEASTS');
+    this.panel(880, 100, 370, 590, 'POINT GENERATOR');
+    this.dynamic = this.add.container(0, 0);
+    this.refresh();
+  }
+
+  // ---------------------------------------------------------------------------
+
+  private goHome(): void {
+    this.scene.start('home');
+  }
+
+  private refresh(): void {
+    this.dynamic.removeAll(true);
+    this.drawCoins();
+    this.drawBeasts();
+    this.drawGenerator();
+    if (this.message) {
+      this.dynamic.add(
+        this.add
+          .text(this.scale.width / 2, 704, this.message, { fontFamily: FONT, fontSize: '15px', color: C.gold })
+          .setOrigin(0.5),
+      );
+    }
+  }
+
+  private drawCoins(): void {
+    const { width } = this.scale;
+    const box = this.add.rectangle(width - 120, 36, 190, 44, C.slot).setStrokeStyle(2, hex(C.gold), 0.9);
+    const coin = this.add.circle(width - 190, 36, 12, hex(C.gold)).setStrokeStyle(2, 0xb45309);
+    const label = this.add
+      .text(width - 170, 36, `${this.profile.coins} coins`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: C.gold })
+      .setOrigin(0, 0.5);
+    this.dynamic.add([box, coin, label]);
+  }
+
+  private drawBeasts(): void {
+    const stage = nextStage(this.profile);
+    // Cheapest first, so the store reads as a progression.
+    const order = [...BASE_MONSTERS].sort((a, b) => storeUnlockStage(a.id) - storeUnlockStage(b.id) || a.cost - b.cost);
+    order.forEach((m, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      this.beastCard(m, 46 + col * 404, 140 + row * 108, stage);
+    });
+  }
+
+  private beastCard(m: MonsterDef, x: number, y: number, stage: number): void {
+    const owned = isUnlocked(this.profile, m.id);
+    const block = beastBlock(this.profile, m.id);
+    const locked = block === 'locked';
+    const color = hex(elementColor(m.element));
+    const w = 390;
+    const h = 100;
+
+    this.dynamic.add(this.add.rectangle(x + w / 2, y + h / 2, w, h, C.slot).setStrokeStyle(2, color, locked ? 0.25 : 0.9));
+    this.dynamic.add(this.add.rectangle(x + w / 2, y + 3, w, 6, color, locked ? 0.3 : 0.9));
+    const pic = addPortrait(this, x + 50, y + 52, m.id, m, 86, 62).setAlpha(locked ? 0.25 : 1);
+    this.dynamic.add(pic);
+
+    const st = monsterStats(m);
+    this.text(x + 102, y + 12, m.name, locked ? C.muted : C.text, 15, true);
+    this.text(x + 102, y + 34, `${m.movement.toUpperCase()} · HP ${st.durability} · DMG ${st.damage} · ${st.attackSpeed}/s`, C.muted, 12);
+    this.text(
+      x + 102,
+      y + 54,
+      owned ? `OWNED · ${ownedCount(this.profile, m.id)} in Lab` : locked ? `Unlocks at Stage ${stageLabel(storeUnlockStage(m.id))}` : 'New beast · joins your deck',
+      owned ? C.good : locked ? C.bad : C.gold,
+      12,
+      true,
+    );
+    this.text(x + 102, y + 74, `battle cost ${m.cost}`, C.muted, 12);
+
+    if (locked) {
+      this.text(x + w - 16, y + 62, '🔒', C.muted, 26).setOrigin(1, 0.5);
+      return;
+    }
+    const price = beastPrice(this.profile, m.id);
+    const canBuy = block === null;
+    this.button(x + w - 62, y + 62, 104, 40, owned ? `+1 · ${price}` : `BUY · ${price}`, canBuy ? 0x15803d : 0x334155, () => {
+      if (!canBuy) {
+        this.message = `Not enough coins for ${m.name} (${price}). Win battles to earn more.`;
+        this.refresh();
+        return;
+      }
+      this.profile = buyBeast(this.profile, m.id);
+      saveProfile(this.profile);
+      this.message = owned ? `+1 ${m.name} for the Lab.` : `${m.name} joined your deck!`;
+      this.refresh();
+    }, this.dynamic);
+    void stage;
+  }
+
+  private drawGenerator(): void {
+    const x = 900;
+    const level = this.profile.generatorLevel;
+    const rate = generatorRateOf(this.profile);
+    this.text(x, 140, 'Battle points per second', C.muted, 14);
+    this.text(x, 162, `Level ${level} · ${rate} points/s`, C.gold, 24, true);
+
+    ([1, 2, 3] as GeneratorLevel[]).forEach((lv, i) => {
+      const y = 220 + i * 70;
+      const on = lv <= level;
+      this.dynamic.add(this.add.rectangle(x + 165, y + 26, 330, 58, on ? 0x14532d : C.slot).setStrokeStyle(2, on ? 0x22c55e : hex('#334155')));
+      this.text(x + 16, y + 10, `LEVEL ${lv}`, on ? C.good : C.text, 17, true);
+      this.text(x + 16, y + 32, `${GENERATOR_RATES[lv]} points per second`, C.muted, 13);
+      this.text(x + 314, y + 18, on ? '✔' : '', C.good, 20, true).setOrigin(1, 0);
+    });
+
+    const price = generatorPrice(this.profile);
+    const block = generatorBlock(this.profile);
+    if (price === null || level >= MAX_GENERATOR_LEVEL) {
+      this.text(x + 165, 450, 'Generator at max level', C.good, 17, true).setOrigin(0.5, 0);
+    } else {
+      this.button(x + 165, 470, 300, 54, `UPGRADE · ${price} coins`, block === null ? 0x1d4ed8 : 0x334155, () => {
+        if (block !== null) {
+          this.message = `Upgrading the generator costs ${price} coins.`;
+          this.refresh();
+          return;
+        }
+        this.profile = buyGenerator(this.profile);
+        saveProfile(this.profile);
+        this.message = `Generator upgraded! Battles now start at ${generatorRateOf(this.profile)} points/s.`;
+        this.refresh();
+      }, this.dynamic);
+    }
+    this.text(
+      x,
+      530,
+      'Every battle starts at this level.\nIn battle you can still upgrade further\nwith battle points (U key).',
+      C.muted,
+      13,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+
+  private panel(x: number, y: number, w: number, h: number, title: string): void {
+    this.add.rectangle(x + w / 2, y + h / 2, w, h, C.panel).setStrokeStyle(1, C.panelLine);
+    this.add.text(x + 16, y + 12, title, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: C.gold });
+  }
+
+  private button(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    fill: number,
+    onClick: () => void,
+    into?: Phaser.GameObjects.Container,
+  ): void {
+    const bg = this.add.rectangle(x, y, w, h, fill).setStrokeStyle(1, 0x475569);
+    const text = this.add
+      .text(x, y, label, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#ffffff' })
+      .setOrigin(0.5);
+    bg.setInteractive({ useHandCursor: true });
+    bg.on('pointerover', () => bg.setAlpha(0.85));
+    bg.on('pointerout', () => bg.setAlpha(1));
+    bg.on('pointerdown', onClick);
+    into?.add([bg, text]);
+  }
+
+  private text(x: number, y: number, value: string, color: string = C.text, size = 15, bold = false): Phaser.GameObjects.Text {
+    const t = this.add.text(x, y, value, {
+      fontFamily: FONT,
+      fontSize: `${size}px`,
+      fontStyle: bold ? 'bold' : 'normal',
+      color,
+    });
+    this.dynamic.add(t);
+    return t;
+  }
+}

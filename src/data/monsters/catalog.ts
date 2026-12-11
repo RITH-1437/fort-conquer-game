@@ -7,6 +7,7 @@
 import type { EnemyPool, MonsterCatalog, MonsterDef } from '../../core/types.ts';
 import { BASE_CATALOG, BASE_MONSTERS } from './base.ts';
 import { HYBRID_MONSTERS } from '../fusion/hybrids.ts';
+import { enemyPoolForStage } from './unlocks.ts';
 
 export const ALL_MONSTERS: readonly MonsterDef[] = [...BASE_MONSTERS, ...HYBRID_MONSTERS];
 
@@ -27,12 +28,10 @@ export const requireMonster = (id: string, catalog: MonsterCatalog = MONSTER_CAT
  * Hybrids stay off the enemy pool in Phase 1 so Player-only fusion remains a
  * distinct advantage; the bosses are the heaviest base units.
  */
-export const ENEMY_POOL: EnemyPool = {
-  walkers: ['dog', 'tiger'],
-  fliers: ['falcon'],
-  elites: ['lion', 'angel'],
-  warden: 'lion',
-  boss: 'dragon',
-};
+/**
+ * Full enemy roster once every beast is unlocked. Stage battles should use
+ * enemyPoolForStage(stage) from ./unlocks.ts, which keeps early stages weak.
+ */
+export const ENEMY_POOL: EnemyPool = enemyPoolForStage(Number.MAX_SAFE_INTEGER);
 
 export { BASE_MONSTERS, BASE_CATALOG, HYBRID_MONSTERS };

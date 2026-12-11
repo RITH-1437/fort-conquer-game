@@ -62,7 +62,7 @@ export const seraphicDragon = makeHybrid({
   },
 });
 
-/** Gale Warden: Falcon + Angel + Dog. Head = Angel, Body = Angel, Limbs = Falcon. */
+/** Gale Warden: Falcon + Falcon + Angel (all fly). Head = Angel, Body = Angel, Limbs = Falcon. */
 export const galeWarden = makeHybrid({
   id: 'galeWarden',
   name: 'Gale Warden',
@@ -82,7 +82,10 @@ export const galeWarden = makeHybrid({
   },
 });
 
-/** Iron Gale: Tiger + Falcon + Dog. Head = Falcon, Body = Tiger, Limbs = Falcon. */
+/**
+ * Iron Gale: Tiger + Tiger + Dog (all walk). Head = Tiger, Body = Tiger, Limbs = Dog.
+ * A walker, so it hits ground only (walk units can never attack fly units).
+ */
 export const ironGale = makeHybrid({
   id: 'ironGale',
   name: 'Iron Gale',
@@ -91,9 +94,43 @@ export const ironGale = makeHybrid({
   movement: 'walk',
   durability: 90,
   speed: 0.2,
-  attack: { damage: 12, range: 0.08, intervalMs: 550, targets: ['air', 'ground'] },
+  attack: { damage: 12, range: 0.08, intervalMs: 550, targets: ['ground'] },
   breachDamage: 70,
-  element: 'wind',
+  element: 'physical',
+});
+
+/** Titan Brute: Gorilla + Boar + Tiger (all walk). Head = Gorilla, Body = Gorilla, Limbs = Boar. (Added by CC.) */
+export const titanBrute = makeHybrid({
+  id: 'titanBrute',
+  name: 'Titan Brute',
+  type: 'Hybrid',
+  role: 'Juggernaut',
+  movement: 'walk',
+  durability: 150,
+  speed: 0.11,
+  attack: { damage: 18, range: 0.03, intervalMs: 650, targets: ['ground'] },
+  breachDamage: 80,
+  element: 'physical',
+});
+
+/** Storm Phoenix: Phoenix + Bat + Falcon (all fly). Head = Phoenix, Body = Phoenix, Limbs = Bat. (Added by CC.) */
+export const stormPhoenix = makeHybrid({
+  id: 'stormPhoenix',
+  name: 'Storm Phoenix',
+  type: 'Hybrid',
+  role: 'Firestorm',
+  movement: 'fly',
+  durability: 120,
+  speed: 0.18,
+  attack: { damage: 15, range: 0.09, intervalMs: 480, targets: ['air', 'ground'] },
+  breachDamage: 90,
+  element: 'fire',
+  skill: {
+    id: 'rebirthFlame',
+    name: 'Rebirth Flame',
+    description: 'Inherited from the Ember Phoenix: a diving burst of fire.',
+    element: 'fire',
+  },
 });
 
 export const HYBRID_MONSTERS: readonly MonsterDef[] = [
@@ -101,4 +138,6 @@ export const HYBRID_MONSTERS: readonly MonsterDef[] = [
   seraphicDragon,
   galeWarden,
   ironGale,
+  titanBrute,
+  stormPhoenix,
 ];
