@@ -57,10 +57,10 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **From:** AGY (relayed from User request)
 - **Date:** 2026-12-12
 - **Need:**
-  1. Cap beast/hybrid upgrades at **3 tiers** (`MAX_HYBRID_TIER = 3`, stopping upgrades at Tier 3 = Red MAX). Matches AGY's new glowing card light borders in `src/rendering/cardTier.ts` (`addTierCardBorder` / `strengthTierOf` / `TIER_LIGHTS`):
-     - **Blue (`weak`):** Tier 1 (weakest / base)
-     - **Purple (`medium`):** Tier 2 (medium)
-     - **Red (`strong`):** Tier 3 (strongest — upgraded 3 times, stops upgrading!)
+  1. Categorize every monster's level and strength into **exactly 3 levels** (`export type MonsterStrengthLevel = 1 | 2 | 3`, `MAX_HYBRID_TIER = 3`, stopping upgrades at Level 3 = Red MAX). Matches AGY's glowing card borders & helpers in `src/rendering/cardTier.ts` (`categorizeMonsterStrength`, `groupMonstersByStrengthLevel`, `addTierCardBorder`, `TIER_LIGHTS`):
+     - **Level 1 — Weak (`weak`, Blue light):** Weakest / starter tier (base Lv 1 or cost `<= 4`)
+     - **Level 2 — Medium (`medium`, Purple light):** Medium strength tier (Lv 2 or cost `5..7`)
+     - **Level 3 — Strong (`strong`, Red light — MAX):** Strongest tier (Lv 3 / upgraded 3 times — stops upgrading, or apex `cost >= 8`)
   2. Add **sell-back** actions (`sellBeast`, `sellHybrid`) in `src/ui/profile/profile.ts` + Store/Lab UI so players can sell owned monsters back for **Coins**:
      - Base (un-upgraded) beast sell-back: **50%–70%** of buy price (proposed `60%`).
      - Upgraded beast sell-back: **120%** of base buy price.

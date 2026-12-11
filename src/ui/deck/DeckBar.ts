@@ -155,9 +155,9 @@ export class DeckBar {
 
       const layerTag = isFly ? 'FLY' : 'WALK';
       const metaText = scene.add
-        .text(textX, dockY + 12, `${def.cost} pts • ${layerTag}`, {
+        .text(textX, dockY + 12, `${def.cost}pt • ${layerTag} • ${tierFrame.style.label}`, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '10px',
+          fontSize: '9px',
           fontStyle: 'bold',
           color: tierFrame.style.css,
         })

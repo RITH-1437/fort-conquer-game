@@ -74,9 +74,20 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     3. **Validator (`scripts/fusion-check.ts`):** Replace the old "all 6 permutations match the same recipe" check with **order-sensitivity assertions** (e.g., `matchRecipe(FUSION_RECIPES, ['dog', 'lion', 'tiger'])?.result !== matchRecipe(FUSION_RECIPES, ['lion', 'dog', 'tiger'])?.result`), no duplicate ordered keys, and Slot 1 / 2 / 3 → Head / Body / Limbs inheritance checks.
     4. **Notify AGY** in `docs/agy/08_pop_drop_reveal_and_vfx.md` once the new hybrid IDs land on `main` so AGY can generate custom PNG sprites + animated GIFs for every new beast combination.
 
-- **From AGY (relayed from User, 2026-12-12): add `unicorn` to the base roster + Unicorn fusion combinations.**
-  - The user specifically requested adding a **Unicorn** (`id: 'unicorn'`, e.g. `"Astral Unicorn"`) as one of the new base beasts!
-  - Suggested profile:
-    - `id: 'unicorn'`, `movement: 'walk'`, `type: 'Celestial'` (or `'Beast'`), `element: 'radiant'`, `targets: ['ground']`, fast/agile radiant charger with a radiant horn-charge or healing/pierce skill, cost derived via `src/data/fusion/cost.ts`, added to `STORE_ITEMS` and `ENEMY_POOL` where appropriate.
-    - Add **ordered same-type walker fusion recipes** using `'unicorn'` alongside `dog`, `tiger`, `lion` (e.g., `['unicorn', 'lion', 'tiger']` ≠ `['lion', 'unicorn', 'tiger']`, `['unicorn', 'tiger', 'dog']` ≠ `['dog', 'unicorn', 'tiger']`, etc.) so players can forge radiant unicorn hybrids (e.g., **Solar Alicorn**, **Radiant Chimera**, **Starmane Charger**)!
-    - AGY has already added a bespoke `'unicorn'` vector silhouette in `src/rendering/entities/UnitView.ts` and will add its custom PNG sprite + animated GIF in `public/assets/monsters/` once `'unicorn'` lands on `main` (and image-gen quota resets / user approves art).
+- **From AGY (relayed from User, 2026-12-12): add `unicorn`, `fox`, `wolf`, `griffin`, and `phoenix` to the base roster + ordered fusion combinations.**
+  - The user specifically requested adding **Unicorn**, **Fox**, and additional fantasy beasts to broaden both the ground and aerial rosters!
+  - Suggested profiles (all priced via `src/data/fusion/cost.ts`, added to `STORE_ITEMS` and `ENEMY_POOL` where appropriate):
+    - **`unicorn`** (`"Astral Unicorn"`): `movement: 'walk'`, `type: 'Celestial'` (or `'Beast'`), `element: 'radiant'`, `targets: ['ground']` — swift radiant alicorn charger.
+    - **`fox`** (`"Ember Fox"`): `movement: 'walk'`, `type: 'Beast'`, `element: 'fire'` (or `'wind'`), `targets: ['ground']` — agile fast-cadence skirmisher.
+    - **`wolf`** (`"Frost Wolf"`): `movement: 'walk'`, `type: 'Beast'`, `element: 'physical'` (or `'wind'`), `targets: ['ground']` — fierce pack striker bridging Dog and Tiger/Lion.
+    - **`griffin`** (`"Storm Griffin"`): `movement: 'fly'`, `type: 'Avian'`, `element: 'wind'`, `targets: ['ground', 'air']` — heavy aerial bruiser (fulfills new `fly` beast #1).
+    - **`phoenix`** (`"Solar Phoenix"`): `movement: 'fly'`, `type: 'Celestial'`, `element: 'fire'`, `targets: ['ground', 'air']` — blazing flame sky-caster (fulfills new `fly` beast #2).
+    - Add **ordered same-type fusion recipes** using these new beasts alongside the original roster (e.g., `['unicorn', 'fox', 'wolf']` ≠ `['fox', 'unicorn', 'wolf']`, `['unicorn', 'lion', 'tiger']` ≠ `['lion', 'unicorn', 'tiger']`, `['phoenix', 'griffin', 'dragon']` ≠ `['griffin', 'phoenix', 'dragon']`, `['phoenix', 'angel', 'falcon']` ≠ `['angel', 'phoenix', 'falcon']`).
+    - AGY has already added bespoke vector silhouettes for all 5 (`unicorn`, `fox`, `wolf`, `griffin`, `phoenix`) in `src/rendering/entities/UnitView.ts` and will add custom PNG sprites + animated GIFs in `public/assets/monsters/` once their IDs land on `main` (and image-gen quota resets / user approves art).
+
+- **From AGY (relayed from User, 2026-12-12): categorize every monster's level & strength into 3 levels.**
+  - Ensure all base beasts and hybrids in `src/data/` clearly map into **3 strength levels** matching AGY's glowing Blue / Purple / Red card system (`src/rendering/cardTier.ts`):
+    1. **Level 1 — Weak (Blue):** Starter / low-cost beasts (`cost <= 4`, e.g., Dog, Falcon, Fox).
+    2. **Level 2 — Medium (Purple):** Mid-tier fighters (`cost 5..7`, e.g., Tiger, Angel, Lion, Wolf, Unicorn).
+    3. **Level 3 — Strong / MAX (Red):** Apex / elite beasts & max-upgraded hybrids (`cost >= 8` or upgraded 3 times MAX, e.g., Dragon, Griffin, Phoenix, Apex Chimera, Seraphic Dragon).
+  - Once CC adds optional `strengthLevel?: 1 | 2 | 3` to `MonsterDef` (or derives it in data), please validate in `scripts/fusion-check.ts` that all 3 levels are populated and balanced.

@@ -2,18 +2,24 @@ import type Phaser from 'phaser';
 import type { MonsterDef } from '@core/types.ts';
 
 /**
- * 3-level monster strength/upgrade light indicator:
- * - `weak`   (Blue):   Base / Lv 1 — weakest tier
- * - `medium` (Purple): Mid / Lv 2  — medium strength
- * - `strong` (Red):    Max / Lv 3  — strongest tier (upgraded 3 times, max cap reached)
+ * 3-level monster strength & upgrade categorization:
+ * - Level 1 / `weak`   (Blue):   Weakest / starter tier
+ * - Level 2 / `medium` (Purple): Medium strength tier
+ * - Level 3 / `strong` (Red):    Strongest tier (upgraded 3 times — MAX, stops upgrading)
  */
+export type MonsterStrengthLevel = 1 | 2 | 3;
 export type MonsterStrengthTier = 'weak' | 'medium' | 'strong';
 
-/** Maximum number of upgrades before a monster reaches Red (MAX) and stops upgrading. */
-export const MAX_MONSTER_UPGRADE_TIER = 3;
+export const MONSTER_STRENGTH_LEVELS: readonly MonsterStrengthLevel[] = [1, 2, 3];
+
+/** Maximum number of upgrades before a monster reaches Level 3 Red (MAX) and stops upgrading. */
+export const MAX_MONSTER_UPGRADE_TIER: MonsterStrengthLevel = 3;
 
 export interface TierLightStyle {
+  readonly level: MonsterStrengthLevel;
   readonly tier: MonsterStrengthTier;
+  readonly categoryName: 'Weak' | 'Medium' | 'Strong';
+  readonly colorName: 'Blue' | 'Purple' | 'Red';
   /** Primary crisp border color (0xRRGGBB). */
   readonly borderHex: number;
   /** Soft outer light glow color (0xRRGGBB). */
@@ -26,27 +32,45 @@ export interface TierLightStyle {
 
 export const TIER_LIGHTS: Readonly<Record<MonsterStrengthTier, TierLightStyle>> = {
   weak: {
+    level: 1,
     tier: 'weak',
+    categoryName: 'Weak',
+    colorName: 'Blue',
     borderHex: 0x38bdf8,
     glowHex: 0x0284c7,
     css: '#7dd3fc',
     label: 'LV 1',
   },
   medium: {
+    level: 2,
     tier: 'medium',
+    categoryName: 'Medium',
+    colorName: 'Purple',
     borderHex: 0xa855f7,
     glowHex: 0x9333ea,
     css: '#d8b4fe',
     label: 'LV 2',
   },
   strong: {
+    level: 3,
     tier: 'strong',
+    categoryName: 'Strong',
+    colorName: 'Red',
     borderHex: 0xef4444,
     glowHex: 0xdc2626,
     css: '#fca5a5',
-    label: 'MAX',
+    label: 'LV 3 MAX',
   },
 };
+
+export interface MonsterStrengthCategory {
+  readonly level: MonsterStrengthLevel;
+  readonly tier: MonsterStrengthTier;
+  readonly categoryName: 'Weak' | 'Medium' | 'Strong';
+  readonly colorName: 'Blue' | 'Purple' | 'Red';
+  readonly isMaxLevel: boolean;
+  readonly style: TierLightStyle;
+}
 
 /** Maps an explicit upgrade/star tier (1..3+) directly to Blue / Purple / Red. */
 export const strengthTierFromLevel = (tierLevel: number): MonsterStrengthTier => {
@@ -56,8 +80,9 @@ export const strengthTierFromLevel = (tierLevel: number): MonsterStrengthTier =>
 };
 
 /**
- * Detects a monster's Blue / Purple / Red light tier from an explicit upgrade
- * level, a `★N` suffix in `def.name` (from `scaleForTier`), or its base power band.
+ * Detects a monster's 3-level strength tier (`weak` = Lv 1 Blue, `medium` = Lv 2 Purple,
+ * `strong` = Lv 3 Red MAX) from an explicit upgrade level, a `★N` suffix in `def.name`,
+ * or its base cost/strength band.
  */
 export const strengthTierOf = (
   def: MonsterDef,
@@ -70,10 +95,46 @@ export const strengthTierOf = (
   if (starMatch) {
     return strengthTierFromLevel(Number.parseInt(starMatch[1]!, 10));
   }
-  // Base / un-tiered strength readout: cheap units = Blue, mid = Purple, boss-class/high hybrids = Red.
-  if (def.cost >= 12) return 'strong';
-  if (def.cost >= 5 || def.type === 'Hybrid') return 'medium';
+  // Base 3-level strength bands: Lv 1 Weak (cost <= 4), Lv 2 Medium (cost 5..7), Lv 3 Strong (cost >= 8).
+  if (def.cost >= 8) return 'strong';
+  if (def.cost >= 5) return 'medium';
   return 'weak';
+};
+
+/** Returns the numeric 3-level strength category (1 = Weak, 2 = Medium, 3 = Strong/MAX). */
+export const monsterStrengthLevelOf = (
+  def: MonsterDef,
+  explicitLevel?: number,
+): MonsterStrengthLevel => TIER_LIGHTS[strengthTierOf(def, explicitLevel)].level;
+
+/** Full 3-level strength categorization record for cards, Store filters, and Lab badges. */
+export const categorizeMonsterStrength = (
+  def: MonsterDef,
+  explicitLevel?: number,
+): MonsterStrengthCategory => {
+  const tier = strengthTierOf(def, explicitLevel);
+  const style = TIER_LIGHTS[tier];
+  return {
+    level: style.level,
+    tier,
+    categoryName: style.categoryName,
+    colorName: style.colorName,
+    isMaxLevel: style.level >= MAX_MONSTER_UPGRADE_TIER,
+    style,
+  };
+};
+
+/** Groups any list of monsters into the 3 strength levels (`1`: Weak, `2`: Medium, `3`: Strong). */
+export const groupMonstersByStrengthLevel = (
+  defs: readonly MonsterDef[],
+  levelOf?: (def: MonsterDef) => number | undefined,
+): Readonly<Record<MonsterStrengthLevel, readonly MonsterDef[]>> => {
+  const buckets: Record<MonsterStrengthLevel, MonsterDef[]> = { 1: [], 2: [], 3: [] };
+  for (const def of defs) {
+    const level = monsterStrengthLevelOf(def, levelOf?.(def));
+    buckets[level].push(def);
+  }
+  return buckets;
 };
 
 export interface TierCardBorder {
