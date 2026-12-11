@@ -1,0 +1,522 @@
+import Phaser from 'phaser';
+import type { Element, MonsterDef, MonsterType, Side, UnitState } from '@core/types.ts';
+import { drop, popUp, reveal } from '@rendering/motion/index.ts';
+
+/** Vertical elevation for aerial (`fly`) units above the lane floor so they visibly pass over ground units. */
+const FLY_ELEVATION_PX = 42;
+const WALK_BASE_Y = -16;
+const BOSS_SCALE = 1.48;
+
+interface SidePalette {
+  readonly primary: number;
+  readonly secondary: number;
+  readonly accent: number;
+  readonly stroke: number;
+  readonly hpFill: number;
+  readonly badgeBg: string;
+}
+
+const SIDE_PALETTES: Readonly<Record<Side, SidePalette>> = {
+  player: {
+    primary: 0x38bdf8,
+    secondary: 0x0284c7,
+    accent: 0x34d399,
+    stroke: 0x0b1624,
+    hpFill: 0x22c55e,
+    badgeBg: '#0c4a6e',
+  },
+  enemy: {
+    primary: 0xf43f5e,
+    secondary: 0xbe123c,
+    accent: 0xfb923c,
+    stroke: 0x240b12,
+    hpFill: 0xef4444,
+    badgeBg: '#7f1d1d',
+  },
+};
+
+const ELEMENT_ACCENT: Readonly<Record<Element, number>> = {
+  physical: 0xe2e8f0,
+  fire: 0xf97316,
+  radiant: 0xfacc15,
+  wind: 0x67e8f9,
+};
+
+/**
+ * Phase 1 vector/geometric renderer for a single UnitState.
+ *
+ * Root container sits at `(laneX, laneFloorY)`:
+ * - Ground shadow stays anchored on the lane floor (`y = 0`).
+ * - `bodyContainer` sits at ground level (`walk`) or elevated (`fly`) so aerial
+ *   units visibly hover and glide over ground blockers.
+ */
+export class UnitView {
+  readonly uid: number;
+  private readonly scene: Phaser.Scene;
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly shadow: Phaser.GameObjects.Ellipse;
+  private readonly altitudeTether: Phaser.GameObjects.Graphics | null;
+  private readonly bodyContainer: Phaser.GameObjects.Container;
+  private readonly bossAura: Phaser.GameObjects.Arc | null;
+  private readonly bodyGraphics: Phaser.GameObjects.Graphics;
+  private readonly hitOverlay: Phaser.GameObjects.Graphics;
+  private readonly blockedIndicator: Phaser.GameObjects.Graphics;
+  private readonly attackFlare: Phaser.GameObjects.Graphics;
+  private readonly hpBg: Phaser.GameObjects.Rectangle;
+  private readonly hpFill: Phaser.GameObjects.Rectangle;
+  private readonly hpBarWidth: number;
+  private readonly isFly: boolean;
+  private readonly isBoss: boolean;
+  private readonly side: Side;
+  private readonly baseScale: number;
+  private readonly bodyBaseY: number;
+  private animTime = 0;
+  private lastHp: number;
+  private destroyed = false;
+
+  constructor(
+    scene: Phaser.Scene,
+    unit: UnitState,
+    def: MonsterDef | undefined,
+    x: number,
+    laneFloorY: number,
+  ) {
+    this.scene = scene;
+    this.uid = unit.uid;
+    this.isFly = unit.layer === 'air';
+    this.isBoss = unit.isBoss;
+    this.side = unit.side;
+    this.baseScale = this.isBoss ? BOSS_SCALE : 1;
+    this.bodyBaseY = this.isFly ? -FLY_ELEVATION_PX : WALK_BASE_Y * this.baseScale;
+    this.lastHp = unit.hp;
+
+    const palette = SIDE_PALETTES[unit.side];
+    const elementAccent = def ? ELEMENT_ACCENT[def.element] : palette.accent;
+    const facing = unit.side === 'player' ? 1 : -1;
+
+    this.root = scene.add.container(x, laneFloorY);
+    this.setDepthFor(unit.lane);
+
+    // 1. Ground shadow on the lane floor (y = 0). Air units get a smaller, softer shadow.
+    const shadowW = (this.isFly ? 28 : 34) * this.baseScale;
+    const shadowH = (this.isFly ? 8 : 10) * this.baseScale;
+    this.shadow = scene.add.ellipse(0, 0, shadowW, shadowH, 0x05080f, this.isFly ? 0.32 : 0.55);
+    this.root.add(this.shadow);
+
+    // Subtle vertical altitude cue for fly units so elevation reads immediately.
+    if (this.isFly) {
+      this.altitudeTether = scene.add.graphics();
+      this.altitudeTether.lineStyle(1, elementAccent, 0.28);
+      for (let y = -6; y > this.bodyBaseY + 14; y -= 7) {
+        this.altitudeTether.lineBetween(0, y, 0, y - 3);
+      }
+      this.root.add(this.altitudeTether);
+    } else {
+      this.altitudeTether = null;
+    }
+
+    // 2. Unit body container (positioned at ground or elevated air layer).
+    this.bodyContainer = scene.add.container(0, this.bodyBaseY);
+    this.root.add(this.bodyContainer);
+
+    // Boss pulsing aura ring behind the silhouette.
+    if (this.isBoss) {
+      this.bossAura = scene.add.circle(0, 0, 24, 0xfbbf24, 0.14);
+      this.bossAura.setStrokeStyle(2, 0xfbbf24, 0.78);
+      this.bodyContainer.add(this.bossAura);
+    } else {
+      this.bossAura = null;
+    }
+
+    // Geometric silhouette graphics.
+    this.bodyGraphics = scene.add.graphics();
+    this.drawSilhouette(this.bodyGraphics, def?.type ?? 'Beast', palette, elementAccent);
+    this.bodyGraphics.setScale(facing, 1);
+    this.bodyContainer.add(this.bodyGraphics);
+
+    // Brief white flash overlay for incoming damage.
+    this.hitOverlay = scene.add.graphics();
+    this.hitOverlay.fillStyle(0xffffff, 0.85);
+    this.hitOverlay.fillCircle(0, 0, 17);
+    this.hitOverlay.setAlpha(0);
+    this.bodyContainer.add(this.hitOverlay);
+
+    // Attack flare chevron (shown briefly when attacking).
+    this.attackFlare = scene.add.graphics();
+    this.attackFlare.fillStyle(elementAccent, 0.9);
+    this.attackFlare.fillTriangle(14, -7, 29, 0, 14, 7);
+    this.attackFlare.setScale(facing, 1);
+    this.attackFlare.setAlpha(0);
+    this.bodyContainer.add(this.attackFlare);
+
+    // Blocked clash shield indicator (shown when walk unit is body-blocked).
+    this.blockedIndicator = scene.add.graphics();
+    this.blockedIndicator.lineStyle(2, 0xfbbf24, 0.95);
+    this.blockedIndicator.lineBetween(16, -9, 16, 9);
+    this.blockedIndicator.lineBetween(19, -6, 19, 6);
+    this.blockedIndicator.setScale(facing, 1);
+    this.blockedIndicator.setVisible(false);
+    this.bodyContainer.add(this.blockedIndicator);
+
+    // Short role/name tag on bosses (or compact cost/type accent).
+    if (this.isBoss) {
+      const bossTag = scene.add
+        .text(0, -34, 'BOSS', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color: '#fef08a',
+          backgroundColor: '#7f1d1d',
+          padding: { x: 4, y: 1 },
+        })
+        .setOrigin(0.5);
+      this.bodyContainer.add(bossTag);
+    }
+
+    // 3. HP bar anchored above the unit body.
+    this.hpBarWidth = this.isBoss ? 56 : 36;
+    const hpBarY = this.isBoss ? -25 : -22;
+    const hpBarHeight = this.isBoss ? 6 : 4;
+
+    this.hpBg = scene.add
+      .rectangle(0, hpBarY, this.hpBarWidth + 2, hpBarHeight + 2, 0x090d14, 0.88)
+      .setOrigin(0.5);
+    if (this.isBoss) {
+      this.hpBg.setStrokeStyle(1, 0xfbbf24, 0.9);
+    }
+    this.hpFill = scene.add
+      .rectangle(-this.hpBarWidth / 2, hpBarY, this.hpBarWidth, hpBarHeight, this.isBoss ? 0xf59e0b : palette.hpFill)
+      .setOrigin(0, 0.5);
+
+    this.bodyContainer.add(this.hpBg);
+    this.bodyContainer.add(this.hpFill);
+
+    // 4. Entry motion preset: drop for walk, reveal for fly & boss.
+    this.playSpawnMotion();
+  }
+
+  private setDepthFor(lane: number): void {
+    const layerBase = this.isFly ? 120 : 20;
+    const bossBonus = this.isBoss ? 5 : 0;
+    this.root.setDepth(layerBase + lane * 10 + bossBonus);
+  }
+
+  private drawSilhouette(
+    g: Phaser.GameObjects.Graphics,
+    type: MonsterType,
+    palette: SidePalette,
+    elementAccent: number,
+  ): void {
+    g.clear();
+    g.lineStyle(2, palette.stroke, 1);
+
+    switch (type) {
+      case 'Avian': {
+        // Sleek swept-wing aerial striker.
+        g.fillStyle(palette.secondary, 1);
+        g.fillTriangle(-14, -4, -2, -17, 6, -3); // upper wing
+        g.fillTriangle(-14, 4, -2, 15, 6, 3); // lower wing
+        g.fillStyle(palette.primary, 1);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(-16, 0),
+            new Phaser.Geom.Point(-4, -7),
+            new Phaser.Geom.Point(16, 0),
+            new Phaser.Geom.Point(-4, 7),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(4, -3, 15, 0, 4, 3);
+        break;
+      }
+      case 'Celestial': {
+        // Radiant diamond frame + twin wing arcs + floating halo.
+        g.lineStyle(2, 0xfef08a, 0.95);
+        g.strokeEllipse(0, -16, 14, 5);
+        g.lineStyle(2, palette.stroke, 1);
+        g.fillStyle(0xe0f2fe, 0.9);
+        g.fillTriangle(-16, -9, -3, -2, -13, 6);
+        g.fillTriangle(-12, -13, 0, -5, -10, 1);
+        g.fillStyle(palette.primary, 1);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(0, -12),
+            new Phaser.Geom.Point(12, 0),
+            new Phaser.Geom.Point(0, 12),
+            new Phaser.Geom.Point(-10, 0),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(2, 0, 4);
+        break;
+      }
+      case 'Drake': {
+        // Broad horned dragon chassis with angular wings and flame chest.
+        g.fillStyle(palette.secondary, 1);
+        g.fillTriangle(-16, -15, 2, -6, -12, 4);
+        g.fillTriangle(-15, 13, 2, 5, -10, -3);
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-12, -10, 24, 20, 5);
+        g.strokeRoundedRect(-12, -10, 24, 20, 5);
+        // Horns + forward jaw
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(4, -10, 13, -17, 10, -7);
+        g.fillTriangle(10, -5, 20, 0, 10, 5);
+        break;
+      }
+      case 'Hybrid': {
+        // Hexagonal composite crest with twin accent prisms.
+        g.fillStyle(palette.secondary, 1);
+        g.fillCircle(0, 0, 14);
+        g.fillStyle(palette.primary, 1);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(-13, -7),
+            new Phaser.Geom.Point(0, -14),
+            new Phaser.Geom.Point(14, -6),
+            new Phaser.Geom.Point(14, 6),
+            new Phaser.Geom.Point(0, 14),
+            new Phaser.Geom.Point(-13, 7),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(4, 0, 5);
+        break;
+      }
+      case 'Beast':
+      default: {
+        // Grounded beast silhouette: sturdy legs, angled torso, ears, snout.
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-10, 7, 5, 8);
+        g.fillRect(5, 7, 5, 8);
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-14, -9, 25, 18, 5);
+        g.strokeRoundedRect(-14, -9, 25, 18, 5);
+        // Ears + forward snout chevron
+        g.fillStyle(palette.secondary, 1);
+        g.fillTriangle(3, -9, 8, -16, 11, -9);
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(10, -5, 18, 0, 10, 5);
+        // Eye dot
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(8, -2, 2);
+        break;
+      }
+    }
+
+    if (this.isBoss) {
+      // Distinct boss crown atop silhouette.
+      g.fillStyle(0xfbbf24, 1);
+      g.lineStyle(1.5, 0x451a03, 1);
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(-8, -13),
+          new Phaser.Geom.Point(-6, -21),
+          new Phaser.Geom.Point(0, -16),
+          new Phaser.Geom.Point(6, -21),
+          new Phaser.Geom.Point(8, -13),
+        ],
+        true,
+      );
+      g.strokePath();
+    }
+  }
+
+  private playSpawnMotion(): void {
+    if (this.isBoss) {
+      reveal(this.scene, this.bodyContainer, {
+        fromScale: 0.35,
+        toScale: this.baseScale,
+        durationMs: 520,
+        slideY: -26,
+      });
+      // Expanding boss arrival ring on the lane floor.
+      const ring = this.scene.add
+        .circle(this.root.x, this.root.y, 12, 0xfbbf24, 0)
+        .setStrokeStyle(3, 0xfbbf24, 0.95)
+        .setDepth(this.root.depth + 2);
+      this.scene.tweens.add({
+        targets: ring,
+        scaleX: 4.5,
+        scaleY: 2.1,
+        alpha: 0,
+        duration: 540,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+      return;
+    }
+
+    if (this.isFly) {
+      reveal(this.scene, this.bodyContainer, {
+        fromScale: 0.4,
+        toScale: this.baseScale,
+        durationMs: 300,
+        slideX: this.side === 'player' ? -30 : 30,
+        slideY: -20,
+      });
+      return;
+    }
+
+    drop(this.scene, this.bodyContainer, {
+      dropHeight: 46,
+      toScale: this.baseScale,
+      durationMs: 280,
+      squash: true,
+    });
+  }
+
+  /** Sync visual position, HP bar, and activity animation from read-only UnitState. */
+  sync(unit: UnitState, x: number, laneFloorY: number, deltaMs: number): void {
+    if (this.destroyed) return;
+    this.animTime += deltaMs / 1000;
+
+    // Smooth horizontal tracking toward authoritative lane position.
+    this.root.x = x;
+    this.root.y = laneFloorY;
+
+    // Update HP bar when HP changes.
+    if (unit.hp !== this.lastHp) {
+      this.lastHp = unit.hp;
+      const ratio = unit.maxHp > 0 ? Phaser.Math.Clamp(unit.hp / unit.maxHp, 0, 1) : 0;
+      this.hpFill.width = Math.max(0, this.hpBarWidth * ratio);
+      if (!this.isBoss && this.side === 'player') {
+        this.hpFill.fillColor = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
+      }
+    }
+
+    // Activity-driven procedural motion (never alters simulation coordinates).
+    const facing = this.side === 'player' ? 1 : -1;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (unit.activity === 'advancing') {
+      this.blockedIndicator.setVisible(false);
+      if (this.isFly) {
+        offsetY = Math.sin(this.animTime * 4.8 + this.uid) * 5;
+      } else {
+        offsetY = -Math.abs(Math.sin(this.animTime * 9.5 + this.uid)) * 4;
+      }
+    } else if (unit.activity === 'attacking') {
+      this.blockedIndicator.setVisible(false);
+      const lunge = Math.max(0, Math.sin(this.animTime * 13 + this.uid));
+      offsetX = lunge * 7 * facing;
+      offsetY = this.isFly ? Math.sin(this.animTime * 6) * 3 : -lunge * 2;
+    } else {
+      // blocked: ground unit braced against enemy ground blocker.
+      this.blockedIndicator.setVisible(!this.isFly);
+      offsetX = Math.sin(this.animTime * 28 + this.uid) * 1.4;
+      offsetY = this.isFly ? Math.sin(this.animTime * 4) * 3 : 0;
+    }
+
+    // Only apply procedural bob after entrance tween finishes settling near baseScale.
+    if (!this.scene.tweens.isTweening(this.bodyContainer)) {
+      this.bodyContainer.x = offsetX;
+      this.bodyContainer.y = this.bodyBaseY + offsetY;
+    }
+
+    if (this.bossAura) {
+      const pulse = 1 + Math.sin(this.animTime * 4.5) * 0.1;
+      this.bossAura.setScale(pulse);
+    }
+
+    // Ground shadow subtly responds to fly hover height.
+    if (this.isFly) {
+      const shadowScale = 1 - offsetY * 0.015;
+      this.shadow.setScale(shadowScale, shadowScale);
+    }
+  }
+
+  /** Visual strike burst when core emits an `attack` event for this unit. */
+  playAttackBurst(): void {
+    if (this.destroyed) return;
+    this.attackFlare.setAlpha(1);
+    this.scene.tweens.killTweensOf(this.attackFlare);
+    this.scene.tweens.add({
+      targets: this.attackFlare,
+      alpha: 0,
+      duration: 170,
+      ease: 'Quad.easeOut',
+    });
+  }
+
+  /** Brief hit flash + floating damage pop when this unit takes damage. */
+  playHit(damage: number): void {
+    if (this.destroyed) return;
+    this.hitOverlay.setAlpha(0.8);
+    this.scene.tweens.killTweensOf(this.hitOverlay);
+    this.scene.tweens.add({
+      targets: this.hitOverlay,
+      alpha: 0,
+      duration: 140,
+      ease: 'Quad.easeOut',
+    });
+
+    const popText = this.scene.add
+      .text(this.root.x, this.root.y + this.bodyBaseY - 18, `-${damage}`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: this.isBoss ? '14px' : '12px',
+        fontStyle: 'bold',
+        color: this.side === 'enemy' ? '#fde047' : '#fda4af',
+        stroke: '#090d14',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(260);
+
+    popUp(this.scene, popText, {
+      durationMs: 180,
+      fromScale: 0.45,
+      toScale: 1,
+      liftY: 8,
+      onComplete: () => {
+        if (!popText.active) return;
+        this.scene.tweens.add({
+          targets: popText,
+          y: popText.y - 16,
+          alpha: 0,
+          duration: 280,
+          ease: 'Quad.easeOut',
+          onComplete: () => popText.destroy(),
+        });
+      },
+    });
+  }
+
+  /** Removes the unit view, optionally with a quick pop-out burst on death. */
+  destroy(died = false): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+
+    if (!died) {
+      this.root.destroy();
+      return;
+    }
+
+    const burstX = this.root.x;
+    const burstY = this.root.y + this.bodyBaseY;
+    const burstColor = this.isBoss ? 0xfbbf24 : SIDE_PALETTES[this.side].primary;
+    const ring = this.scene.add
+      .circle(burstX, burstY, this.isBoss ? 14 : 9, burstColor, 0.35)
+      .setStrokeStyle(2, burstColor, 0.9)
+      .setDepth(this.root.depth + 3);
+
+    this.scene.tweens.add({
+      targets: ring,
+      scaleX: this.isBoss ? 3.2 : 2.1,
+      scaleY: this.isBoss ? 3.2 : 2.1,
+      alpha: 0,
+      duration: this.isBoss ? 380 : 220,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+
+    this.root.destroy();
+  }
+}
