@@ -7,7 +7,8 @@ import {
   elementCss,
   elementHex,
 } from '@rendering/constants.ts';
-import { popUp, shake } from '@rendering/motion/index.ts';
+import { popUp } from '@rendering/motion/index.ts';
+import { showStorageFullPopup } from './PopupCard.ts';
 
 export interface StorePurchaseVfxOptions {
   readonly audio?: AudioManager;
@@ -257,96 +258,12 @@ export const playStorageUpgradeVfx = (
 
 /**
  * Crisp rejection warning when the player attempts to buy a beast while store
- * storage is at capacity (e.g. 3/3 at Level 1).
+ * storage is at capacity (e.g. 3/3 at Level 1). Delegates to `showStorageFullPopup`.
  */
 export const playStorageFullFeedback = (
   scene: Phaser.Scene,
   currentCount: number,
   maxCapacity: number,
   options: StorePurchaseVfxOptions = {},
-): StorePurchaseVfxHandle => {
-  const cx = options.x ?? scene.scale.width / 2;
-  const cy = options.y ?? scene.scale.height / 2;
-  const holdMs = options.holdMs ?? 1500;
-  const warnHex = 0xf43f5e;
-
-  options.audio?.play('actionRejected', {
-    capacity: maxCapacity,
-  });
-
-  const root = scene.add.container(cx, cy).setDepth(382);
-  let dismissed = false;
-  let timer: Phaser.Time.TimerEvent | null = null;
-
-  const dismiss = (immediate = false): void => {
-    if (dismissed) return;
-    dismissed = true;
-    timer?.remove(false);
-    timer = null;
-    if (immediate) {
-      if (root.active) root.destroy(true);
-      options.onComplete?.();
-      return;
-    }
-    scene.tweens.add({
-      targets: root,
-      alpha: 0,
-      y: cy - 12,
-      duration: 200,
-      ease: 'Quad.easeIn',
-      onComplete: () => {
-        if (root.active) root.destroy(true);
-        options.onComplete?.();
-      },
-    });
-  };
-
-  const card = scene.add
-    .rectangle(0, 0, 356, 108, 0x1c0b13, 0.96)
-    .setStrokeStyle(2, warnHex, 0.95)
-    .setInteractive({ useHandCursor: true });
-  card.on('pointerdown', () => dismiss(false));
-
-  const tag = scene.add
-    .text(0, -28, `STORAGE FULL • ${currentCount} / ${maxCapacity} BEASTS`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '12px',
-      fontStyle: 'bold',
-      color: '#fda4af',
-      letterSpacing: 1.2,
-    })
-    .setOrigin(0.5);
-
-  const title = scene.add
-    .text(0, 2, 'UPGRADE STORAGE TO BUY MORE', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '15px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
-    })
-    .setOrigin(0.5);
-
-  const hint = scene.add
-    .text(0, 26, 'Expand storage level or sell / fuse beasts first', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '11px',
-      color: '#cbd5e1',
-    })
-    .setOrigin(0.5);
-
-  root.add([card, tag, title, hint]);
-
-  popUp(scene, root, {
-    durationMs: 180,
-    fromScale: 0.75,
-    toScale: 1,
-    liftY: 8,
-  });
-  shake(scene, root, { intensity: 6, durationMs: 220, originX: cx });
-
-  if (holdMs > 0) {
-    timer = scene.time.delayedCall(holdMs, () => dismiss(false));
-  }
-
-  return { dismiss };
-};
+): StorePurchaseVfxHandle =>
+  showStorageFullPopup(scene, currentCount, maxCapacity, options);

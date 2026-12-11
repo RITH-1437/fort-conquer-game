@@ -10,7 +10,11 @@ import {
   type FortState,
   type RejectReason,
 } from '@core/types.ts';
-import { popUp } from '@rendering/motion/index.ts';
+import {
+  showPopupCard,
+  type PopupCardHandle,
+  type PopupCardTone,
+} from '@rendering/vfx/index.ts';
 
 export interface BattleHudOptions {
   readonly session: BattleSession;
@@ -31,6 +35,16 @@ export const REJECT_LABELS: Readonly<Record<RejectReason, string>> = {
   'lane-cap': 'Lane is full',
   'total-cap': 'Army cap reached',
   'generator-max': 'Generator at max level',
+};
+
+const REJECT_DETAILS: Readonly<Record<RejectReason, { readonly tone: PopupCardTone; readonly tag: string; readonly detail: string }>> = {
+  'battle-over': { tone: 'info', tag: 'BATTLE ENDED', detail: 'Start a rematch or return to Home.' },
+  'unknown-monster': { tone: 'error', tag: 'SUMMON FAILED', detail: 'Selected beast is not in the battle catalog.' },
+  'not-enough-points': { tone: 'coins', tag: 'LOW BATTLE POINTS', detail: 'Wait for points to charge or press [U] to upgrade.' },
+  'card-cooldown': { tone: 'warning', tag: 'COOLING DOWN', detail: 'Wait for this monster card to recharge.' },
+  'lane-cap': { tone: 'warning', tag: 'LANE FULL', detail: 'Pick another lane (1–5) to summon.' },
+  'total-cap': { tone: 'warning', tag: 'ARMY CAP', detail: 'Wait for active units to clear before summoning.' },
+  'generator-max': { tone: 'info', tag: 'GENERATOR MAX', detail: 'Point generator is already at maximum level.' },
 };
 
 interface FortBarParts {
@@ -58,6 +72,7 @@ export class BattleHud {
   private readonly enemyFortBar: FortBarParts;
   private readonly waveText: Phaser.GameObjects.Text;
   private readonly pointsText: Phaser.GameObjects.Text;
+  private activePopup: PopupCardHandle | null = null;
   private readonly muteText: Phaser.GameObjects.Text;
   private readonly keyHandlers: Array<{ readonly event: string; readonly fn: () => void }> = [];
 
@@ -306,11 +321,17 @@ export class BattleHud {
   handleEvent(event: BattleEvent): void {
     switch (event.type) {
       case 'actionRejected': {
-        this.showToast(REJECT_LABELS[event.reason], '#fda4af');
+        const meta = REJECT_DETAILS[event.reason];
+        this.showPopupFeedback(meta.tone, meta.tag, REJECT_LABELS[event.reason], meta.detail);
         break;
       }
       case 'generatorUpgraded': {
-        this.showToast(`Generator Lv ${event.level} — ${formatRate(event.rate)} pts/s!`, '#38bdf8');
+        this.showPopupFeedback(
+          'success',
+          'GENERATOR UPGRADED',
+          `Level ${event.level} • ${formatRate(event.rate)} pts/s`,
+          'Battle points now generate faster.',
+        );
         break;
       }
       default:
@@ -319,40 +340,30 @@ export class BattleHud {
   }
 
   showToast(message: string, color: string): void {
-    const { width } = this.scene.scale;
-    const toast = this.scene.add
-      .text(width / 2, 608, message, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color,
-        backgroundColor: '#090d14',
-        padding: { x: 12, y: 5 },
-      })
-      .setOrigin(0.5)
-      .setDepth(290);
+    const tone: PopupCardTone =
+      color === '#fda4af' ? 'error' : color === '#38bdf8' || color === '#7dd3fc' ? 'info' : 'success';
+    const tag = tone === 'error' ? 'NOTICE' : tone === 'info' ? 'STATUS' : 'UPDATE';
+    this.showPopupFeedback(tone, tag, message);
+  }
 
-    popUp(this.scene, toast, {
-      durationMs: 180,
-      fromScale: 0.6,
-      toScale: 1,
-      liftY: 10,
-      onComplete: () => {
-        if (!toast.active) return;
-        this.scene.tweens.add({
-          targets: toast,
-          alpha: 0,
-          y: toast.y - 16,
-          delay: 850,
-          duration: 280,
-          ease: 'Quad.easeIn',
-          onComplete: () => toast.destroy(),
-        });
-      },
+  private showPopupFeedback(tone: PopupCardTone, tag: string, title: string, detail?: string): void {
+    this.activePopup = showPopupCard(this.scene, {
+      tone,
+      tag,
+      title,
+      detail,
+      compact: true,
+      dismissOnClick: false,
+      cue: null, // BattleScene already dispatches BattleEvent audio cues via AudioManager.
+      x: this.scene.scale.width / 2,
+      y: 590,
+      holdMs: 1400,
     });
   }
 
   destroy(): void {
+    this.activePopup?.dismiss(true);
+    this.activePopup = null;
     const kb = this.scene.input.keyboard;
     if (kb) {
       for (const h of this.keyHandlers) {
