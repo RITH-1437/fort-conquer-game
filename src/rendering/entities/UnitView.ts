@@ -70,9 +70,12 @@ export class UnitView {
   private readonly isFly: boolean;
   private readonly isBoss: boolean;
   private readonly side: Side;
+  private readonly elementColor: number;
   private readonly baseScale: number;
   private readonly bodyBaseY: number;
   private animTime = 0;
+  private attackImpulse = 0;
+  private hitRecoil = 0;
   private currentActivity: UnitActivity | null = null;
   private lastHp: number;
   private destroyed = false;
@@ -96,6 +99,7 @@ export class UnitView {
 
     const palette = SIDE_PALETTES[unit.side];
     const elementAccent = def ? elementHex(def.element) : palette.accent;
+    this.elementColor = elementAccent;
     const facing = unit.side === 'player' ? 1 : -1;
 
     this.root = scene.add.container(x, laneFloorY);
@@ -589,45 +593,82 @@ export class UnitView {
     this.syncHp(unit);
     this.syncSpriteAnimation(unit.activity);
 
+    // Decay event-driven strike lunge and hit recoil impulses cleanly each frame.
+    const dt = deltaMs / 1000;
+    this.attackImpulse = Math.max(0, this.attackImpulse - dt * 4.6);
+    this.hitRecoil = Math.max(0, this.hitRecoil - dt * 5.8);
+
     // Activity-driven procedural motion (never alters simulation coordinates).
     const facing = this.side === 'player' ? 1 : -1;
     let offsetX = 0;
     let offsetY = 0;
+    let rot = 0;
+    let sxMul = 1;
+    let syMul = 1;
 
     if (unit.activity === 'advancing') {
       this.blockedIndicator.setVisible(false);
       if (this.isFly) {
-        offsetY = Math.sin(this.animTime * 4.8 + this.uid) * 5;
+        // Clear soaring wing-beat hover + graceful glide bank.
+        const wing = Math.sin(this.animTime * 5.6 + this.uid);
+        const bank = Math.cos(this.animTime * 5.6 + this.uid);
+        offsetY = wing * 8;
+        rot = facing * (0.05 + bank * 0.065);
+        sxMul = 1 - wing * 0.05;
+        syMul = 1 + wing * 0.09;
       } else {
-        offsetY = -Math.abs(Math.sin(this.animTime * 9.5 + this.uid)) * 4;
+        // Clear bounding/running ground stride with hop arc & landing squash.
+        const raw = Math.sin(this.animTime * 10.5 + this.uid);
+        const hop = Math.abs(raw);
+        offsetY = -hop * 7;
+        rot = facing * (raw * 0.075);
+        sxMul = 1 + (0.5 - hop) * 0.08;
+        syMul = 1 + (hop - 0.5) * 0.1;
       }
     } else if (unit.activity === 'attacking') {
       this.blockedIndicator.setVisible(false);
-      const lunge = Math.max(0, Math.sin(this.animTime * 13 + this.uid));
-      offsetX = lunge * 7 * facing;
-      offsetY = this.isFly ? Math.sin(this.animTime * 6) * 3 : -lunge * 2;
+      // Coiled combat ready stance between hits, snapping forward on actual `attack` strikes.
+      const breath = Math.sin(this.animTime * 7 + this.uid);
+      offsetX = -3 * facing;
+      offsetY = this.isFly ? breath * 4.5 : -Math.max(0, breath) * 1.5;
+      rot = -facing * 0.05;
+      sxMul = 0.97 + breath * 0.025;
+      syMul = 1.03 - breath * 0.025;
     } else {
-      // blocked: ground unit braced against enemy ground blocker.
+      // Blocked: firm braced stance with rapid clash tension.
       this.blockedIndicator.setVisible(!this.isFly);
-      offsetX = Math.sin(this.animTime * 28 + this.uid) * 1.4;
-      offsetY = this.isFly ? Math.sin(this.animTime * 4) * 3 : 0;
+      offsetX = Math.sin(this.animTime * 30 + this.uid) * 2;
+      offsetY = this.isFly ? Math.sin(this.animTime * 4.5 + this.uid) * 4 : 0;
+      rot = -facing * 0.08;
+      sxMul = 0.94;
+      syMul = 1.05;
     }
 
-    // Procedural wing-beat / squash-stretch / banking tilt for single-image custom sprites.
+    // Layer crisp event-driven strike lunge and hit recoil on top of base activity motion.
+    if (this.attackImpulse > 0) {
+      const strike = Math.sin(this.attackImpulse * Math.PI);
+      offsetX += strike * 15 * facing;
+      offsetY -= strike * (this.isFly ? 2 : 4);
+      rot += facing * 0.2 * strike;
+      sxMul += strike * 0.16;
+      syMul -= strike * 0.08;
+    }
+
+    if (this.hitRecoil > 0) {
+      const recoil = Math.sin(this.hitRecoil * Math.PI);
+      offsetX -= recoil * 9 * facing;
+      rot -= facing * 0.15 * recoil;
+      sxMul -= recoil * 0.08;
+      syMul += recoil * 0.08;
+    }
+
+    // Apply clear animation to single-image sprites (or container for geometric shapes).
     if (this.bodySprite && this.spriteSpec?.kind === 'image') {
       const s = this.spriteBaseScale;
-      if (unit.activity === 'advancing') {
-        const beat = Math.sin(this.animTime * (this.isFly ? 7.2 : 9.5) + this.uid);
-        this.bodySprite.setScale(facing * s * (1 - beat * 0.04), s * (1 + beat * 0.06));
-        this.bodySprite.rotation = facing * (this.isFly ? 0.04 + beat * 0.045 : beat * 0.035);
-      } else if (unit.activity === 'attacking') {
-        const strike = Math.max(0, Math.sin(this.animTime * 13 + this.uid));
-        this.bodySprite.setScale(facing * s * (1 + strike * 0.1), s * (1 - strike * 0.05));
-        this.bodySprite.rotation = facing * (0.14 * strike);
-      } else {
-        this.bodySprite.setScale(facing * s * 0.96, s * 1.03);
-        this.bodySprite.rotation = -facing * 0.05;
-      }
+      this.bodySprite.setScale(facing * s * sxMul, s * syMul);
+      this.bodySprite.rotation = rot;
+    } else if (this.bodyGraphics) {
+      this.bodyGraphics.rotation = rot;
     }
 
     // Only apply procedural bob after entrance tween finishes settling near baseScale.
@@ -641,32 +682,57 @@ export class UnitView {
       this.bossAura.setScale(pulse);
     }
 
-    // Ground shadow subtly responds to fly hover height.
-    if (this.isFly) {
-      const shadowScale = 1 - offsetY * 0.015;
-      this.shadow.setScale(shadowScale, shadowScale);
-    }
+    // Ground shadow responds clearly to unit hop / fly height.
+    const shadowScale = Phaser.Math.Clamp(1 + offsetY * 0.016, 0.72, 1.15);
+    this.shadow.setScale(shadowScale, shadowScale);
   }
 
-  /** Visual strike burst when core emits an `attack` event for this unit. */
+  /** Visual strike lunge + slash/energy burst when core emits an `attack` event for this unit. */
   playAttackBurst(): void {
     if (this.destroyed) return;
+    this.attackImpulse = 1;
+
     this.attackFlare.setAlpha(1);
+    this.attackFlare.setScale(this.side === 'player' ? 1.25 : -1.25, 1.25);
     this.scene.tweens.killTweensOf(this.attackFlare);
     this.scene.tweens.add({
       targets: this.attackFlare,
       alpha: 0,
-      duration: 170,
+      scaleY: 0.6,
+      duration: 200,
       ease: 'Quad.easeOut',
+    });
+
+    // Crisp forward strike arc/bolt so every attack reads unmistakably across the lane.
+    const facing = this.side === 'player' ? 1 : -1;
+    const startX = this.root.x + facing * (this.spriteSpec ? 26 : 16);
+    const startY = this.root.y + this.bodyBaseY;
+    const slash = this.scene.add.graphics().setPosition(startX, startY).setDepth(this.root.depth + 4);
+    slash.lineStyle(3, this.elementColor, 0.95);
+    slash.beginPath();
+    slash.arc(0, 0, this.isBoss ? 22 : 14, -0.9, 0.9, false);
+    slash.strokePath();
+    slash.setScale(facing, 1);
+
+    this.scene.tweens.add({
+      targets: slash,
+      x: startX + facing * (this.isFly ? 26 : 16),
+      scaleX: facing * 1.45,
+      scaleY: 1.35,
+      alpha: 0,
+      duration: 210,
+      ease: 'Cubic.easeOut',
+      onComplete: () => slash.destroy(),
     });
   }
 
-  /** Brief hit flash + floating damage pop when this unit takes damage. */
+  /** Brief hit flash + recoil + floating damage pop when this unit takes damage. */
   playHit(damage: number): void {
     if (this.destroyed) return;
+    this.hitRecoil = 1;
     if (this.bodySprite) {
       this.bodySprite.setTintFill(0xffffff);
-      this.scene.time.delayedCall(110, () => {
+      this.scene.time.delayedCall(100, () => {
         if (!this.destroyed && this.bodySprite?.active) {
           this.bodySprite.clearTint();
         }
@@ -725,7 +791,30 @@ export class UnitView {
 
     const burstX = this.root.x;
     const burstY = this.root.y + this.bodyBaseY;
+    const facing = this.side === 'player' ? 1 : -1;
     const burstColor = this.isBoss ? 0xfbbf24 : SIDE_PALETTES[this.side].primary;
+
+    // Knockback dissolve ghost for custom sprites so defeats read clearly.
+    if (this.bodySprite && this.spriteSpec) {
+      const ghost = this.scene.add
+        .image(burstX, burstY + (this.spriteSpec.offsetY ?? 0), this.bodySprite.texture.key)
+        .setScale(facing * this.spriteBaseScale * this.baseScale, this.spriteBaseScale * this.baseScale)
+        .setTint(0xfca5a5)
+        .setDepth(this.root.depth + 2);
+      this.scene.tweens.add({
+        targets: ghost,
+        x: burstX - facing * 22,
+        y: ghost.y - 12,
+        rotation: -facing * 0.42,
+        alpha: 0,
+        scaleX: facing * this.spriteBaseScale * this.baseScale * 0.65,
+        scaleY: this.spriteBaseScale * this.baseScale * 0.65,
+        duration: this.isBoss ? 420 : 250,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ghost.destroy(),
+      });
+    }
+
     const ring = this.scene.add
       .circle(burstX, burstY, this.isBoss ? 14 : 9, burstColor, 0.35)
       .setStrokeStyle(2, burstColor, 0.9)
