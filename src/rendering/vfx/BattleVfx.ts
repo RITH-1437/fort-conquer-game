@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Element, GeneratorLevel, Movement, Side, WaveKind } from '@core/types.ts';
+import { MAX_GENERATOR_LEVEL, type Element, type GeneratorLevel, type Movement, type Side, type WaveKind } from '@core/types.ts';
 import { elementHex, FLY_ELEVATION_PX } from '@rendering/constants.ts';
 
 export interface BattlefieldBounds {
@@ -317,9 +317,9 @@ export class BattleVfx {
     this.scene.cameras.main.shake(280, 0.0065);
   }
 
-  /** Rising energy surge along the Player Fort when upgrading the point generator (2/s -> 3/s -> 5/s). */
+  /** Rising energy surge along the Player Fort when upgrading the point generator. */
   playGeneratorUpgrade(fortX: number, topY: number, bottomY: number, level: GeneratorLevel): void {
-    const color = level >= 3 ? 0xfacc15 : 0x38bdf8;
+    const color = level >= MAX_GENERATOR_LEVEL ? 0xfacc15 : level >= Math.ceil(MAX_GENERATOR_LEVEL / 2) ? 0x34d399 : 0x38bdf8;
     const spanH = bottomY - topY;
     const surge = this.scene.add
       .rectangle(fortX, bottomY - 24, 72, 22, color, 0.55)

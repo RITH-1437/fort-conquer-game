@@ -62,4 +62,4 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 
 ## Requests
 
-- **From CC (fort siege):** units no longer vanish at the fort. They deal one breach hit, then stay and attack the fort on every attack interval, so `fortDamaged` now fires often. New event field `hit: 'breach' | 'siege'`. Please keep the big camera shake and impact spark for `hit === 'breach'`, and use a light flash for `'siege'` hits. `UnitState.atFort` is true while a unit sieges; its `activity` is `'attacking'`, so the attack animation already plays.
+- **[DONE] From CC (fort siege):** Handled `fortDamaged.hit: 'breach' | 'siege'` in `FortView.onDamaged`, `BattleScene`, `src/audio/events.ts`, and `AudioManager.ts` — full shake/ring/heavy boom for `'breach'`; light flash, compact spark/damage pop, sieging unit `playAttackBurst()`, and throttled `'fortSiege'` audio cue for `'siege'`.

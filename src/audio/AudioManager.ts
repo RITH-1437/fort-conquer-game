@@ -35,6 +35,7 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   attack: { freqStart: 280, freqEnd: 150, durationSec: 0.055, type: 'square', gain: 0.045 },
   unitDied: { freqStart: 240, freqEnd: 95, durationSec: 0.12, type: 'sawtooth', gain: 0.07 },
   fortDamaged: { freqStart: 130, freqEnd: 55, durationSec: 0.22, type: 'sawtooth', gain: 0.18 },
+  fortSiege: { freqStart: 165, freqEnd: 95, durationSec: 0.08, type: 'triangle', gain: 0.07 },
   generatorUpgraded: { freqStart: 360, freqEnd: 740, durationSec: 0.22, type: 'triangle', gain: 0.14 },
   waveEasy: { freqStart: 320, freqEnd: 480, durationSec: 0.2, type: 'sine', gain: 0.12 },
   waveMedium: { freqStart: 280, freqEnd: 520, durationSec: 0.24, type: 'triangle', gain: 0.14 },
@@ -136,7 +137,7 @@ export class AudioManager {
   play(cue: AudioCue, context: AudioEventContext = {}): void {
     const t = nowMs();
     const prev = this.lastPlayedAt.get(cue) ?? -Infinity;
-    if ((cue === 'attack' || cue === 'unitDied') && t - prev < this.minCueGapMs) return;
+    if ((cue === 'attack' || cue === 'unitDied' || cue === 'fortSiege') && t - prev < this.minCueGapMs) return;
     this.lastPlayedAt.set(cue, t);
 
     this.history.push({ cue, context, timestampMs: t });

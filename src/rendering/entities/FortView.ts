@@ -170,74 +170,96 @@ export class FortView {
     }
   }
 
-  /** React to a `fortDamaged` event: wall flash, recoil shake, breach impact spark & damage pop. */
-  onDamaged(laneY: number, damage: number, hpLeft: number): void {
+  /**
+   * React to a `fortDamaged` event:
+   * - `'breach'`: full wall flash, recoil shake, large breach ring and bold damage pop.
+   * - `'siege'`: light wall flash, small spark and compact damage pop (no shake).
+   */
+  onDamaged(laneY: number, damage: number, hpLeft: number, hit: 'breach' | 'siege' = 'breach'): void {
     this.sync({ hp: hpLeft, maxHp: this.maxHp });
 
-    // Recoil shake on the bastion (anchored to layout.x so rapid hits never drift).
-    const pushDir = this.side === 'player' ? -1 : 1;
-    shake(this.scene, this.container, {
-      durationMs: 42,
-      intensity: 6 * pushDir,
-      repeats: 3,
-      originX: this.layout.x,
-    });
+    const isBreach = hit === 'breach';
 
-    // Hit flash across the fort.
-    this.hitFlash.setAlpha(0.55);
+    if (isBreach) {
+      // Recoil shake on the bastion (anchored to layout.x so rapid hits never drift).
+      const pushDir = this.side === 'player' ? -1 : 1;
+      shake(this.scene, this.container, {
+        durationMs: 42,
+        intensity: 6 * pushDir,
+        repeats: 3,
+        originX: this.layout.x,
+      });
+    }
+
+    // Hit flash across the fort (strong on breach, light pulse on siege).
+    this.hitFlash.setAlpha(isBreach ? 0.55 : 0.22);
     this.scene.tweens.killTweensOf(this.hitFlash);
     this.scene.tweens.add({
       targets: this.hitFlash,
       alpha: 0,
-      duration: 210,
+      duration: isBreach ? 210 : 120,
       ease: 'Quad.easeOut',
     });
 
-    // Breach impact ring at the specific lane that hit the fort.
     const edgeX = this.side === 'player'
       ? this.layout.x + this.layout.width / 2
       : this.layout.x - this.layout.width / 2;
     const sparkColor = this.side === 'player' ? 0xf43f5e : 0x38bdf8;
 
-    const ring = this.scene.add
-      .circle(edgeX, laneY, 10, sparkColor, 0.35)
-      .setStrokeStyle(3, 0xffffff, 0.9)
-      .setDepth(240);
-    this.scene.tweens.add({
-      targets: ring,
-      scaleX: 3.4,
-      scaleY: 3.4,
-      alpha: 0,
-      duration: 340,
-      ease: 'Cubic.easeOut',
-      onComplete: () => ring.destroy(),
-    });
+    if (isBreach) {
+      const ring = this.scene.add
+        .circle(edgeX, laneY, 10, sparkColor, 0.35)
+        .setStrokeStyle(3, 0xffffff, 0.9)
+        .setDepth(240);
+      this.scene.tweens.add({
+        targets: ring,
+        scaleX: 3.4,
+        scaleY: 3.4,
+        alpha: 0,
+        duration: 340,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+    } else {
+      const spark = this.scene.add
+        .circle(edgeX, laneY, 5, sparkColor, 0.45)
+        .setStrokeStyle(1.5, 0xffffff, 0.75)
+        .setDepth(240);
+      this.scene.tweens.add({
+        targets: spark,
+        scale: 1.7,
+        alpha: 0,
+        duration: 160,
+        ease: 'Quad.easeOut',
+        onComplete: () => spark.destroy(),
+      });
+    }
 
-    // Floating breach damage pop using the `popUp` preset.
+    // Floating damage pop using the `popUp` preset (larger on breach, compact on siege).
     const dmgText = this.scene.add
       .text(edgeX + (this.side === 'player' ? 24 : -24), laneY - 12, `-${damage}`, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '18px',
+        fontSize: isBreach ? '18px' : '13px',
         fontStyle: 'bold',
         color: this.side === 'player' ? '#fecdd3' : '#bae6fd',
         stroke: '#090d14',
-        strokeThickness: 4,
+        strokeThickness: isBreach ? 4 : 3,
       })
       .setOrigin(0.5)
       .setDepth(265);
 
     popUp(this.scene, dmgText, {
-      durationMs: 220,
+      durationMs: isBreach ? 220 : 160,
       fromScale: 0.4,
-      toScale: 1.05,
-      liftY: 12,
+      toScale: isBreach ? 1.05 : 0.95,
+      liftY: isBreach ? 12 : 8,
       onComplete: () => {
         if (!dmgText.active) return;
         this.scene.tweens.add({
           targets: dmgText,
-          y: dmgText.y - 26,
+          y: dmgText.y - (isBreach ? 26 : 16),
           alpha: 0,
-          duration: 420,
+          duration: isBreach ? 420 : 280,
           ease: 'Quad.easeOut',
           onComplete: () => dmgText.destroy(),
         });

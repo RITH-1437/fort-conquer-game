@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { BattleSession } from '@core/battle/session.ts';
 import { generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
-import type { LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
+import type { GeneratorLevel, LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
 import { elementColor } from '@data/monsters/elements.ts';
 import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
 
@@ -28,6 +28,7 @@ interface DeckCardView {
 }
 
 const CARD_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y'] as const;
+const formatRate = (rate: number): string => (Number.isInteger(rate) ? `${rate}` : rate.toFixed(1));
 
 /**
  * Bottom Battle Deck & Point Generator Upgrade bar (Task 05).
@@ -262,8 +263,8 @@ export class DeckBar {
     const nextCost = nextUpgradeCost(state);
     const ongoing = state.outcome === 'ongoing';
 
-    // Update generator upgrade control.
-    this.upgradeTitle.setText(`GEN LV ${level}  •  ${rate}/s`);
+    // Update generator upgrade control (supports any MAX_GENERATOR_LEVEL & fractional rates).
+    this.upgradeTitle.setText(`GEN LV ${level}  •  ${formatRate(rate)}/s`);
     if (nextCost === null) {
       this.upgradeBg.setFillStyle(0x1e293b);
       this.upgradeBg.setStrokeStyle(1.5, 0x475569, 0.7);
@@ -271,13 +272,13 @@ export class DeckBar {
       this.upgradeSub.setText('MAX LEVEL');
       this.upgradeSub.setColor('#94a3b8');
     } else {
-      const nextLevel = (level + 1) as 2 | 3;
+      const nextLevel = (level + 1) as GeneratorLevel;
       const nextRate = generatorRate(nextLevel);
       const affordable = ongoing && state.economy.points >= nextCost;
       this.upgradeBg.setFillStyle(affordable ? 0x0e7490 : 0x16202e);
       this.upgradeBg.setStrokeStyle(affordable ? 2 : 1.5, affordable ? 0x38bdf8 : 0x475569, 0.95);
       this.upgradeBg.setAlpha(affordable ? 1 : 0.6);
-      this.upgradeSub.setText(`[U] → ${nextRate}/s (${nextCost} pts)`);
+      this.upgradeSub.setText(`[U] → ${formatRate(nextRate)}/s (${nextCost} pts)`);
       this.upgradeSub.setColor(affordable ? '#e0f2fe' : '#94a3b8');
     }
 

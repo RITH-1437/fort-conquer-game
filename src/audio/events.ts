@@ -17,6 +17,7 @@ export type AudioCue =
   | 'attack'
   | 'unitDied'
   | 'fortDamaged'
+  | 'fortSiege'
   | 'generatorUpgraded'
   | 'waveEasy'
   | 'waveMedium'
@@ -116,7 +117,7 @@ export const mapBattleEventToAudio = (
     }
     case 'fortDamaged': {
       return {
-        cue: 'fortDamaged',
+        cue: event.hit === 'siege' ? 'fortSiege' : 'fortDamaged',
         context: { side: event.side, lane: event.lane, damage: event.damage },
       };
     }
