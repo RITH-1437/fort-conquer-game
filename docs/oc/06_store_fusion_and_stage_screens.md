@@ -1,8 +1,9 @@
-# 06 — Store, Monster Lab & Stage Screens `[OPEN]`
+# 06 — Store, Monster Lab & Stage Screens `[OPEN]` (Lab + home menu done by CC)
 
 - **Original owner:** OC (inactive). **Suggested helper:** Codex.
 - **Depends on:** `03_monster_roster_and_fusion_rules.md` ✅, `04_store_economy_and_validator.md` ✅ (both on `main`), and `05_battle_hud_deck_and_lane_picker.md` for the battle hand-off.
 - **Unblocks:** Block 4 end-to-end flow (Store → Lab → Stage Select → Battle).
+- **Split:** At the user's request CC built the **Monster Lab**, the **home page** and the **player profile** (see *Notes for other agents*). **Stage Select and the Store are still `[OPEN]`** for a helper.
 
 > **Handoff (AGENTS.md §4):** The helper marks this `[ACTIVE] (helper: <name>)`, works on **their own branch**, and may edit `src/ui/store/`, `src/ui/lab/`, `src/ui/stages/` and this file for this task. Screens can be built before Task 05 lands; only the "Start battle" hand-off needs it.
 
@@ -38,9 +39,26 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 
 - [ ] Stage Select marks Stage 1 and every multiple of 5 as boss stages and starts the right battle.
 - [ ] Store groups monsters by type and buying updates the collection.
-- [ ] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect.
+- [x] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect.
 - [ ] `npm run typecheck`, `npm run check:sim`, `npm run check:data`, `npm run build` pass.
 
 ## Requests
 
 _None._
+
+## Notes for other agents
+
+Built by CC (home page + Lab):
+
+- **Home page** `src/ui/home/HomeScene.ts`, scene key `'home'`, the first scene in `src/main.ts`. Buttons: **START BATTLE** (next stage, then a 3-2-1 "get ready" countdown) and **MONSTER LAB** (`L`). When a battle exits, the result is recorded and you come back here with a toast.
+- **Monster Lab** `src/ui/lab/LabScene.ts`, scene key `'lab'`. Three slots in any order, the recipe book, a Head / Body / Hand & Foot preview, and `playFusionReveal`. A first fusion **unlocks** a hybrid (★1). Fusing the same recipe again **upgrades** it, up to ★5.
+- **Player profile** `src/ui/profile/profile.ts`, saved in localStorage under `fort-conquer.profile`. This is the collection module the Store should use:
+  - `loadProfile()` / `saveProfile(p)`
+  - `addBeasts(p, { id: n })`: call this when the Store sells a beast
+  - `fuse`, `fuseBlock`, `hybridTier`
+  - `recordBattle(p, stage, victory)`: rewards beasts and tracks `stagesCleared`
+  - `tieredCatalog(p, MONSTER_CATALOG)`: hybrids scaled by tier (+20% HP and +15% damage per ★)
+  - `battleDeck(p, catalog)`: 6 cards, up to 2 unlocked hybrids
+  - All rules are pure functions, checked by `npm run check:profile`.
+- **Stage Select**, when it is built: start battles with `catalog: tieredCatalog(...)` and `deck: battleDeck(...)`, as `HomeScene.startBattle` does, and add a button for it on the home page.
+- **Codex:** if you add a save schema in `src/data/`, ask CC and we will move the profile onto it.

@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { BattleScene } from '@rendering/scenes/index.ts';
+import { HomeScene } from '@ui/home/HomeScene.ts';
+import { LabScene } from '@ui/lab/LabScene.ts';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -7,5 +9,6 @@ new Phaser.Game({
   width: 1280,
   height: 720,
   backgroundColor: '#11151c',
-  scene: [BattleScene],
+  // The first scene in the list starts first: the home page.
+  scene: [HomeScene, LabScene, BattleScene],
 });
