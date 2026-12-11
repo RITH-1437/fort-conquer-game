@@ -128,9 +128,9 @@ export class UnitView {
       this.bossAura = null;
     }
 
-    // Geometric silhouette graphics.
+    // Geometric silhouette graphics (per-id iconic shape with MonsterType fallback).
     this.bodyGraphics = scene.add.graphics();
-    this.drawSilhouette(this.bodyGraphics, def?.type ?? 'Beast', palette, elementAccent);
+    this.drawSilhouette(this.bodyGraphics, unit.defId, def?.type ?? 'Beast', palette, elementAccent);
     this.bodyGraphics.setScale(facing, 1);
     this.bodyContainer.add(this.bodyGraphics);
 
@@ -203,12 +203,20 @@ export class UnitView {
 
   private drawSilhouette(
     g: Phaser.GameObjects.Graphics,
+    defId: string,
     type: MonsterType,
     palette: SidePalette,
     elementAccent: number,
   ): void {
     g.clear();
     g.lineStyle(2, palette.stroke, 1);
+
+    if (this.drawMonsterSpecificSilhouette(g, defId, palette, elementAccent)) {
+      if (this.isBoss) {
+        this.drawBossCrown(g);
+      }
+      return;
+    }
 
     switch (type) {
       case 'Avian': {
@@ -311,21 +319,183 @@ export class UnitView {
     }
 
     if (this.isBoss) {
-      // Distinct boss crown atop silhouette.
-      g.fillStyle(0xfbbf24, 1);
-      g.lineStyle(1.5, 0x451a03, 1);
-      g.fillPoints(
-        [
-          new Phaser.Geom.Point(-8, -13),
-          new Phaser.Geom.Point(-6, -21),
-          new Phaser.Geom.Point(0, -16),
-          new Phaser.Geom.Point(6, -21),
-          new Phaser.Geom.Point(8, -13),
-        ],
-        true,
-      );
-      g.strokePath();
+      this.drawBossCrown(g);
     }
+  }
+
+  private drawMonsterSpecificSilhouette(
+    g: Phaser.GameObjects.Graphics,
+    defId: string,
+    palette: SidePalette,
+    elementAccent: number,
+  ): boolean {
+    switch (defId) {
+      case 'dog': {
+        // Compact, low-slung skirmisher hound with swept tail and perky ears.
+        g.fillStyle(palette.secondary, 1);
+        g.fillTriangle(-15, -2, -10, -10, -8, 1); // tail
+        g.fillRect(-9, 6, 4, 8);
+        g.fillRect(4, 6, 4, 8);
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-11, -6, 20, 13, 4);
+        g.strokeRoundedRect(-11, -6, 20, 13, 4);
+        g.fillStyle(palette.secondary, 1);
+        g.fillTriangle(3, -6, 6, -13, 9, -6);
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(8, -3, 15, 0, 8, 4);
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(6, -1, 1.8);
+        return true;
+      }
+      case 'tiger': {
+        // Sleek muscular strike tiger with diagonal stripes and sharp fang jaw.
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-11, 7, 5, 8);
+        g.fillRect(6, 7, 5, 8);
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-14, -9, 26, 17, 5);
+        g.strokeRoundedRect(-14, -9, 26, 17, 5);
+        // Tiger stripes
+        g.lineStyle(2, palette.stroke, 0.9);
+        g.lineBetween(-7, -8, -4, 4);
+        g.lineBetween(-1, -8, 2, 4);
+        g.lineBetween(4, -8, 6, 1);
+        // Ears + fangs
+        g.fillStyle(palette.secondary, 1);
+        g.fillTriangle(4, -9, 8, -15, 11, -9);
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(11, -5, 19, -1, 11, 2);
+        g.fillTriangle(12, 1, 15, 7, 10, 3);
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(9, -3, 2);
+        return true;
+      }
+      case 'lion': {
+        // Heavy vanguard lion with spiked sun-mane burst and broad shoulders.
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-12, 8, 6, 8);
+        g.fillRect(6, 8, 6, 8);
+        // Heavy body
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-15, -10, 26, 20, 6);
+        g.strokeRoundedRect(-15, -10, 26, 20, 6);
+        // Spiked golden sun-mane collar
+        g.fillStyle(0xfbbf24, 0.95);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(6, -16),
+            new Phaser.Geom.Point(11, -11),
+            new Phaser.Geom.Point(16, -9),
+            new Phaser.Geom.Point(14, -2),
+            new Phaser.Geom.Point(17, 4),
+            new Phaser.Geom.Point(10, 10),
+            new Phaser.Geom.Point(3, 13),
+            new Phaser.Geom.Point(-1, 6),
+            new Phaser.Geom.Point(-1, -8),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(11, -4, 19, 0, 11, 4);
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(9, -2, 2.2);
+        return true;
+      }
+      case 'apexChimera': {
+        // Warlord Beast hybrid: sun-mane crest + striped body + horned crown.
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-13, 8, 6, 8);
+        g.fillRect(6, 8, 6, 8);
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-15, -11, 28, 21, 6);
+        g.strokeRoundedRect(-15, -11, 28, 21, 6);
+        // Mane halo + twin horns
+        g.fillStyle(0xfacc15, 0.92);
+        g.fillCircle(7, -1, 11);
+        g.strokeCircle(7, -1, 11);
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(4, -11, 10, -20, 11, -9);
+        g.fillTriangle(12, -5, 22, 0, 12, 5);
+        g.lineStyle(2, palette.stroke, 0.9);
+        g.lineBetween(-9, -9, -5, 6);
+        g.lineBetween(-3, -9, 0, 6);
+        return true;
+      }
+      case 'seraphicDragon': {
+        // Celestial Drake hybrid: broad dragon wings + floating halo + solar core.
+        g.lineStyle(2, 0xfef08a, 0.95);
+        g.strokeEllipse(4, -18, 16, 5);
+        g.lineStyle(2, palette.stroke, 1);
+        g.fillStyle(0xf97316, 0.9);
+        g.fillTriangle(-19, -17, 2, -6, -13, 4);
+        g.fillTriangle(-17, 15, 2, 6, -12, -2);
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-12, -10, 25, 20, 6);
+        g.strokeRoundedRect(-12, -10, 25, 20, 6);
+        g.fillStyle(0xfef08a, 1);
+        g.fillTriangle(11, -5, 22, 0, 11, 5);
+        g.fillCircle(2, 0, 4.5);
+        return true;
+      }
+      case 'galeWarden': {
+        // Celestial-Avian hybrid: radiant halo + razor swept wings + wind lance.
+        g.lineStyle(2, 0xfef08a, 0.95);
+        g.strokeEllipse(0, -17, 15, 5);
+        g.lineStyle(2, palette.stroke, 1);
+        g.fillStyle(0x67e8f9, 0.9);
+        g.fillTriangle(-18, -14, 4, -4, -10, 2);
+        g.fillTriangle(-18, 14, 4, 4, -10, -2);
+        g.fillStyle(palette.primary, 1);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(-14, 0),
+            new Phaser.Geom.Point(0, -10),
+            new Phaser.Geom.Point(18, 0),
+            new Phaser.Geom.Point(0, 10),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(3, 0, 4);
+        return true;
+      }
+      case 'ironGale': {
+        // Armored Beast-Avian ground hybrid: striped chassis + wind-blade fins.
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-11, 7, 5, 8);
+        g.fillRect(6, 7, 5, 8);
+        g.fillStyle(0x67e8f9, 0.9);
+        g.fillTriangle(-14, -9, -2, -18, 4, -8); // wind fin
+        g.fillStyle(palette.primary, 1);
+        g.fillRoundedRect(-14, -9, 26, 17, 5);
+        g.strokeRoundedRect(-14, -9, 26, 17, 5);
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(11, -5, 20, 0, 11, 5);
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(8, -2, 2);
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  private drawBossCrown(g: Phaser.GameObjects.Graphics): void {
+    g.fillStyle(0xfbbf24, 1);
+    g.lineStyle(1.5, 0x451a03, 1);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(-8, -13),
+        new Phaser.Geom.Point(-6, -21),
+        new Phaser.Geom.Point(0, -16),
+        new Phaser.Geom.Point(6, -21),
+        new Phaser.Geom.Point(8, -13),
+      ],
+      true,
+    );
+    g.strokePath();
   }
 
   private playSpawnMotion(): void {

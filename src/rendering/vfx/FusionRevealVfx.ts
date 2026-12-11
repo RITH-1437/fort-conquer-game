@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { AnatomyPart, Element, FusionRecipe, MonsterCatalog, MonsterDef } from '@core/types.ts';
-import { popUp, reveal } from '@rendering/motion/index.ts';
+import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 
 export interface FusionRevealOptions {
   readonly audio?: AudioManager;
@@ -21,13 +21,22 @@ const ELEMENT_HEX: Readonly<Record<Element, number>> = {
   wind: 0x38bdf8,
 };
 
-const PART_META: Readonly<Record<AnatomyPart, { readonly title: string; readonly subtitle: string; readonly color: string; readonly angleRad: number }>> = {
-  head: { title: 'HEAD', subtitle: 'Skill & Magic', color: '#fde047', angleRad: -Math.PI / 2 },
-  body: { title: 'BODY', subtitle: 'Frame & Movement', color: '#38bdf8', angleRad: (Math.PI * 5) / 6 },
-  limbs: { title: 'LIMBS', subtitle: 'Combat & Cadence', color: '#34d399', angleRad: Math.PI / 6 },
+const PART_META: Readonly<Record<AnatomyPart, { readonly title: string; readonly color: string }>> = {
+  head: { title: 'HEAD', color: '#fde047' },
+  body: { title: 'BODY', color: '#38bdf8' },
+  limbs: { title: 'LIMBS', color: '#34d399' },
 };
 
+const ORBIT_ANGLES: readonly [number, number, number] = [
+  -Math.PI / 2,
+  (Math.PI * 5) / 6,
+  Math.PI / 6,
+];
+
 const ANATOMY_PARTS: readonly AnatomyPart[] = ['head', 'body', 'limbs'];
+
+const contributedPartsOf = (recipe: FusionRecipe, ingredientId: string): AnatomyPart[] =>
+  ANATOMY_PARTS.filter((part) => recipe.anatomy[part] === ingredientId);
 
 const drawHybridCrest = (g: Phaser.GameObjects.Graphics, def: MonsterDef, accent: number): void => {
   g.clear();
@@ -144,27 +153,33 @@ export const playFusionReveal = (
   root.add(header);
   popUp(scene, header, { durationMs: 220, liftY: 8 });
 
-  // 1. Create and popUp the 3 anatomy ingredient nodes.
+  // 1. Create and popUp all 3 consumed ingredients, tagging each with its contributed anatomy part(s).
   const orbitRadius = 152;
   const nodes: Phaser.GameObjects.Container[] = [];
 
-  ANATOMY_PARTS.forEach((part, idx) => {
-    const meta = PART_META[part];
-    const ingId = recipe.anatomy[part];
+  recipe.ingredients.forEach((ingId, idx) => {
     const ingDef = catalog[ingId];
-    const nx = cx + Math.cos(meta.angleRad) * orbitRadius;
-    const ny = cy + Math.sin(meta.angleRad) * orbitRadius;
+    const parts = contributedPartsOf(recipe, ingId);
+    const primaryPart = parts[0];
+    const color = primaryPart ? PART_META[primaryPart].color : '#c084fc';
+    const roleText =
+      parts.length > 0
+        ? parts.map((p) => PART_META[p].title).join(' + ')
+        : 'CATALYST';
+    const angleRad = ORBIT_ANGLES[idx] ?? -Math.PI / 2;
+    const nx = cx + Math.cos(angleRad) * orbitRadius;
+    const ny = cy + Math.sin(angleRad) * orbitRadius;
 
     const node = scene.add.container(nx, ny);
     const cardBg = scene.add
-      .rectangle(0, 0, 168, 66, 0x0f172a, 0.96)
-      .setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(meta.color).color, 0.95);
+      .rectangle(0, 0, 174, 66, 0x0f172a, 0.96)
+      .setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(color).color, 0.95);
     const roleLabel = scene.add
-      .text(0, -18, `${meta.title} • ${meta.subtitle}`, {
+      .text(0, -18, `${roleText} • CONSUMED`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '10px',
         fontStyle: 'bold',
-        color: meta.color,
+        color,
       })
       .setOrigin(0.5);
     const nameLabel = scene.add
@@ -319,12 +334,21 @@ export const playFusionReveal = (
     resultPanel.add([frame, crest, badge, hybridName, statsText, anatomyText, dismissHint]);
     root.add(resultPanel);
 
-    reveal(scene, resultPanel, {
-      fromScale: 0.48,
-      toScale: 1,
-      durationMs: 420,
-      slideY: -12,
-    });
+    if (resultDef?.movement === 'walk') {
+      drop(scene, resultPanel, {
+        dropHeight: 68,
+        toScale: 1,
+        durationMs: 360,
+        squash: true,
+      });
+    } else {
+      reveal(scene, resultPanel, {
+        fromScale: 0.48,
+        toScale: 1,
+        durationMs: 420,
+        slideY: -22,
+      });
+    }
 
     if (autoDismissMs > 0) {
       dismissTimer = scene.time.delayedCall(autoDismissMs, dismiss);

@@ -1,4 +1,4 @@
-# 08 — Pop / Drop / Reveal VFX & Audio Hooks `[REVIEW]`
+# 08 — Pop / Drop / Reveal VFX & Audio Hooks `[DONE]`
 
 - **Owner:** AGY (`agy-work`)
 - **Depends on:** `03_monster_roster_and_fusion_rules.md` *(temporary fixtures in `src/rendering/fixtures.ts` until Codex merges)*, `07_phaser_renderer_and_motion_presets.md` *(merged on `main`)*
@@ -18,7 +18,9 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
   - Generator upgrade energy surge along the Player Fort (`2/s` → `3/s` → `5/s`).
 - **Monster Lab 3-monster fusion reveal (`src/rendering/vfx/FusionRevealVfx.ts`):**
   - Reusable `playFusionReveal(scene, recipe, catalog, options)` sequence accepting any `FusionRecipe` + `MonsterCatalog`.
-  - Displays the 3 consumed ingredients by `AnatomyPart` (`head`, `body`, `limbs`), converges them into the fusion sigil (`fusionStart`), and triggers a dramatic `reveal` of the forged hybrid (`fusionReveal`).
+  - Displays all 3 consumed ingredients from `recipe.ingredients` tagged with their contributed `AnatomyPart` roles (including multi-part contributors like `HEAD + BODY` or `CATALYST`), converges them into the fusion sigil (`fusionStart`), and triggers movement-matched entrance motion (`drop` for `walk` hybrids, `reveal` for `fly` hybrids) (`fusionReveal`).
+- **Per-monster silhouettes (`src/rendering/entities/UnitView.ts`):**
+  - Distinct Phase 1 vector silhouettes for `dog`, `tiger`, `lion`, and the 4 Lab hybrids (`apexChimera`, `seraphicDragon`, `galeWarden`, `ironGale`), falling back to `MonsterType` for any other unit.
 - **Audio event hooks (`src/audio/`):**
   - Typed `AudioCue` union and pure `mapBattleEventToAudio(event, state, catalog)` mapper in `src/audio/events.ts`.
   - Pluggable `AudioManager` in `src/audio/AudioManager.ts` with `subscribe(listener)`, mute/volume controls, anti-spam throttling, cue history, and a safe gesture-unlocked Web Audio placeholder synth that produces zero warnings or errors when locked/unavailable.
