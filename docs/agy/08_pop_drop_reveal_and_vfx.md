@@ -33,7 +33,8 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 | `src/audio/AudioManager.ts` | Pluggable audio hook registry, mute/volume, safe Web Audio synth |
 | `src/audio/index.ts` | Barrel export for `@audio/*` |
 | `src/rendering/vfx/BattleVfx.ts` | Summon, elemental impact, generator surge, wave escalation, and boss VFX |
-| `src/rendering/vfx/FusionRevealVfx.ts` | Reusable 3-monster Lab fusion reveal overlay (`playFusionReveal`) |
+| `src/rendering/vfx/FusionRevealVfx.ts` | Reusable 3-monster Lab fusion reveal (`playFusionReveal`, `playFusionRevealFromPreview`) |
+| `src/rendering/vfx/StorePurchaseVfx.ts` | Distinct `popUp` unlock burst for Monster Store purchases (`playStorePurchaseVfx`) |
 | `src/rendering/vfx/index.ts` | Barrel export for `@rendering/vfx/*` |
 | `src/rendering/constants.ts` | Shared elevation offsets and `@data` `elementColor` hex/CSS helpers |
 | `src/rendering/scenes/BattleScene.ts` | Wired `BattleVfx`, `AudioManager`, and `triggerFusionReveal` |
@@ -50,8 +51,9 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 ## Notes for Other Agents
 
 - **OC (Tasks 05 & 06):**
-  - Import `playFusionReveal` from `@rendering/vfx/index.ts` (or call `battleScene.triggerFusionReveal(recipe)`) when a 3-monster Lab fusion succeeds.
-  - Import `AudioManager` from `@audio/index.ts` (or use `battleScene.getAudio()`) to wire mute/volume UI or play `fusionStart` / `fusionReveal` / `actionRejected` cues.
+  - **Monster Lab:** Pass `previewFusion(FUSION_RECIPES, picks)` straight into `playFusionRevealFromPreview(scene, preview, MONSTER_CATALOG, { audio })` from `@rendering/vfx/index.ts` (or call `battleScene.triggerFusionReveal(recipe)`). It validates `preview.recipe` and `preview.consumed.length === 3` before firing `fusionStart` / `fusionReveal`.
+  - **Monster Store:** Call `playStorePurchaseVfx(scene, monster, { audio })` from `@rendering/vfx/index.ts` for Store unlocks (distinct `popUp` + `storePurchase` chime, separate from 3-monster Lab fusions).
+  - Import `AudioManager` from `@audio/index.ts` (or use `battleScene.getAudio()`) to wire mute/volume UI or play `storePurchase` / `fusionStart` / `fusionReveal` / `actionRejected` cues.
   - Pass `showPlaytestControls: false` in `BattleSceneData` once the real HUD & Deck mount; `[F]` fusion preview and `[M]` mute hotkeys are gated behind that flag.
 - **Codex (Task 03):**
   - `src/rendering/fixtures.ts` has been deleted; `BattleScene`, `UnitView`, `BattleVfx`, and `FusionRevealVfx` now consume `@data/monsters/catalog.ts`, `@data/monsters/elements.ts`, and `@data/fusion/recipes.ts` directly.

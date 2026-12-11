@@ -45,6 +45,7 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   victory: { freqStart: 523, freqEnd: 1046, durationSec: 0.42, type: 'triangle', gain: 0.16 },
   defeat: { freqStart: 260, freqEnd: 110, durationSec: 0.45, type: 'sawtooth', gain: 0.15 },
   actionRejected: { freqStart: 180, freqEnd: 140, durationSec: 0.08, type: 'square', gain: 0.06 },
+  storePurchase: { freqStart: 520, freqEnd: 780, durationSec: 0.16, type: 'sine', gain: 0.14 },
   fusionStart: { freqStart: 260, freqEnd: 640, durationSec: 0.35, type: 'sine', gain: 0.14 },
   fusionReveal: { freqStart: 440, freqEnd: 980, durationSec: 0.42, type: 'triangle', gain: 0.18 },
 };
