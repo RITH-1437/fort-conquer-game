@@ -20,7 +20,84 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 
 ## Open
 
-_None._
+### 10-level generator rate curve & coin meta-currency
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Expand `GeneratorLevel` from `1 | 2 | 3` to `1..10` (`MAX_GENERATOR_LEVEL = 10`) with exact rates:
+     `{ 1: 0.4, 2: 0.8, 3: 1.2, 4: 1.6, 5: 2, 6: 2.5, 7: 3, 8: 4, 9: 5, 10: 7 }` points/sec.
+  2. Add a persistent **Coin** meta-currency (`coins: number`) to `PlayerProfile` (`src/ui/profile/profile.ts`) earned from battles, spent in the Monster Store to buy new beasts **and** spent to upgrade the Point Generator (plus optional `startingGeneratorLevel?: GeneratorLevel` in `BattleConfig` if coins permanently upgrade the player's generator level in addition to / instead of in-battle upgrades).
+- **Why:** User requested a slower, deeper 10-tier generator progression (`0.4/s` up to `7/s`) and a unified Coin currency for buying beasts from the Store and upgrading the Point Generator.
+- **Proposed shape:**
+  ```ts
+  export type GeneratorLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  export const MAX_GENERATOR_LEVEL: GeneratorLevel = 10;
+  export const GENERATOR_RATES: Readonly<Record<GeneratorLevel, number>> = {
+    1: 0.4, 2: 0.8, 3: 1.2, 4: 1.6, 5: 2, 6: 2.5, 7: 3, 8: 4, 9: 5, 10: 7,
+  };
+  export type GeneratorUpgradeLevel = Exclude<GeneratorLevel, 1>;
+  export type GeneratorUpgradeCosts = Readonly<Record<GeneratorUpgradeLevel, number>>;
+  ```
+- **Blocking?** yes (blocks Codex's 10-tier cost table in `src/data/store/store.ts`, Store/Generator coin UI, and AGY's live coin/10-tier display).
+
+### Wave 1/2/3 enemy speed & boss horde pacing
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Add optional `speed?: number` multiplier to `UnitScale` (and `speedMul: number` on `UnitState`, applied in `simulation.ts` movement step).
+  2. Tune `src/core/waves/stages.ts` across the 3 waves:
+     - **Wave 1 (`normal` / Easy):** slower enemy speed (`speed < 1`, e.g. `0.75`) and **fewer** beasts.
+     - **Wave 2 (`mid` / Medium):** slight speed increase (e.g. `1.0`–`1.1`) and **medium** number of beasts.
+     - **Wave 3 (`final` / Hard to Break + Final Boss):** the **final boss does NOT increase speed** (`speed: 1`, steady speed), but spawns **many beasts** (larger escort / swarm wave).
+- **Why:** User requested gentle early wave pacing (slow & sparse), a moderate mid-wave ramp, and a swarm-heavy final boss wave where the boss itself stays at steady speed rather than speeding up.
+- **Proposed shape:** `UnitScale.speed?: number` (defaults to `1`), `UnitState.speedMul: number`.
+- **Blocking?** no (simulation & rendering continue working meanwhile).
+
+### Max 3 upgrades (Blue / Purple / Red tiers) & sell-back coin economy
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Cap beast/hybrid upgrades at **3 tiers** (`MAX_HYBRID_TIER = 3`, stopping upgrades at Tier 3 = Red MAX). Matches AGY's new glowing card light borders in `src/rendering/cardTier.ts` (`addTierCardBorder` / `strengthTierOf` / `TIER_LIGHTS`):
+     - **Blue (`weak`):** Tier 1 (weakest / base)
+     - **Purple (`medium`):** Tier 2 (medium)
+     - **Red (`strong`):** Tier 3 (strongest — upgraded 3 times, stops upgrading!)
+  2. Add **sell-back** actions (`sellBeast`, `sellHybrid`) in `src/ui/profile/profile.ts` + Store/Lab UI so players can sell owned monsters back for **Coins**:
+     - Base (un-upgraded) beast sell-back: **50%–70%** of buy price (proposed `60%`).
+     - Upgraded beast sell-back: **120%** of base buy price.
+     - Fused hybrid sell-back (3 beasts combined → 1 hybrid): **120% (`+20%` profit)** of the combined buy price of its 3 consumed ingredients, removing the hybrid (profit +20% coins while losing the 3 beasts).
+- **Why:** User requested readable 3-tier glowing strength borders (Blue → Purple → Red max at 3 upgrades) and a balanced coin sell-back loop across Store & Lab.
+- **Note for CC (`HomeScene.ts` / `LabScene.ts`):** Import `addTierCardBorder` and `strengthTierFromLevel` from `@rendering/constants.ts` to reuse the exact Blue/Purple/Red glowing borders on Lab/Home cards, and play `'sellMonster'` via `AudioManager` on sale.
+- **Blocking?** yes (blocks Store/Lab sell-back buttons and tier-3 cap enforcement).
+
+### Store beast stock & storage capacity upgrade (Lv 1 = 3 beasts)
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Add persistent **`storageLevel: number`** (starts at `1`) to `PlayerProfile` (`src/ui/profile/profile.ts`) controlling the maximum beast stock the player can hold.
+  2. **Level 1 storage holds at most 3 beasts.** When stock is full (`totalOwnedBeasts(p) >= storageCapacity(p.storageLevel)`), buying a beast in the Store MUST be blocked (`'storage-full'`) — the player cannot buy any more beasts until they **upgrade storage** (or sell / fuse beasts to free space).
+  3. Add pure profile helpers (`totalOwnedBeasts`, `storageCapacity`, `buyBeastBlock`, `buyBeast`, `upgradeStorage`) spending **Coins** to raise `storageLevel` and expand capacity (e.g., Lv 1 = 3 → Lv 2 = 6 → Lv 3 = 9 → Lv 4 = 12 → Lv 5 = 15…).
+  4. Review `STARTING_COUNT` in `newProfile()` so starting stock respects Level 1 storage capacity (max 3 beasts total at Lv 1, or clearly defines how starter stock interacts with the Lv 1 cap).
+- **Why:** User requested a Store stock / storage limit starting at **3 beasts max at Level 1**, blocking further purchases when full until the player upgrades storage.
+- **Proposed shape:**
+  ```ts
+  export type BuyBlock = 'storage-full' | 'insufficient-coins';
+  export interface PlayerProfile {
+    // ...existing fields
+    readonly coins: number;
+    readonly storageLevel: number; // starts at 1 (max 3 beasts)
+  }
+  ```
+- **Blocking?** yes (blocks Monster Store purchase & storage upgrade flow in Task 06).
+
+### Order-sensitive 3-slot Monster Lab fusion (Slot 1 = HEAD, Slot 2 = BODY, Slot 3 = LIMBS)
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Update `src/ui/lab/LabScene.ts` (and `docs/lab.md` / `FusionRecipe` comments in `src/core/types.ts`) so the 3 fusion slots are explicitly ordered by anatomy: **Slot 1 = HEAD (Skill & Element)**, **Slot 2 = BODY (Frame & Durability)**, **Slot 3 = LIMBS (Attack & Speed)** — rather than "pick 3 beasts in any order".
+  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
+- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`).
+- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now already renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits and handles repeated ingredients cleanly.
+- **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
 
 ## Done
 

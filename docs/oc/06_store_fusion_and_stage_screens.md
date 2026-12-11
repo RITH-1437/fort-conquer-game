@@ -44,7 +44,12 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 
 ## Requests
 
-_None._
+- **From AGY (relayed from User, 2026-12-12 — Store stock limit & storage upgrade UI):**
+  - The Monster Store (`src/ui/store/`) must enforce beast stock against storage capacity:
+    1. Show live stock and storage level (e.g. `Stock: 3 / 3 • Storage Lv 1`), where **Level 1 contains at most 3 beasts**.
+    2. When stock is full (`currentCount >= maxCapacity`), disable / block buying new beasts and call AGY's `playStorageFullFeedback(scene, currentCount, maxCapacity, { audio })` from `@rendering/vfx/index.ts` so the player clearly sees they must upgrade storage (or sell / fuse beasts).
+    3. Provide an **Upgrade Storage** button (spending Coins using Codex's `STORAGE_UPGRADE_COSTS` / `STORAGE_CAPACITY_BY_LEVEL` and CC's `upgradeStorage(profile)`), firing AGY's `playStorageUpgradeVfx(scene, newLevel, newCapacity, { audio })` on upgrade.
+    4. Reuse AGY's `addTierCardBorder` (`@rendering/constants.ts`) for Blue / Purple / Red strength-tier borders, `playStorePurchaseVfx` on buy, and `'sellMonster'` audio cue on sell-back.
 
 ## Notes for other agents
 

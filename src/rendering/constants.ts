@@ -13,3 +13,14 @@ export const elementCss = (element: Element): string => elementColor(element);
 /** Numeric Phaser hex tint (0xRRGGBB) for an Element, sourced from `@data/monsters/elements.ts`. */
 export const elementHex = (element: Element): number =>
   Number.parseInt(elementColor(element).slice(1), 16);
+
+export {
+  addTierCardBorder,
+  MAX_MONSTER_UPGRADE_TIER,
+  strengthTierFromLevel,
+  strengthTierOf,
+  TIER_LIGHTS,
+  type MonsterStrengthTier,
+  type TierCardBorder,
+  type TierLightStyle,
+} from './cardTier.ts';

@@ -21,6 +21,8 @@ export interface BattleHudOptions {
   readonly onPause?: () => void;
 }
 
+const formatRate = (rate: number): string => (Number.isInteger(rate) ? `${rate}` : rate.toFixed(1));
+
 export const REJECT_LABELS: Readonly<Record<RejectReason, string>> = {
   'battle-over': 'Battle finished',
   'unknown-monster': 'Unknown monster',
@@ -276,7 +278,7 @@ export class BattleHud {
     const pts = displayPoints(state);
     const rate = generatorRate(state.economy.generatorLevel);
     this.pointsText.setText(
-      `POINTS: ${pts} / ${state.config.pointCap}   •   GEN LV ${state.economy.generatorLevel} (${rate}/s)`,
+      `POINTS: ${pts} / ${state.config.pointCap}   •   GEN LV ${state.economy.generatorLevel} (${formatRate(rate)}/s)`,
     );
 
     const waves = state.waves;
@@ -308,7 +310,7 @@ export class BattleHud {
         break;
       }
       case 'generatorUpgraded': {
-        this.showToast(`Generator Lv ${event.level} — ${event.rate} pts/s!`, '#38bdf8');
+        this.showToast(`Generator Lv ${event.level} — ${formatRate(event.rate)} pts/s!`, '#38bdf8');
         break;
       }
       default:

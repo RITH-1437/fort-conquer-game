@@ -411,8 +411,17 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'fortDamaged': {
-        this.forts[event.side].onDamaged(this.laneCenterY(event.lane), event.damage, event.hpLeft);
-        this.cameras.main.shake(150, 0.004);
+        this.forts[event.side].onDamaged(
+          this.laneCenterY(event.lane),
+          event.damage,
+          event.hpLeft,
+          event.hit,
+        );
+        if (event.hit === 'breach') {
+          this.cameras.main.shake(150, 0.004);
+        } else {
+          this.unitViews.get(event.by)?.playAttackBurst();
+        }
         break;
       }
       case 'generatorUpgraded': {

@@ -35,6 +35,7 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   attack: { freqStart: 280, freqEnd: 150, durationSec: 0.055, type: 'square', gain: 0.045 },
   unitDied: { freqStart: 240, freqEnd: 95, durationSec: 0.12, type: 'sawtooth', gain: 0.07 },
   fortDamaged: { freqStart: 130, freqEnd: 55, durationSec: 0.22, type: 'sawtooth', gain: 0.18 },
+  fortSiege: { freqStart: 165, freqEnd: 95, durationSec: 0.08, type: 'triangle', gain: 0.07 },
   generatorUpgraded: { freqStart: 360, freqEnd: 740, durationSec: 0.22, type: 'triangle', gain: 0.14 },
   waveEasy: { freqStart: 320, freqEnd: 480, durationSec: 0.2, type: 'sine', gain: 0.12 },
   waveMedium: { freqStart: 280, freqEnd: 520, durationSec: 0.24, type: 'triangle', gain: 0.14 },
@@ -46,6 +47,8 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   defeat: { freqStart: 260, freqEnd: 110, durationSec: 0.45, type: 'sawtooth', gain: 0.15 },
   actionRejected: { freqStart: 180, freqEnd: 140, durationSec: 0.08, type: 'square', gain: 0.06 },
   storePurchase: { freqStart: 520, freqEnd: 780, durationSec: 0.16, type: 'sine', gain: 0.14 },
+  sellMonster: { freqStart: 660, freqEnd: 990, durationSec: 0.14, type: 'triangle', gain: 0.14 },
+  storageUpgraded: { freqStart: 400, freqEnd: 880, durationSec: 0.24, type: 'triangle', gain: 0.15 },
   fusionStart: { freqStart: 260, freqEnd: 640, durationSec: 0.35, type: 'sine', gain: 0.14 },
   fusionReveal: { freqStart: 440, freqEnd: 980, durationSec: 0.42, type: 'triangle', gain: 0.18 },
 };
@@ -136,7 +139,7 @@ export class AudioManager {
   play(cue: AudioCue, context: AudioEventContext = {}): void {
     const t = nowMs();
     const prev = this.lastPlayedAt.get(cue) ?? -Infinity;
-    if ((cue === 'attack' || cue === 'unitDied') && t - prev < this.minCueGapMs) return;
+    if ((cue === 'attack' || cue === 'unitDied' || cue === 'fortSiege') && t - prev < this.minCueGapMs) return;
     this.lastPlayedAt.set(cue, t);
 
     this.history.push({ cue, context, timestampMs: t });

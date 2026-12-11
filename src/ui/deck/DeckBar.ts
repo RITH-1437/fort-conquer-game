@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import type { BattleSession } from '@core/battle/session.ts';
 import { generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
-import type { LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
-import { elementColor } from '@data/monsters/elements.ts';
+import type { GeneratorLevel, LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
+import { addTierCardBorder, elementHex, strengthTierOf, type TierCardBorder } from '@rendering/constants.ts';
 import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
 
 export interface DeckBarOptions {
@@ -17,17 +17,17 @@ interface DeckCardView {
   readonly monsterId: MonsterId;
   readonly width: number;
   readonly bg: Phaser.GameObjects.Rectangle;
-  readonly border: Phaser.GameObjects.Rectangle;
+  readonly tierFrame: TierCardBorder;
   readonly accentBar: Phaser.GameObjects.Rectangle;
   readonly portrait: Phaser.GameObjects.Image | null;
   readonly nameText: Phaser.GameObjects.Text;
   readonly metaText: Phaser.GameObjects.Text;
   readonly cooldownMask: Phaser.GameObjects.Rectangle;
   readonly cooldownText: Phaser.GameObjects.Text;
-  readonly strokeHex: number;
 }
 
 const CARD_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y'] as const;
+const formatRate = (rate: number): string => (Number.isInteger(rate) ? `${rate}` : rate.toFixed(1));
 
 /**
  * Bottom Battle Deck & Point Generator Upgrade bar (Task 05).
@@ -110,19 +110,16 @@ export class DeckBar {
 
       const cx = startX + idx * (cardW + gap);
       const isFly = def.movement === 'fly';
-      const elemCss = elementColor(def.element);
-      const elemHex = Number.parseInt(elemCss.slice(1), 16);
+      const elemHex = elementHex(def.element);
+      const tier = strengthTierOf(def);
+      const tierFrame = addTierCardBorder(scene, cx, dockY, cardW, cardH, tier);
 
       const bg = scene.add
         .rectangle(cx, dockY, cardW, cardH, isFly ? 0x17233d : 0x16262f, 0.98)
         .setInteractive({ useHandCursor: true });
 
-      const border = scene.add
-        .rectangle(cx, dockY, cardW, cardH, 0x000000, 0)
-        .setStrokeStyle(1.5, elemHex, 0.9);
-
       const accentBar = scene.add
-        .rectangle(cx, dockY - cardH / 2 + 3, cardW - 2, 5, elemHex, 0.95);
+        .rectangle(cx, dockY - cardH / 2 + 3, cardW - 2, 4, elemHex, 0.92);
 
       bg.on('pointerdown', () => {
         this.session.queue({
@@ -162,7 +159,7 @@ export class DeckBar {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '10px',
           fontStyle: 'bold',
-          color: isFly ? '#7dd3fc' : '#6ee7b7',
+          color: tierFrame.style.css,
         })
         .setOrigin(0.5);
 
@@ -183,23 +180,22 @@ export class DeckBar {
         .setOrigin(0.5)
         .setVisible(false);
 
-      const cardItems: Phaser.GameObjects.GameObject[] = [bg, accentBar];
+      const cardItems: Phaser.GameObjects.GameObject[] = [tierFrame.outerGlow, bg, accentBar];
       if (portrait) cardItems.push(portrait);
-      cardItems.push(nameText, metaText, cooldownMask, cooldownText, border);
+      cardItems.push(nameText, metaText, cooldownMask, cooldownText, tierFrame.border);
       this.root.add(cardItems);
 
       this.cards.push({
         monsterId,
         width: cardW,
         bg,
-        border,
+        tierFrame,
         accentBar,
         portrait,
         nameText,
         metaText,
         cooldownMask,
         cooldownText,
-        strokeHex: elemHex,
       });
     });
 
@@ -266,8 +262,8 @@ export class DeckBar {
     const nextCost = nextUpgradeCost(state);
     const ongoing = state.outcome === 'ongoing';
 
-    // Update generator upgrade control.
-    this.upgradeTitle.setText(`GEN LV ${level}  •  ${rate}/s`);
+    // Update generator upgrade control (supports any MAX_GENERATOR_LEVEL & fractional rates).
+    this.upgradeTitle.setText(`GEN LV ${level}  •  ${formatRate(rate)}/s`);
     if (nextCost === null) {
       this.upgradeBg.setFillStyle(0x1e293b);
       this.upgradeBg.setStrokeStyle(1.5, 0x475569, 0.7);
@@ -275,13 +271,13 @@ export class DeckBar {
       this.upgradeSub.setText('MAX LEVEL');
       this.upgradeSub.setColor('#94a3b8');
     } else {
-      const nextLevel = (level + 1) as 2 | 3;
+      const nextLevel = (level + 1) as GeneratorLevel;
       const nextRate = generatorRate(nextLevel);
       const affordable = ongoing && state.economy.points >= nextCost;
       this.upgradeBg.setFillStyle(affordable ? 0x0e7490 : 0x16202e);
       this.upgradeBg.setStrokeStyle(affordable ? 2 : 1.5, affordable ? 0x38bdf8 : 0x475569, 0.95);
       this.upgradeBg.setAlpha(affordable ? 1 : 0.6);
-      this.upgradeSub.setText(`[U] → ${nextRate}/s (${nextCost} pts)`);
+      this.upgradeSub.setText(`[U] → ${formatRate(nextRate)}/s (${nextCost} pts)`);
       this.upgradeSub.setColor(affordable ? '#e0f2fe' : '#94a3b8');
     }
 
@@ -311,7 +307,7 @@ export class DeckBar {
       card.portrait?.setAlpha(ready ? 1 : 0.5);
       card.nameText.setAlpha(ready ? 1 : 0.65);
       card.metaText.setAlpha(ready ? 1 : 0.65);
-      card.border.setStrokeStyle(ready ? 2 : 1, ready ? card.strokeHex : 0x475569, ready ? 1 : 0.6);
+      card.tierFrame.setReady(ready);
     }
 
     // Update selected lane badge.

@@ -17,6 +17,7 @@ export type AudioCue =
   | 'attack'
   | 'unitDied'
   | 'fortDamaged'
+  | 'fortSiege'
   | 'generatorUpgraded'
   | 'waveEasy'
   | 'waveMedium'
@@ -28,6 +29,8 @@ export type AudioCue =
   | 'defeat'
   | 'actionRejected'
   | 'storePurchase'
+  | 'sellMonster'
+  | 'storageUpgraded'
   | 'fusionStart'
   | 'fusionReveal';
 
@@ -42,6 +45,8 @@ export interface AudioEventContext {
   readonly tier?: number;
   readonly waveKind?: WaveKind;
   readonly damage?: number;
+  readonly storageLevel?: number;
+  readonly capacity?: number;
 }
 
 export interface AudioCuePayload {
@@ -116,7 +121,7 @@ export const mapBattleEventToAudio = (
     }
     case 'fortDamaged': {
       return {
-        cue: 'fortDamaged',
+        cue: event.hit === 'siege' ? 'fortSiege' : 'fortDamaged',
         context: { side: event.side, lane: event.lane, damage: event.damage },
       };
     }

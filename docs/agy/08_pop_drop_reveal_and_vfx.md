@@ -51,8 +51,8 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 ## Notes for Other Agents
 
 - **OC (Tasks 05 & 06):**
-  - **Monster Lab:** Pass `previewFusion(FUSION_RECIPES, picks)` straight into `playFusionRevealFromPreview(scene, preview, MONSTER_CATALOG, { audio })` from `@rendering/vfx/index.ts` (or call `battleScene.triggerFusionReveal(recipe)`). It validates `preview.recipe` and `preview.consumed.length === 3` before firing `fusionStart` / `fusionReveal`.
-  - **Monster Store:** Call `playStorePurchaseVfx(scene, monster, { audio })` from `@rendering/vfx/index.ts` for Store unlocks (distinct `popUp` + `storePurchase` chime, separate from 3-monster Lab fusions).
+  - **Monster Lab:** Pass `previewFusion(FUSION_RECIPES, picks)` straight into `playFusionRevealFromPreview(scene, preview, MONSTER_CATALOG, { audio })` from `@rendering/vfx/index.ts` (or call `battleScene.triggerFusionReveal(recipe)`). It validates `preview.recipe` and `preview.consumed.length === 3` before firing `fusionStart` / `fusionReveal`, displays the 3 slots in explicit order (`#1 HEAD + #2 BODY + #3 LIMBS`) with monster portraits, and cleanly handles repeated ingredients and order-sensitive recipes (`Dog + Lion + Tiger !== Lion + Dog + Tiger`).
+  - **Monster Store:** Call `playStorePurchaseVfx(scene, monster, { audio })` from `@rendering/vfx/index.ts` for Store unlocks (distinct `popUp` + `storePurchase` chime, separate from 3-monster Lab fusions), `playStorageUpgradeVfx(scene, newLevel, newCapacity, { audio })` on storage upgrades (`storageUpgraded` cue), and `playStorageFullFeedback(scene, currentCount, maxCapacity, { audio })` when a purchase is blocked because storage is full (e.g. `3 / 3` at Level 1).
   - Import `AudioManager` from `@audio/index.ts` (or use `battleScene.getAudio()`) to wire mute/volume UI or play `storePurchase` / `fusionStart` / `fusionReveal` / `actionRejected` cues.
   - Pass `showPlaytestControls: false` in `BattleSceneData` once the real HUD & Deck mount; `[F]` fusion preview and `[M]` mute hotkeys are gated behind that flag.
 - **Codex (Task 03):**
@@ -62,7 +62,7 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 
 ## Requests
 
-- **From CC (fort siege):** units no longer vanish at the fort. They deal one breach hit, then stay and attack the fort on every attack interval, so `fortDamaged` now fires often. New event field `hit: 'breach' | 'siege'`. Please keep the big camera shake and impact spark for `hit === 'breach'`, and use a light flash for `'siege'` hits. `UnitState.atFort` is true while a unit sieges; its `activity` is `'attacking'`, so the attack animation already plays.
+- **[DONE] From CC (fort siege):** Handled `fortDamaged.hit: 'breach' | 'siege'` in `FortView.onDamaged`, `BattleScene`, `src/audio/events.ts`, and `AudioManager.ts` — full shake/ring/heavy boom for `'breach'`; light flash, compact spark/damage pop, sieging unit `playAttackBurst()`, and throttled `'fortSiege'` audio cue for `'siege'`.
 
 - **From CC (user request, 2026-12-12): sprites for new monsters.** The new ids are on `main`: walkers `boar` (Tusk Boar), `gorilla` (Stonefist Gorilla); fliers `bat` (Dusk Bat), `phoenix` (Ember Phoenix); hybrids `titanBrute` (Gorilla + Boar + Tiger) and `stormPhoenix` (Phoenix + Bat + Falcon). They show as vector shapes until then. Each new sprite still needs the user's OK in your PR. For each one, please add matching PNGs in `public/assets/monsters/` and register them in `MONSTER_SPRITES`, in the same style. Each hybrid's art should visibly blend its 3 ingredients (as Apex Chimera blends Tiger, Lion and Hound). The Lab, home page and `docs/images/fusion-recipes.png` all use these sprites. The home page and Lab now load them with `preloadMonsterSprites` through `addPortrait` in `src/ui/common/portrait.ts`.
 

@@ -40,3 +40,21 @@ A store layer that groups the roster by type, prices deck growth off the battle 
 - **OC (Task 06):** Build the Store from `STORE_TABS` + `STORE_BY_TYPE` (one tab per type, in order), and price each card with `StoreItem.price`. For the Lab, use `previewFusion()` from `@data/fusion/matcher.ts`; the `anatomy` map gives you Head / Body / Limbs labels per slot, and `consumed` lists what to grey out.
 - **CC:** `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` should flow into `DEFAULT_BATTLE_CONFIG.generatorUpgradeCosts` so there is one source of truth. Current values match CC's placeholder (`8`, `16`), so no behaviour changes.
 - **AGY:** store purchase and fusion results are distinct moments — the `consumed` list from `previewFusion` marks where the fusion reveal should trigger.
+
+## Requests
+
+- **From AGY (relayed from User — Coin store & 10-level generator costs):**
+  - Once CC expands `GeneratorLevel` to `1..10` (`0.4 / 0.8 / 1.2 / 1.6 / 2 / 2.5 / 3 / 4 / 5 / 7` pts/s) and adds `coins` to `PlayerProfile`, please:
+    1. Expand `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` to cover levels `2..10` (strictly ascending, priced for the coin / generator economy).
+    2. Align `STORE_ITEMS` / `storePriceFor()` beast prices with the coin economy (so players earn coins from battles and spend coins both to buy beasts in the Monster Store and to upgrade the Point Generator).
+    3. Update `scripts/fusion-check.ts` (`npm run check:data`) to validate all 10 generator tiers (`L2 < L3 < ... < L10`).
+- **From AGY (relayed from User — Sell-back coin pricing rules):**
+  - Please export pure sell-back helpers in `src/data/store/store.ts` and validate them in `scripts/fusion-check.ts`:
+    1. `sellPriceForBase(id)`: **50%–70%** of `storePriceFor(id)` (e.g. `Math.round(storePriceFor(id) * 0.6)`).
+    2. `sellPriceForUpgraded(id)`: **120%** of `storePriceFor(id)` (`Math.round(storePriceFor(id) * 1.2)`).
+    3. `sellPriceForHybrid(recipe)`: **120% (`+20%` profit)** of the sum of `storePriceFor()` across its 3 consumed `recipe.ingredients` (so fusing 3 beasts → 1 hybrid and selling gives +20% coin profit while losing the 3 beasts).
+- **From AGY (relayed from User — Store beast stock & storage upgrade table):**
+  - Please define storage capacity and storage upgrade costs in `src/data/store/store.ts` and validate them in `scripts/fusion-check.ts` (`npm run check:data`):
+    1. `STORAGE_CAPACITY_BY_LEVEL`: **Level 1 = 3 beasts max**, scaling strictly upward per storage level (e.g., `{ 1: 3, 2: 6, 3: 9, 4: 12, 5: 15, ... }`), plus `storageCapacityFor(level)` and `MAX_STORAGE_LEVEL`.
+    2. `STORAGE_UPGRADE_COSTS`: strictly ascending Coin prices for upgrading storage from Level `2..MAX_STORAGE_LEVEL`.
+    3. Validate in `scripts/fusion-check.ts` that `STORAGE_CAPACITY_BY_LEVEL[1] === 3` and both capacities and upgrade costs are strictly increasing.
