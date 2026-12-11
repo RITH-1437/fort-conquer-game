@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { LANE_COUNT, isBossStage } from '@core/types.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import { HYBRID_MONSTERS } from '@data/fusion/hybrids.ts';
+import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
+import { addPortrait } from '@ui/common/portrait.ts';
 import {
   battleDeck,
   loadProfile,
@@ -45,7 +48,7 @@ const FONT = 'system-ui, "Segoe UI", sans-serif';
 const COUNTDOWN_STEP_MS = 800;
 
 interface Drifter {
-  readonly shape: Phaser.GameObjects.Shape;
+  readonly shape: Phaser.GameObjects.Image | Phaser.GameObjects.Shape;
   readonly speed: number;
   readonly direction: 1 | -1;
 }
@@ -63,6 +66,10 @@ export class HomeScene extends Phaser.Scene {
 
   constructor() {
     super('home');
+  }
+
+  preload(): void {
+    preloadMonsterSprites(this);
   }
 
   create(data?: HomeSceneData): void {
@@ -126,10 +133,11 @@ export class HomeScene extends Phaser.Scene {
         const player = (lane + i) % 2 === 0;
         const fly = (lane * 3 + i) % 4 === 0;
         const x = ((i + 1) / 4) * width + lane * 37;
-        const color = player ? C.player : C.enemy;
-        const shape = fly
-          ? this.add.triangle(x, y - 22, 0, 12, 10, 0, 20, 12, color, 0.3)
-          : this.add.circle(x, y + 8, 8, color, 0.25);
+        // Real monster pictures march along the lanes: player side faces right, enemies face left.
+        const pool = BASE_MONSTERS.filter((m) => (m.movement === 'fly') === fly);
+        const m = pool[(lane + i * 2) % pool.length]!;
+        const shape = addPortrait(this, x, fly ? y - 18 : y + 4, m.id, m, 90, fly ? 40 : 36).setAlpha(0.32);
+        if (!player && shape instanceof Phaser.GameObjects.Image) shape.setFlipX(true);
         this.drifters.push({ shape, speed: fly ? 0.05 : 0.03, direction: player ? 1 : -1 });
       }
     }
@@ -239,16 +247,28 @@ export class HomeScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '16px', color: C.text },
     );
 
-    const hybridLine = Object.entries(this.profile.hybrids)
-      .filter(([, tier]) => tier > 0)
-      .map(([id, tier]) => `${MONSTER_CATALOG[id]?.name ?? id} ★${tier}`)
-      .join('   ');
+    const unlocked = HYBRID_MONSTERS.filter((h) => (this.profile.hybrids[h.id] ?? 0) > 0).length;
     this.add.text(
       width / 2 - 330,
       y + 64,
-      hybridLine ? `Hybrids: ${hybridLine}` : 'Hybrids: none yet. Open the Monster Lab to build your first one!',
-      { fontFamily: FONT, fontSize: '15px', color: hybridLine ? '#6ee7b7' : C.muted },
+      unlocked ? `Hybrids built: ${unlocked}/${HYBRID_MONSTERS.length} · keep fusing to upgrade ★` : 'No hybrids yet. Build one in the Monster Lab!',
+      { fontFamily: FONT, fontSize: '15px', color: unlocked ? '#6ee7b7' : C.muted },
     );
+
+    // Hybrid gallery: unlocked ones in full colour with their ★, locked ones dimmed.
+    HYBRID_MONSTERS.forEach((h, i) => {
+      const cx = width / 2 + 60 + i * 78;
+      const tier = this.profile.hybrids[h.id] ?? 0;
+      addPortrait(this, cx, y + 40, h.id, h, 72, 46).setAlpha(tier > 0 ? 1 : 0.22);
+      this.add
+        .text(cx, y + 70, tier > 0 ? `★${tier}` : 'locked', {
+          fontFamily: FONT,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: tier > 0 ? '#fcd34d' : '#5b6b80',
+        })
+        .setOrigin(0.5, 0);
+    });
   }
 
   private drawHowToPlay(): void {
