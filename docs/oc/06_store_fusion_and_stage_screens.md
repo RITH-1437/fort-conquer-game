@@ -63,7 +63,7 @@ Built by CC (home page + Lab):
   - `addBeasts(p, { id: n })`: call this when the Store sells a beast
   - `fuse`, `fuseBlock`, `hybridTier`
   - `recordBattle(p, stage, victory)`: rewards coins and beasts and tracks `stagesCleared`
-  - Profile v2 (v1 saves migrate automatically): `unlocked` (owned beasts, the battle deck), `coins`, `generatorLevel`, `fortLevel` (1–10 → 2000–10000 fort HP; `fortHpOf`, `buyFort`, `fortPrice`). Store rules: `buyBeast`, `beastBlock`, `beastPrice`, `buyGenerator`, `generatorPrice`, `coinReward`.
+  - Profile v2 (v1 saves migrate automatically): `unlocked` (owned beasts, the battle deck), `coins`, `generatorLevel`, `fortLevel` (1–10 → 2000–10000 fort HP; `fortHpOf`, `buyFort`, `fortPrice`). Storage level = fort level (3 → 25 beasts; `storageCapacity`, `storageRoom`, `'storage-full'`). Store rules: `buyBeast`, `beastBlock`, `beastPrice`, `buyGenerator`, `generatorPrice`, `coinReward`.
 - **Store** `src/ui/store/StoreScene.ts`, scene key `'store'` (home button or `S`). Beast cards with stats and BUY / +1 buttons, locked cards show their unlock stage, and a generator panel upgrades Lv1 → Lv3.
   - `tieredCatalog(p, MONSTER_CATALOG)`: hybrids scaled by tier (+20% HP and +15% damage per ★)
   - `battleDeck(p, catalog)`: 6 cards, up to 2 unlocked hybrids

@@ -26,6 +26,9 @@ import {
   nextStage,
   ownedCount,
   saveProfile,
+  storageCapacity,
+  storageFor,
+  totalOwnedBeasts,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
 import { GENERATOR_RATES, MAX_GENERATOR_LEVEL, type GeneratorLevel } from '@core/types.ts';
@@ -117,7 +120,15 @@ export class StoreScene extends Phaser.Scene {
     const label = this.add
       .text(width - 170, 36, `${this.profile.coins} coins`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: C.gold })
       .setOrigin(0, 0.5);
-    this.dynamic.add([box, coin, label]);
+    // Storage (= fort level): how many beast copies you can hold for the Lab.
+    const used = totalOwnedBeasts(this.profile);
+    const cap = storageCapacity(this.profile);
+    const full = used >= cap;
+    const sbox = this.add.rectangle(width - 330, 36, 210, 44, C.slot).setStrokeStyle(2, full ? hex(C.bad) : 0x60a5fa, 0.9);
+    const slabel = this.add
+      .text(width - 330, 36, `Storage ${used} / ${cap}${full ? ' · FULL' : ''}`, { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: full ? C.bad : '#bfdbfe' })
+      .setOrigin(0.5);
+    this.dynamic.add([box, coin, label, sbox, slabel]);
   }
 
   private drawBeasts(): void {
@@ -163,7 +174,13 @@ export class StoreScene extends Phaser.Scene {
     }
     const price = beastPrice(this.profile, m.id);
     const canBuy = block === null;
-    this.button(x + w - 62, y + 62, 104, 40, owned ? `+1 · ${price}` : `BUY · ${price}`, canBuy ? 0x15803d : 0x334155, () => {
+    const label = block === 'storage-full' ? 'FULL' : owned ? `+1 · ${price}` : `BUY · ${price}`;
+    this.button(x + w - 62, y + 62, 104, 40, label, canBuy ? 0x15803d : 0x334155, () => {
+      if (block === 'storage-full') {
+        this.message = `Storage is full (${storageCapacity(this.profile)}). Upgrade your fort or fuse beasts in the Lab to free space.`;
+        this.refresh();
+        return;
+      }
       if (!canBuy) {
         this.message = `Not enough coins for ${m.name} (${price}). Win battles to earn more.`;
         this.refresh();
@@ -171,7 +188,12 @@ export class StoreScene extends Phaser.Scene {
       }
       this.profile = buyBeast(this.profile, m.id);
       saveProfile(this.profile);
-      this.message = owned ? `+1 ${m.name} for the Lab.` : `${m.name} joined your deck!`;
+      const gotCopy = ownedCount(this.profile, m.id) > 0;
+      this.message = owned
+        ? `+1 ${m.name} for the Lab.`
+        : gotCopy
+          ? `${m.name} joined your deck!`
+          : `${m.name} joined your deck! (Storage full: no Lab copy.)`;
       this.refresh();
     }, this.dynamic);
     void stage;
@@ -215,7 +237,7 @@ export class StoreScene extends Phaser.Scene {
     const x = 900;
     const level = this.profile.fortLevel;
     const hp = fortHpOf(this.profile);
-    this.text(x, 436, `Level ${level} · ${hp.toLocaleString('en-US')} HP`, C.gold, 22, true);
+    this.text(x, 436, `Level ${level} · ${hp.toLocaleString('en-US')} HP · ${storageCapacity(this.profile)} storage`, C.gold, 19, true);
 
     // Ten level pips (two rows of five) with the HP at each level.
     for (let lv = 1; lv <= MAX_FORT_LEVEL; lv++) {
@@ -225,7 +247,7 @@ export class StoreScene extends Phaser.Scene {
       const on = lv <= level;
       this.dynamic.add(this.add.rectangle(cx, cy, 60, 46, on ? 0x1e3a8a : C.slot).setStrokeStyle(2, on ? 0x60a5fa : hex('#334155')));
       this.text(cx, cy - 18, `LV ${lv}`, on ? '#bfdbfe' : C.text, 12, true).setOrigin(0.5, 0);
-      this.text(cx, cy + 1, `${fortHpFor(lv) / 1000}k`, on ? C.text : C.muted, 13).setOrigin(0.5, 0);
+      this.text(cx, cy + 1, `${fortHpFor(lv) / 1000}k · ${storageFor(lv)}`, on ? C.text : C.muted, 12).setOrigin(0.5, 0);
     }
 
     const price = fortPrice(this.profile);
@@ -242,11 +264,11 @@ export class StoreScene extends Phaser.Scene {
         }
         this.profile = buyFort(this.profile);
         saveProfile(this.profile);
-        this.message = `Fort upgraded! Your fort now has ${fortHpOf(this.profile).toLocaleString('en-US')} HP.`;
+        this.message = `Fort upgraded! ${fortHpOf(this.profile).toLocaleString('en-US')} HP and storage for ${storageCapacity(this.profile)} beasts.`;
         this.refresh();
       }, this.dynamic);
     }
-    this.text(x, 656, 'Your fort starts every battle with this HP.', C.muted, 13);
+    this.text(x, 652, 'Fort level = storage level (3 → 25 beasts).\nYour fort starts every battle with this HP.', C.muted, 12);
   }
 
   // ---------------------------------------------------------------------------

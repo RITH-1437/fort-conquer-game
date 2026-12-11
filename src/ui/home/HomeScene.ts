@@ -14,6 +14,7 @@ import {
   battleDeck,
   coinReward,
   fortHpOf,
+  storageCapacity,
   loadProfile,
   nextStage,
   ownedCount,
@@ -255,7 +256,7 @@ export class HomeScene extends Phaser.Scene {
     this.add.text(
       width / 2 - 330,
       y + 38,
-      `Stages cleared: ${this.profile.stagesCleared}   Beasts: ${owned}   Coins: ${this.profile.coins}   Gen Lv ${this.profile.generatorLevel}   Fort Lv ${this.profile.fortLevel} (${fortHpOf(this.profile)} HP)`,
+      `Cleared ${this.profile.stagesCleared}  ·  Storage ${owned}/${storageCapacity(this.profile)}  ·  ${this.profile.coins} coins  ·  Fort Lv ${this.profile.fortLevel}`,
       { fontFamily: FONT, fontSize: '16px', color: C.text },
     );
 

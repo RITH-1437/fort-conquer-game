@@ -45,6 +45,12 @@ export const FORT_HP_BY_LEVEL: readonly number[] = [2000, 2500, 3000, 4000, 5000
 export const MAX_FORT_LEVEL = FORT_HP_BY_LEVEL.length;
 /** Coin price to reach fort level 2..10 (index 0 = level 2). */
 export const FORT_COIN_PRICES: readonly number[] = [20, 35, 50, 70, 90, 120, 150, 190, 240];
+/**
+ * Storage level = fort level (user decision). Beasts each storage level holds
+ * (user-specified): Lv1 3, Lv2 5, Lv3 7 … Lv10 25. Storage counts the beast
+ * copies kept for the Lab; hybrids don't take space.
+ */
+export const STORAGE_BY_LEVEL: readonly number[] = [3, 5, 7, 10, 12, 15, 18, 20, 22, 25];
 
 export interface PlayerProfile {
   readonly version: typeof PROFILE_VERSION;
@@ -127,6 +133,34 @@ export const isUnlocked = (p: PlayerProfile, id: MonsterId): boolean => p.unlock
 export const unlockedBeasts = (p: PlayerProfile): MonsterDef[] =>
   BASE_MONSTERS.filter((m) => isUnlocked(p, m.id)).sort((a, b) => a.cost - b.cost);
 
+/** Storage level, which always equals the fort level. */
+export const storageLevelOf = (p: PlayerProfile): number => p.fortLevel;
+
+/** How many beast copies the player's storage can hold. */
+export const storageCapacity = (p: PlayerProfile): number => storageFor(storageLevelOf(p));
+
+/** Storage capacity at a storage (= fort) level. */
+export const storageFor = (level: number): number => STORAGE_BY_LEVEL[clampFortLevel(level) - 1]!;
+
+/** Beast copies currently held (Lab ingredients). */
+export const totalOwnedBeasts = (p: PlayerProfile): number =>
+  Object.values(p.beasts).reduce((n, c) => n + Math.max(0, c), 0);
+
+/** Free storage slots (0 when full or over the cap). */
+export const storageRoom = (p: PlayerProfile): number => Math.max(0, storageCapacity(p) - totalOwnedBeasts(p));
+
+/** Adds beasts in order until storage is full; the rest are not kept. */
+export const addBeastsCapped = (p: PlayerProfile, gains: Readonly<Record<MonsterId, number>>): PlayerProfile => {
+  let room = storageRoom(p);
+  const kept: Record<MonsterId, number> = {};
+  for (const [id, n] of Object.entries(gains)) {
+    const take = Math.min(room, n);
+    if (take > 0) kept[id] = take;
+    room -= take;
+  }
+  return addBeasts(p, kept);
+};
+
 /** Coins earned for a battle: wins pay more on later and boss stages. */
 export const coinReward = (stage: number, victory: boolean): number => {
   if (!victory) return 4;
@@ -148,7 +182,7 @@ export const battleReward = (p: PlayerProfile, stage: number, victory: boolean):
 
 /** Applies a finished battle to the profile: coins, beasts and (on a win) progress. */
 export const recordBattle = (p: PlayerProfile, stage: number, victory: boolean): PlayerProfile => {
-  const rewarded = { ...addBeasts(p, battleReward(p, stage, victory)), coins: p.coins + coinReward(stage, victory) };
+  const rewarded = { ...addBeastsCapped(p, battleReward(p, stage, victory)), coins: p.coins + coinReward(stage, victory) };
   return victory ? { ...rewarded, stagesCleared: Math.max(p.stagesCleared, stage) } : rewarded;
 };
 
@@ -156,24 +190,29 @@ export const recordBattle = (p: PlayerProfile, stage: number, victory: boolean):
 // Store
 // ---------------------------------------------------------------------------
 
-export type StoreBlock = 'locked' | 'coins' | 'max';
+export type StoreBlock = 'locked' | 'coins' | 'max' | 'storage-full';
 
 /** Price of a new beast, or of one more Lab copy of a beast you already own (half price). */
 export const beastPrice = (p: PlayerProfile, id: MonsterId): number =>
   isUnlocked(p, id) ? Math.ceil(storePriceFor(id) / 2) : storePriceFor(id);
 
-/** Why a beast can't be bought now, or null. Beasts appear in the Store at their unlock stage. */
+/**
+ * Why a beast can't be bought now, or null. Beasts appear in the Store at their
+ * unlock stage. A new beast can always be bought (it joins the deck); an extra
+ * Lab copy needs free storage.
+ */
 export const beastBlock = (p: PlayerProfile, id: MonsterId): StoreBlock | null => {
   if (storeUnlockStage(id) > nextStage(p)) return 'locked';
+  if (isUnlocked(p, id) && storageRoom(p) === 0) return 'storage-full';
   if (p.coins < beastPrice(p, id)) return 'coins';
   return null;
 };
 
-/** Buys a beast: the first purchase adds it to your deck; every purchase adds a Lab copy. */
+/** Buys a beast: the first purchase adds it to your deck; it also adds a Lab copy if storage has room. */
 export const buyBeast = (p: PlayerProfile, id: MonsterId): PlayerProfile => {
   if (beastBlock(p, id)) return p;
   return {
-    ...addBeasts(p, { [id]: 1 }),
+    ...addBeastsCapped(p, { [id]: 1 }),
     coins: p.coins - beastPrice(p, id),
     unlocked: isUnlocked(p, id) ? p.unlocked : [...p.unlocked, id],
   };
