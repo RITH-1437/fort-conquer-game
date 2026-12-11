@@ -3,7 +3,12 @@ import type { AudioManager } from '@audio/AudioManager.ts';
 import type { BattleSession } from '@core/battle/session.ts';
 import type { BattleEvent, LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
 import { DeckBar, LanePicker, type LanePickerLayout } from '@ui/deck/index.ts';
+import type { PauseSceneData } from '@ui/pause/PauseScene.ts';
 import { BattleHud } from './BattleHud.ts';
+
+/** Scene keys used by pause: the pause menu and the home page it can quit to. */
+const PAUSE_SCENE = 'pause';
+const HOME_SCENE = 'home';
 
 /**
  * Minimal read-only host surface implemented by `BattleScene` so `src/ui/`
@@ -40,6 +45,7 @@ export class BattleHudController {
       audio: host.getAudio(),
       stageNumber: stage,
       onRestart: () => host.restartStage(stage),
+      onPause: () => this.pause(),
     });
 
     this.lanePicker = new LanePicker(host.scene, host.getLaneBounds(), {
@@ -64,6 +70,43 @@ export class BattleHudController {
       bind('keydown-N', () => host.restartStage(stage + 1));
       bind('keydown-B', () => host.restartStage(5));
     }
+  }
+
+  /**
+   * Freezes the battle (Phaser scene pause: no update, timers, tweens or
+   * input) and opens the pause menu on top. Ignored once the battle is over.
+   */
+  pause(): void {
+    const scene = this.host.scene;
+    const scenes = scene.scene;
+    if (scenes.isPaused() || this.host.getSession().state.outcome !== 'ongoing') return;
+    if (!scenes.get(PAUSE_SCENE)) return;
+
+    const battleKey = scenes.key;
+    const stage = this.host.getStageNumber();
+    const data: PauseSceneData = {
+      stage,
+      onResume: () => {
+        scenes.stop(PAUSE_SCENE);
+        scenes.resume(battleKey);
+      },
+      onRestart: () => {
+        scenes.stop(PAUSE_SCENE);
+        this.host.restartStage(stage);
+      },
+      onQuit: () => {
+        scenes.stop(PAUSE_SCENE);
+        if (scenes.get(HOME_SCENE)) {
+          scenes.stop(battleKey);
+          scenes.start(HOME_SCENE);
+        } else {
+          scenes.resume(battleKey);
+        }
+      },
+    };
+    scenes.launch(PAUSE_SCENE, data);
+    scenes.bringToTop(PAUSE_SCENE);
+    scenes.pause();
   }
 
   getSelectedLane(): LaneIndex {

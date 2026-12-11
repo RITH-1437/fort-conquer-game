@@ -17,6 +17,8 @@ export interface BattleHudOptions {
   readonly audio: AudioManager;
   readonly stageNumber: number;
   readonly onRestart?: () => void;
+  /** Shows a PAUSE button (and P / Esc keys) that calls this. */
+  readonly onPause?: () => void;
 }
 
 export const REJECT_LABELS: Readonly<Record<RejectReason, string>> = {
@@ -160,8 +162,35 @@ export class BattleHud {
       this.root.add([retryBg, retryText]);
     }
 
+    if (options.onPause) {
+      const onPause = options.onPause;
+      const pauseBg = scene.add
+        .rectangle(width / 2 - 250, 41, 104, 34, 0x1e293b, 0.95)
+        .setStrokeStyle(1.5, 0xfcd34d, 0.8)
+        .setInteractive({ useHandCursor: true });
+      const pauseText = scene.add
+        .text(width / 2 - 250, 41, '❚❚  PAUSE', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#fde68a',
+        })
+        .setOrigin(0.5);
+      pauseBg.on('pointerover', () => pauseBg.setFillStyle(0x334155, 0.95));
+      pauseBg.on('pointerout', () => pauseBg.setFillStyle(0x1e293b, 0.95));
+      pauseBg.on('pointerdown', () => onPause());
+      this.root.add([pauseBg, pauseText]);
+    }
+
     const kb = scene.input.keyboard;
     if (kb) {
+      if (options.onPause) {
+        const pauseFn = (): void => options.onPause?.();
+        for (const event of ['keydown-P', 'keydown-ESC']) {
+          kb.on(event, pauseFn);
+          this.keyHandlers.push({ event, fn: pauseFn });
+        }
+      }
       const muteFn = (): void => this.toggleMute();
       kb.on('keydown-M', muteFn);
       this.keyHandlers.push({ event: 'keydown-M', fn: muteFn });
