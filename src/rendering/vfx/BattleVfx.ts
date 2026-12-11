@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Element, GeneratorLevel, Movement, Side, WaveKind } from '@core/types.ts';
+import { elementHex, FLY_ELEVATION_PX } from '@rendering/constants.ts';
 
 export interface BattlefieldBounds {
   readonly leftX: number;
@@ -7,15 +8,6 @@ export interface BattlefieldBounds {
   readonly topY: number;
   readonly bottomY: number;
 }
-
-const FLY_ELEVATION_PX = 42;
-
-const ELEMENT_COLOR: Readonly<Record<Element, number>> = {
-  physical: 0xe2e8f0,
-  fire: 0xf97316,
-  radiant: 0xfacc15,
-  wind: 0x38bdf8,
-};
 
 /**
  * Phase 1 vector/geometric Battle VFX controller (Task 08).
@@ -40,7 +32,7 @@ export class BattleVfx {
     element: Element,
     isBoss: boolean,
   ): void {
-    const color = isBoss ? 0xfbbf24 : ELEMENT_COLOR[element];
+    const color = isBoss ? 0xfbbf24 : elementHex(element);
     const dir = side === 'player' ? 1 : -1;
 
     if (isBoss) {
@@ -120,7 +112,7 @@ export class BattleVfx {
 
   /** Elemental combat hit sparks triggered on `attack` events. */
   playElementalImpact(x: number, y: number, element: Element, side: Side): void {
-    const color = ELEMENT_COLOR[element];
+    const color = elementHex(element);
     const dir = side === 'player' ? 1 : -1;
 
     switch (element) {

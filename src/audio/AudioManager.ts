@@ -135,7 +135,7 @@ export class AudioManager {
   play(cue: AudioCue, context: AudioEventContext = {}): void {
     const t = nowMs();
     const prev = this.lastPlayedAt.get(cue) ?? -Infinity;
-    if (cue === 'attack' && t - prev < this.minCueGapMs) return;
+    if ((cue === 'attack' || cue === 'unitDied') && t - prev < this.minCueGapMs) return;
     this.lastPlayedAt.set(cue, t);
 
     this.history.push({ cue, context, timestampMs: t });

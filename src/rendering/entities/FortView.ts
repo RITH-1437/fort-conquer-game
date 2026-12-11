@@ -34,7 +34,7 @@ export class FortView {
     this.side = side;
     this.layout = layout;
     this.maxHp = initial.maxHp;
-    this.lastHp = initial.hp;
+    this.lastHp = -1;
 
     const spanHeight = layout.bottomY - layout.topY;
     const centerY = (layout.topY + layout.bottomY) / 2;
@@ -163,12 +163,13 @@ export class FortView {
   onDamaged(laneY: number, damage: number, hpLeft: number): void {
     this.sync({ hp: hpLeft, maxHp: this.maxHp });
 
-    // Recoil shake on the bastion.
+    // Recoil shake on the bastion (anchored to layout.x so rapid hits never drift).
     const pushDir = this.side === 'player' ? -1 : 1;
     shake(this.scene, this.container, {
       durationMs: 42,
       intensity: 6 * pushDir,
       repeats: 3,
+      originX: this.layout.x,
     });
 
     // Hit flash across the fort.

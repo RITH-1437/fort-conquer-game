@@ -1,10 +1,8 @@
 import Phaser from 'phaser';
-import type { Element, MonsterDef, MonsterType, Side, UnitState } from '@core/types.ts';
+import type { MonsterDef, MonsterType, Side, UnitState } from '@core/types.ts';
+import { elementHex, FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 
-/** Vertical elevation for aerial (`fly`) units above the lane floor so they visibly pass over ground units. */
-const FLY_ELEVATION_PX = 42;
-const WALK_BASE_Y = -16;
 const BOSS_SCALE = 1.48;
 
 interface SidePalette {
@@ -33,13 +31,6 @@ const SIDE_PALETTES: Readonly<Record<Side, SidePalette>> = {
     hpFill: 0xef4444,
     badgeBg: '#7f1d1d',
   },
-};
-
-const ELEMENT_ACCENT: Readonly<Record<Element, number>> = {
-  physical: 0xe2e8f0,
-  fire: 0xf97316,
-  radiant: 0xfacc15,
-  wind: 0x67e8f9,
 };
 
 /**
@@ -88,10 +79,10 @@ export class UnitView {
     this.side = unit.side;
     this.baseScale = this.isBoss ? BOSS_SCALE : 1;
     this.bodyBaseY = this.isFly ? -FLY_ELEVATION_PX : WALK_BASE_Y * this.baseScale;
-    this.lastHp = unit.hp;
+    this.lastHp = -1;
 
     const palette = SIDE_PALETTES[unit.side];
-    const elementAccent = def ? ELEMENT_ACCENT[def.element] : palette.accent;
+    const elementAccent = def ? elementHex(def.element) : palette.accent;
     const facing = unit.side === 'player' ? 1 : -1;
 
     this.root = scene.add.container(x, laneFloorY);
@@ -190,6 +181,7 @@ export class UnitView {
 
     this.bodyContainer.add(this.hpBg);
     this.bodyContainer.add(this.hpFill);
+    this.syncHp(unit);
 
     // 4. Entry motion preset: drop for walk, reveal for fly & boss.
     this.playSpawnMotion();
@@ -506,20 +498,6 @@ export class UnitView {
         durationMs: 520,
         slideY: -26,
       });
-      // Expanding boss arrival ring on the lane floor.
-      const ring = this.scene.add
-        .circle(this.root.x, this.root.y, 12, 0xfbbf24, 0)
-        .setStrokeStyle(3, 0xfbbf24, 0.95)
-        .setDepth(this.root.depth + 2);
-      this.scene.tweens.add({
-        targets: ring,
-        scaleX: 4.5,
-        scaleY: 2.1,
-        alpha: 0,
-        duration: 540,
-        ease: 'Cubic.easeOut',
-        onComplete: () => ring.destroy(),
-      });
       return;
     }
 
@@ -542,6 +520,16 @@ export class UnitView {
     });
   }
 
+  private syncHp(unit: UnitState): void {
+    if (unit.hp === this.lastHp) return;
+    this.lastHp = unit.hp;
+    const ratio = unit.maxHp > 0 ? Phaser.Math.Clamp(unit.hp / unit.maxHp, 0, 1) : 0;
+    this.hpFill.width = Math.max(0, this.hpBarWidth * ratio);
+    if (!this.isBoss && this.side === 'player') {
+      this.hpFill.fillColor = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
+    }
+  }
+
   /** Sync visual position, HP bar, and activity animation from read-only UnitState. */
   sync(unit: UnitState, x: number, laneFloorY: number, deltaMs: number): void {
     if (this.destroyed) return;
@@ -551,15 +539,7 @@ export class UnitView {
     this.root.x = x;
     this.root.y = laneFloorY;
 
-    // Update HP bar when HP changes.
-    if (unit.hp !== this.lastHp) {
-      this.lastHp = unit.hp;
-      const ratio = unit.maxHp > 0 ? Phaser.Math.Clamp(unit.hp / unit.maxHp, 0, 1) : 0;
-      this.hpFill.width = Math.max(0, this.hpBarWidth * ratio);
-      if (!this.isBoss && this.side === 'player') {
-        this.hpFill.fillColor = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
-      }
-    }
+    this.syncHp(unit);
 
     // Activity-driven procedural motion (never alters simulation coordinates).
     const facing = this.side === 'player' ? 1 : -1;

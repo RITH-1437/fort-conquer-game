@@ -22,13 +22,10 @@ import {
 } from '@core/types.ts';
 import { createStageSession } from '@core/waves/runner.ts';
 import { buildStageDef } from '@core/waves/stages.ts';
+import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
+import { BASE_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import { FortView, UnitView } from '@rendering/entities/index.ts';
-import {
-  FIXTURE_CATALOG,
-  FIXTURE_ENEMY_POOL,
-  FIXTURE_FUSION_RECIPES,
-  FIXTURE_PLAYER_DECK,
-} from '@rendering/fixtures.ts';
 import { popUp, reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -56,6 +53,8 @@ interface PlaytestCard {
   readonly label: Phaser.GameObjects.Text;
   readonly cooldownMask: Phaser.GameObjects.Rectangle;
 }
+
+const DEFAULT_PLAYER_DECK: readonly MonsterId[] = BASE_MONSTERS.map((m) => m.id);
 
 const BOARD_TOP_Y = 86;
 const BOARD_BOTTOM_Y = 626;
@@ -93,10 +92,10 @@ const REJECT_LABELS: Readonly<Record<RejectReason, string>> = {
 export class BattleScene extends Phaser.Scene {
   private stageNumber = 1;
   private config: BattleConfig = DEFAULT_BATTLE_CONFIG;
-  private catalog: MonsterCatalog = FIXTURE_CATALOG;
-  private enemyPool: EnemyPool = FIXTURE_ENEMY_POOL;
-  private deck: readonly MonsterId[] = FIXTURE_PLAYER_DECK;
-  private fusionRecipes: readonly FusionRecipe[] = FIXTURE_FUSION_RECIPES;
+  private catalog: MonsterCatalog = MONSTER_CATALOG;
+  private enemyPool: EnemyPool = ENEMY_POOL;
+  private deck: readonly MonsterId[] = DEFAULT_PLAYER_DECK;
+  private fusionRecipes: readonly FusionRecipe[] = FUSION_RECIPES;
   private showPlaytestControls = true;
   private session!: BattleSession;
   private audio!: AudioManager;
@@ -111,7 +110,6 @@ export class BattleScene extends Phaser.Scene {
   private selectedLane: LaneIndex = 2;
 
   // Minimal read-only header telemetry & playtest dock (replaceable by OC's src/ui).
-  private statusText!: Phaser.GameObjects.Text;
   private waveText!: Phaser.GameObjects.Text;
   private pointsText!: Phaser.GameObjects.Text;
   private upgradeButtonBg: Phaser.GameObjects.Rectangle | null = null;
@@ -126,10 +124,10 @@ export class BattleScene extends Phaser.Scene {
   init(data?: BattleSceneData): void {
     this.stageNumber = data?.stage ?? 1;
     this.config = data?.config ?? DEFAULT_BATTLE_CONFIG;
-    this.catalog = data?.catalog ?? FIXTURE_CATALOG;
-    this.enemyPool = data?.enemyPool ?? FIXTURE_ENEMY_POOL;
-    this.deck = data?.deck ?? FIXTURE_PLAYER_DECK;
-    this.fusionRecipes = data?.fusionRecipes ?? FIXTURE_FUSION_RECIPES;
+    this.catalog = data?.catalog ?? MONSTER_CATALOG;
+    this.enemyPool = data?.enemyPool ?? ENEMY_POOL;
+    this.deck = data?.deck ?? DEFAULT_PLAYER_DECK;
+    this.fusionRecipes = data?.fusionRecipes ?? FUSION_RECIPES;
     this.showPlaytestControls = data?.showPlaytestControls ?? true;
     this.outcomeBannerShown = false;
     this.selectedLane = 2;
@@ -206,7 +204,7 @@ export class BattleScene extends Phaser.Scene {
     this.showBanner(`STAGE ${this.stageNumber}${bossTag}`, 'Hold all 5 lanes across 3 escalating waves', 0x16243a, '#7dd3fc', 2000);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.activeFusionReveal?.dismiss();
+      this.activeFusionReveal?.dismiss(true);
       this.activeFusionReveal = null;
       for (const view of this.unitViews.values()) view.destroy(false);
       this.unitViews.clear();
@@ -285,7 +283,7 @@ export class BattleScene extends Phaser.Scene {
       // Subtle elevated aerial guide line so the air layer reads clearly.
       g.lineStyle(1, 0x38bdf8, 0.14);
       for (let x = LANE_START_X + 8; x < LANE_END_X - 8; x += 26) {
-        g.lineBetween(x, floorY - 42, x + 12, floorY - 42);
+        g.lineBetween(x, floorY - FLY_ELEVATION_PX, x + 12, floorY - FLY_ELEVATION_PX);
       }
 
       // Lane index badge near the left fort line.
@@ -343,7 +341,7 @@ export class BattleScene extends Phaser.Scene {
     const { width } = this.scale;
     const bossBadge = isBossStage(this.stageNumber) ? ' [BOSS STAGE]' : '';
 
-    this.statusText = this.add
+    this.add
       .text(width / 2, 20, `STAGE ${this.stageNumber}${bossBadge}`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '16px',
@@ -558,7 +556,7 @@ export class BattleScene extends Phaser.Scene {
         const target = this.session.state.units.find((u) => u.uid === event.target);
         if (attacker && target) {
           const def = this.catalog[attacker.defId];
-          const impactY = this.laneFloorY(target.lane) - (target.layer === 'air' ? 42 : 16);
+          const impactY = this.laneFloorY(target.lane) + (target.layer === 'air' ? -FLY_ELEVATION_PX : WALK_BASE_Y);
           this.vfx.playElementalImpact(
             this.laneX(target.position),
             impactY,
@@ -714,9 +712,6 @@ export class BattleScene extends Phaser.Scene {
       card.bg.setAlpha(canAfford ? 1 : 0.55);
       card.label.setAlpha(canAfford ? 1 : 0.72);
     }
-
-    // Keep stage header sharp in case of restart.
-    this.statusText.setAlpha(1);
   }
 
   private showBanner(
