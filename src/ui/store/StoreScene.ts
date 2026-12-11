@@ -11,7 +11,13 @@ import {
   beastBlock,
   beastPrice,
   buyBeast,
+  buyFort,
   buyGenerator,
+  fortBlock,
+  fortHpFor,
+  fortHpOf,
+  fortPrice,
+  MAX_FORT_LEVEL,
   generatorBlock,
   generatorPrice,
   generatorRateOf,
@@ -77,7 +83,8 @@ export class StoreScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.goHome());
 
     this.panel(30, 100, 830, 590, 'BEASTS');
-    this.panel(880, 100, 370, 590, 'POINT GENERATOR');
+    this.panel(880, 100, 370, 285, 'POINT GENERATOR');
+    this.panel(880, 400, 370, 290, 'YOUR FORT');
     this.dynamic = this.add.container(0, 0);
     this.refresh();
   }
@@ -93,6 +100,7 @@ export class StoreScene extends Phaser.Scene {
     this.drawCoins();
     this.drawBeasts();
     this.drawGenerator();
+    this.drawFort();
     if (this.message) {
       this.dynamic.add(
         this.add
@@ -172,25 +180,23 @@ export class StoreScene extends Phaser.Scene {
   private drawGenerator(): void {
     const x = 900;
     const level = this.profile.generatorLevel;
-    const rate = generatorRateOf(this.profile);
-    this.text(x, 140, 'Battle points per second', C.muted, 14);
-    this.text(x, 162, `Level ${level} · ${rate} points/s`, C.gold, 24, true);
+    this.text(x, 136, `Level ${level} · ${generatorRateOf(this.profile)} points/s`, C.gold, 22, true);
 
+    // Three level pips.
     ([1, 2, 3] as GeneratorLevel[]).forEach((lv, i) => {
-      const y = 220 + i * 70;
       const on = lv <= level;
-      this.dynamic.add(this.add.rectangle(x + 165, y + 26, 330, 58, on ? 0x14532d : C.slot).setStrokeStyle(2, on ? 0x22c55e : hex('#334155')));
-      this.text(x + 16, y + 10, `LEVEL ${lv}`, on ? C.good : C.text, 17, true);
-      this.text(x + 16, y + 32, `${GENERATOR_RATES[lv]} points per second`, C.muted, 13);
-      this.text(x + 314, y + 18, on ? '✔' : '', C.good, 20, true).setOrigin(1, 0);
+      const cx = x + 52 + i * 112;
+      this.dynamic.add(this.add.rectangle(cx, 196, 100, 48, on ? 0x14532d : C.slot).setStrokeStyle(2, on ? 0x22c55e : hex('#334155')));
+      this.text(cx, 180, `LV ${lv}`, on ? C.good : C.text, 14, true).setOrigin(0.5, 0);
+      this.text(cx, 199, `${GENERATOR_RATES[lv]}/s`, C.muted, 13).setOrigin(0.5, 0);
     });
 
     const price = generatorPrice(this.profile);
     const block = generatorBlock(this.profile);
     if (price === null || level >= MAX_GENERATOR_LEVEL) {
-      this.text(x + 165, 450, 'Generator at max level', C.good, 17, true).setOrigin(0.5, 0);
+      this.text(x + 165, 254, 'Generator at max level', C.good, 17, true).setOrigin(0.5, 0);
     } else {
-      this.button(x + 165, 470, 300, 54, `UPGRADE · ${price} coins`, block === null ? 0x1d4ed8 : 0x334155, () => {
+      this.button(x + 165, 268, 300, 46, `UPGRADE · ${price} coins`, block === null ? 0x1d4ed8 : 0x334155, () => {
         if (block !== null) {
           this.message = `Upgrading the generator costs ${price} coins.`;
           this.refresh();
@@ -202,13 +208,45 @@ export class StoreScene extends Phaser.Scene {
         this.refresh();
       }, this.dynamic);
     }
-    this.text(
-      x,
-      530,
-      'Every battle starts at this level.\nIn battle you can still upgrade further\nwith battle points (U key).',
-      C.muted,
-      13,
-    );
+    this.text(x, 302, 'Every battle starts at this level.\nIn battle, U still upgrades it further.', C.muted, 13);
+  }
+
+  private drawFort(): void {
+    const x = 900;
+    const level = this.profile.fortLevel;
+    const hp = fortHpOf(this.profile);
+    this.text(x, 436, `Level ${level} · ${hp.toLocaleString('en-US')} HP`, C.gold, 22, true);
+
+    // Ten level pips (two rows of five) with the HP at each level.
+    for (let lv = 1; lv <= MAX_FORT_LEVEL; lv++) {
+      const i = lv - 1;
+      const cx = x + 33 + (i % 5) * 66;
+      const cy = 494 + Math.floor(i / 5) * 54;
+      const on = lv <= level;
+      this.dynamic.add(this.add.rectangle(cx, cy, 60, 46, on ? 0x1e3a8a : C.slot).setStrokeStyle(2, on ? 0x60a5fa : hex('#334155')));
+      this.text(cx, cy - 18, `LV ${lv}`, on ? '#bfdbfe' : C.text, 12, true).setOrigin(0.5, 0);
+      this.text(cx, cy + 1, `${fortHpFor(lv) / 1000}k`, on ? C.text : C.muted, 13).setOrigin(0.5, 0);
+    }
+
+    const price = fortPrice(this.profile);
+    const block = fortBlock(this.profile);
+    if (price === null) {
+      this.text(x + 165, 610, 'Fort at max level', C.good, 17, true).setOrigin(0.5, 0);
+    } else {
+      const next = fortHpFor(level + 1);
+      this.button(x + 165, 624, 300, 46, `UPGRADE → ${next / 1000}k HP · ${price}`, block === null ? 0x1d4ed8 : 0x334155, () => {
+        if (block !== null) {
+          this.message = `Upgrading the fort costs ${price} coins.`;
+          this.refresh();
+          return;
+        }
+        this.profile = buyFort(this.profile);
+        saveProfile(this.profile);
+        this.message = `Fort upgraded! Your fort now has ${fortHpOf(this.profile).toLocaleString('en-US')} HP.`;
+        this.refresh();
+      }, this.dynamic);
+    }
+    this.text(x, 656, 'Your fort starts every battle with this HP.', C.muted, 13);
   }
 
   // ---------------------------------------------------------------------------

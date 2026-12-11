@@ -40,6 +40,12 @@ const STARTING_COUNT = 3;
 /** Coin price of each generator upgrade bought in the Store. */
 export const GENERATOR_COIN_PRICES: Readonly<Record<2 | 3, number>> = { 2: 30, 3: 80 };
 
+/** Player fort (base) HP at each fort level 1..10 (user-specified). */
+export const FORT_HP_BY_LEVEL: readonly number[] = [2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
+export const MAX_FORT_LEVEL = FORT_HP_BY_LEVEL.length;
+/** Coin price to reach fort level 2..10 (index 0 = level 2). */
+export const FORT_COIN_PRICES: readonly number[] = [20, 35, 50, 70, 90, 120, 150, 190, 240];
+
 export interface PlayerProfile {
   readonly version: typeof PROFILE_VERSION;
   /** Owned base beasts available as Lab ingredients. */
@@ -54,6 +60,8 @@ export interface PlayerProfile {
   readonly coins: number;
   /** Generator level every battle starts at (Store upgrade). */
   readonly generatorLevel: GeneratorLevel;
+  /** Player fort level 1..MAX_FORT_LEVEL (Store upgrade); sets the fort's HP. */
+  readonly fortLevel: number;
 }
 
 export const newProfile = (): PlayerProfile => ({
@@ -64,6 +72,7 @@ export const newProfile = (): PlayerProfile => ({
   unlocked: [...STARTER_BEASTS],
   coins: 0,
   generatorLevel: 1,
+  fortLevel: 1,
 });
 
 /** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
@@ -183,6 +192,31 @@ export const generatorBlock = (p: PlayerProfile): StoreBlock | null => {
 /** Points per second at the profile's generator level. */
 export const generatorRateOf = (p: PlayerProfile): number => GENERATOR_RATES[p.generatorLevel];
 
+const clampFortLevel = (v: unknown): number =>
+  typeof v === 'number' && Number.isInteger(v) ? Math.max(1, Math.min(MAX_FORT_LEVEL, v)) : 1;
+
+/** Player fort HP at a fort level. */
+export const fortHpFor = (level: number): number => FORT_HP_BY_LEVEL[clampFortLevel(level) - 1]!;
+
+/** The player's fort HP for battles. */
+export const fortHpOf = (p: PlayerProfile): number => fortHpFor(p.fortLevel);
+
+/** Coin price of the next fort level, or null at max. */
+export const fortPrice = (p: PlayerProfile): number | null =>
+  p.fortLevel >= MAX_FORT_LEVEL ? null : FORT_COIN_PRICES[p.fortLevel - 1]!;
+
+export const fortBlock = (p: PlayerProfile): StoreBlock | null => {
+  const price = fortPrice(p);
+  if (price === null) return 'max';
+  return p.coins < price ? 'coins' : null;
+};
+
+export const buyFort = (p: PlayerProfile): PlayerProfile => {
+  const price = fortPrice(p);
+  if (price === null || fortBlock(p)) return p;
+  return { ...p, coins: p.coins - price, fortLevel: p.fortLevel + 1 };
+};
+
 export const buyGenerator = (p: PlayerProfile): PlayerProfile => {
   const price = generatorPrice(p);
   if (price === null || generatorBlock(p)) return p;
@@ -264,6 +298,7 @@ export const loadProfile = (): PlayerProfile => {
       unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_BEASTS],
       coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
       generatorLevel: [1, 2, 3].includes(parsed.generatorLevel) ? parsed.generatorLevel : 1,
+      fortLevel: clampFortLevel(parsed.fortLevel),
     };
   } catch {
     return newProfile();
@@ -279,6 +314,7 @@ const migrateV1 = (old: PlayerProfile): PlayerProfile => ({
   unlocked: ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon'],
   coins: 0,
   generatorLevel: 1,
+  fortLevel: 1,
 });
 
 export const saveProfile = (p: PlayerProfile): void => {
