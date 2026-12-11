@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { BattleSession } from '@core/battle/session.ts';
+import { FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
 import { displayPoints, generatorRate } from '@core/economy/generator.ts';
 import {
   isBossStage,
@@ -94,7 +95,10 @@ export class BattleHud {
     this.root.add(barBg);
 
     // 1. Shared Player Fort HP bar (left) & Enemy Fort HP bar (right).
-    this.playerFortBar = this.createFortBar(152, 42, 'PLAYER FORT', 0x38bdf8, 0x22c55e, '#7dd3fc');
+    // The player's fort level (Store upgrade) is read back from its max HP.
+    const fortLevel = FORT_HP_BY_LEVEL.indexOf(this.session.state.forts.player.maxHp) + 1;
+    const playerLabel = fortLevel > 0 ? `PLAYER FORT · LV ${fortLevel}` : 'PLAYER FORT';
+    this.playerFortBar = this.createFortBar(152, 42, playerLabel, 0x38bdf8, 0x22c55e, '#7dd3fc');
     this.enemyFortBar = this.createFortBar(width - 224, 42, 'ENEMY FORT', 0xf43f5e, 0xfb7185, '#fda4af');
 
     // 2. Center stage header + Boss badge + wave status + battle points.

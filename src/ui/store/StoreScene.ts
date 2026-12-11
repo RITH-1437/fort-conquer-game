@@ -5,6 +5,7 @@ import { storeUnlockStage } from '@data/monsters/unlocks.ts';
 import { stageLabel } from '@core/waves/worlds.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
+import { showNotEnoughCoinsPopup, showStorageFullPopup, showSuccessPopupCard } from '@rendering/vfx/index.ts';
 import {
   beastBlock,
   beastPrice,
@@ -19,7 +20,6 @@ import {
   generatorBlock,
   generatorPrice,
   generatorRateOf,
-  isUnlocked,
   loadProfile,
   nextStage,
   ownedCount,
@@ -141,7 +141,7 @@ export class StoreScene extends Phaser.Scene {
   }
 
   private beastCard(m: MonsterDef, x: number, y: number, stage: number): void {
-    const owned = isUnlocked(this.profile, m.id);
+    const have = ownedCount(this.profile, m.id);
     const block = beastBlock(this.profile, m.id);
     const locked = block === 'locked';
     const w = 390;
@@ -149,12 +149,12 @@ export class StoreScene extends Phaser.Scene {
 
     // Shared card design (battle deck, Store, Lab). The buy button sits on its right.
     const card = addMonsterCard(this, x + w / 2, y + h / 2, w, h, m, {
-      footer: owned
-        ? `OWNED · ${ownedCount(this.profile, m.id)} in Lab`
+      footer: have > 0
+        ? `In storage × ${have} · in your deck`
         : locked
           ? `Unlocks at Stage ${stageLabel(storeUnlockStage(m.id))}`
-          : 'New beast · joins your deck',
-      footerColor: owned ? C.good : locked ? C.bad : C.gold,
+          : 'Buy one to add it to your deck',
+      footerColor: have > 0 ? C.good : locked ? C.bad : C.gold,
     });
     card.setReady(!locked);
     this.dynamic.add(card.container);
@@ -165,26 +165,19 @@ export class StoreScene extends Phaser.Scene {
     }
     const price = beastPrice(this.profile, m.id);
     const canBuy = block === null;
-    const label = block === 'storage-full' ? 'FULL' : owned ? `+1 · ${price}` : `BUY · ${price}`;
+    const label = block === 'storage-full' ? 'FULL' : have > 0 ? `+1 · ${price}` : `BUY · ${price}`;
     this.button(x + w - 62, y + 62, 104, 40, label, canBuy ? 0x15803d : 0x334155, () => {
       if (block === 'storage-full') {
-        this.message = `Storage is full (${storageCapacity(this.profile)}). Upgrade your fort or fuse beasts in the Lab to free space.`;
-        this.refresh();
+        showStorageFullPopup(this, totalOwnedBeasts(this.profile), storageCapacity(this.profile));
         return;
       }
       if (!canBuy) {
-        this.message = `Not enough coins for ${m.name} (${price}). Win battles to earn more.`;
-        this.refresh();
+        showNotEnoughCoinsPopup(this, m.name, price, this.profile.coins);
         return;
       }
       this.profile = buyBeast(this.profile, m.id);
       saveProfile(this.profile);
-      const gotCopy = ownedCount(this.profile, m.id) > 0;
-      this.message = owned
-        ? `+1 ${m.name} for the Lab.`
-        : gotCopy
-          ? `${m.name} joined your deck!`
-          : `${m.name} joined your deck! (Storage full: no Lab copy.)`;
+      this.message = have > 0 ? `+1 ${m.name} in storage.` : `${m.name} joined your deck!`;
       this.refresh();
     }, this.dynamic);
     void stage;
@@ -211,14 +204,14 @@ export class StoreScene extends Phaser.Scene {
     } else {
       this.button(x + 165, 268, 300, 46, `UPGRADE · ${price} coins`, block === null ? 0x1d4ed8 : 0x334155, () => {
         if (block !== null) {
-          this.message = `Upgrading the generator costs ${price} coins.`;
-          this.refresh();
+          showNotEnoughCoinsPopup(this, 'Generator upgrade', price, this.profile.coins);
           return;
         }
         this.profile = buyGenerator(this.profile);
         saveProfile(this.profile);
-        this.message = `Generator upgraded! Battles now start at ${generatorRateOf(this.profile)} points/s.`;
+        this.message = '';
         this.refresh();
+        showSuccessPopupCard(this, 'GENERATOR UPGRADED', `Level ${this.profile.generatorLevel}`, `Battles now start at ${generatorRateOf(this.profile)} points/s.`);
       }, this.dynamic);
     }
     this.text(x, 302, 'Every battle starts at this level.\nIn battle, U still upgrades it further.', C.muted, 13);
@@ -249,14 +242,14 @@ export class StoreScene extends Phaser.Scene {
       const next = fortHpFor(level + 1);
       this.button(x + 165, 624, 300, 46, `UPGRADE → ${next / 1000}k HP · ${price}`, block === null ? 0x1d4ed8 : 0x334155, () => {
         if (block !== null) {
-          this.message = `Upgrading the fort costs ${price} coins.`;
-          this.refresh();
+          showNotEnoughCoinsPopup(this, 'Fort upgrade', price, this.profile.coins);
           return;
         }
         this.profile = buyFort(this.profile);
         saveProfile(this.profile);
-        this.message = `Fort upgraded! ${fortHpOf(this.profile).toLocaleString('en-US')} HP and storage for ${storageCapacity(this.profile)} beasts.`;
+        this.message = '';
         this.refresh();
+        showSuccessPopupCard(this, 'FORT UPGRADED', `Level ${this.profile.fortLevel}`, `${fortHpOf(this.profile).toLocaleString('en-US')} HP and storage for ${storageCapacity(this.profile)} beasts.`);
       }, this.dynamic);
     }
     this.text(x, 652, 'Fort level = storage level (3 → 25 beasts).\nYour fort starts every battle with this HP.', C.muted, 12);

@@ -63,7 +63,7 @@ Built by CC (home page + Lab):
   - `addBeasts(p, { id: n })`: call this when the Store sells a beast
   - `fuse`, `fuseBlock`, `hybridTier`
   - `recordBattle(p, stage, victory)`: rewards coins and beasts and tracks `stagesCleared`
-  - Profile v2 (v1 saves migrate automatically): `unlocked` (owned beasts, the battle deck), `coins`, `generatorLevel`, `fortLevel` (1–10 → 2000–10000 fort HP; `fortHpOf`, `buyFort`, `fortPrice`). Storage level = fort level (3 → 25 beasts; `storageCapacity`, `storageRoom`, `'storage-full'`). Store rules: `buyBeast`, `beastBlock`, `beastPrice`, `buyGenerator`, `generatorPrice`, `coinReward`.
+  - Profile v2 (v1 saves migrate automatically): `unlocked` (owned beasts, the battle deck), `coins`, `generatorLevel`, `fortLevel` (1–10 → 2000–10000 fort HP; `fortHpOf`, `buyFort`, `fortPrice`). Storage level = fort level (3 → 25 beasts; `storageCapacity`, `storageRoom`, `'storage-full'`). Hybrids take 1 slot each, and `battleDeck` returns only beasts in storage plus hybrids, so fusing 3 → 1 leaves a 1-card deck. Store rules: `buyBeast`, `beastBlock`, `beastPrice`, `buyGenerator`, `generatorPrice`, `coinReward`.
 - **Monster card** `src/ui/common/monsterCard.ts`: `addMonsterCard(scene, x, y, w, h, def, { footer, hotkey, tierLevel })` is the one card style for the battle deck, Store and Lab. Cards under 80 px tall use the compact layout, and cards under 260 px wide use the narrow one.
 - **Store** `src/ui/store/StoreScene.ts`, scene key `'store'` (home button or `S`). Beast cards with stats and BUY / +1 buttons, locked cards show their unlock stage, and a generator panel upgrades Lv1 → Lv3.
   - `tieredCatalog(p, MONSTER_CATALOG)`: hybrids scaled by tier (+20% HP and +15% damage per ★)

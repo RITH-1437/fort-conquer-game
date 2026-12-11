@@ -288,20 +288,23 @@ export const showPopupCard = (
 
   root.add(items);
 
+  // CC fix: shake() calls killTweensOf(root), which cancelled this pop-in and
+  // left error / coin popups invisible (alpha 0). Shake only after it finishes.
   popUp(scene, root, {
     durationMs: compact ? 160 : 210,
     fromScale: compact ? 0.82 : 0.72,
     toScale: 1,
     liftY: compact ? 8 : 12,
+    onComplete: () => {
+      if (palette.shake && root.active) {
+        shake(scene, root, {
+          intensity: compact ? 4 : 6,
+          durationMs: compact ? 180 : 220,
+          originX: cx,
+        });
+      }
+    },
   });
-
-  if (palette.shake) {
-    shake(scene, root, {
-      intensity: compact ? 4 : 6,
-      durationMs: compact ? 180 : 220,
-      originX: cx,
-    });
-  }
 
   if (holdMs > 0) {
     timer = scene.time.delayedCall(holdMs, () => dismiss(false));
