@@ -8,7 +8,9 @@ import { DEFAULT_BATTLE_CONFIG } from '../src/core/battle/config.ts';
 import { createBattleSession } from '../src/core/battle/session.ts';
 import { spawnUnit } from '../src/core/battle/simulation.ts';
 import { hashBattleState, runReplay } from '../src/core/replay/replay.ts';
-import type { BattleConfig, BattleEvent, MonsterCatalog, MonsterDef } from '../src/core/types.ts';
+import { createStageSession, stageTickHook } from '../src/core/waves/runner.ts';
+import { bossScale, buildStageDef, lanesCovered } from '../src/core/waves/stages.ts';
+import { isBossStage, type BattleConfig, type BattleEvent, type EnemyPool, type MonsterCatalog, type MonsterDef } from '../src/core/types.ts';
 
 const unit = (over: Partial<MonsterDef> & Pick<MonsterDef, 'id' | 'movement'>): MonsterDef => ({
   name: over.id,
@@ -152,6 +154,65 @@ const rejections = (events: BattleEvent[]) =>
     other.step();
   }
   check('a different seed changes the outcome', hashBattleState(other.state) !== h1);
+}
+
+// 9. Stage builder: boss flags, tiers, 3 waves covering all 5 lanes.
+const pool: EnemyPool = { walkers: ['dog'], fliers: ['falcon'], elites: ['lion'], warden: 'lion', boss: 'lion' };
+{
+  const stages = Array.from({ length: 20 }, (_, i) => buildStageDef(i + 1, pool));
+  const bossStages = stages.filter((d) => d.isBoss).map((d) => d.stage);
+  check('boss stages are 1 and every multiple of 5', bossStages.join(',') === '1,5,10,15,20', bossStages.join(','));
+  check('boss flags match isBossStage', stages.every((d) => d.isBoss === isBossStage(d.stage)));
+  check('milestone tier = stage / 5', stages[9]!.bossTier === 2 && stages[0]!.bossTier === 0);
+  check('every stage has normal → mid → final waves', stages.every((d) => d.waves.map((w) => w.kind).join() === 'normal,mid,final'));
+  check('every wave reaches all 5 lanes', stages.every((d) => d.waves.every((w) => lanesCovered(w).length === 5)));
+  const count = (stage: number) => buildStageDef(stage, pool).waves.map((w) => w.spawns.length);
+  const [n, m, f] = count(7);
+  check('waves escalate in size (Easy < Medium < Hard to Break)', n! < m! && m! < f!, `${n}/${m}/${f}`);
+  const bossIn = (stage: number) => buildStageDef(stage, pool).waves[2]!.spawns.filter((s) => s.isBoss).length;
+  check('boss only in the final wave of boss stages', bossIn(1) === 1 && bossIn(5) === 1 && bossIn(7) === 0);
+  const hp = (stage: number) => bossScale(stage).hp ?? 1;
+  check('boss durability scales with tier; Stage 1 stays moderate', hp(1) < hp(5) && hp(5) < hp(10) && hp(10) < hp(15), `${hp(1)}/${hp(5)}/${hp(10)}/${hp(15)}`);
+}
+
+// 10. Wave runner: waves start in order, boss is announced, clearing all waves wins.
+const stageConfig: BattleConfig = { ...config, playerFortHp: 1_000_000, startingPoints: 0 };
+const runStage = (stage: number) => {
+  const def = buildStageDef(stage, pool);
+  const s = createStageSession(stageConfig, catalog, def);
+  const all: BattleEvent[] = [];
+  let bossHp = 0;
+  for (let i = 0; i < 20_000 && s.state.outcome === 'ongoing'; i++) {
+    all.push(...s.step());
+    const boss = s.state.units.find((u) => u.isBoss);
+    if (boss) bossHp = Math.max(bossHp, boss.maxHp);
+  }
+  return { s, def, all, bossHp };
+};
+{
+  const { s, all, bossHp } = runStage(5);
+  const started = all.flatMap((e) => (e.type === 'waveStarted' ? [e.difficulty] : []));
+  check('waves start Easy → Medium → Hard to Break', started.join(',') === 'Easy,Medium,Hard to Break', started.join(','));
+  const boss = all.find((e) => e.type === 'bossIncoming');
+  check('bossIncoming fires on a boss stage', boss?.type === 'bossIncoming' && boss.tier === 1);
+  const expectedBossHp = Math.round(catalog.lion!.durability * (bossScale(5).hp ?? 1));
+  check('boss spawns with tier-scaled HP', bossHp === expectedBossHp, `maxHp=${bossHp}`);
+  check('clearing all 3 waves → victory', s.state.outcome === 'victory' && all.some((e) => e.type === 'wavesCleared'));
+  check('wave progress ends as cleared', s.state.waves?.status === 'cleared' && s.state.waves.waveIndex === 2);
+  const noBoss = runStage(3).all;
+  check('no bossIncoming on a regular stage', !noBoss.some((e) => e.type === 'bossIncoming'));
+}
+
+// 11. Replays stay exact with waves running.
+{
+  const def = buildStageDef(10, pool);
+  const s = createStageSession({ ...config, startingPoints: 30 }, catalog, def);
+  for (let t = 0; t < 2000 && s.state.outcome === 'ongoing'; t++) {
+    if (t % 45 === 0) s.queue({ type: 'summon', monsterId: t % 90 ? 'dog' : 'lion', lane: ((t / 45) % 5) as 0 | 1 | 2 | 3 | 4 });
+    s.step();
+  }
+  const replayed = runReplay(s.replayLog, catalog, s.state.tick, stageTickHook(def, catalog));
+  check('replay with waves reproduces the run exactly', hashBattleState(replayed.state) === hashBattleState(s.state), `tick=${s.state.tick}`);
 }
 
 console.log(failures === 0 ? '\nAll simulation checks passed.' : `\n${failures} check(s) failed.`);

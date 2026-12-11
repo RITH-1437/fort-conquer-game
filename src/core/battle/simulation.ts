@@ -26,6 +26,7 @@ import {
   type MonsterId,
   type RejectReason,
   type Side,
+  type UnitScale,
   type UnitState,
 } from '../types.ts';
 import { BLOCK_DISTANCE } from './config.ts';
@@ -48,6 +49,7 @@ export const createBattle = (config: BattleConfig): BattleState => ({
   },
   economy: { points: config.startingPoints, generatorLevel: 1 },
   cardReadyAtMs: {},
+  waves: null,
   outcome: 'ongoing',
 });
 
@@ -66,6 +68,8 @@ export const spawnUnit = (
   defId: MonsterId,
   lane: LaneIndex,
   events: BattleEvent[],
+  scale: UnitScale = {},
+  isBoss = false,
 ): UnitState | RejectReason => {
   const def = catalog[defId];
   if (!def) return 'unknown-monster';
@@ -79,7 +83,11 @@ export const spawnUnit = (
     lane,
     layer: LAYER_OF[def.movement],
     position: side === 'player' ? 0 : 1,
-    hp: def.durability,
+    hp: Math.round(def.durability * (scale.hp ?? 1)),
+    maxHp: Math.round(def.durability * (scale.hp ?? 1)),
+    power: scale.power ?? 1,
+    haste: scale.haste ?? 1,
+    isBoss,
     nextAttackAtMs: state.timeMs,
     activity: 'advancing',
     targetUid: null,
@@ -171,9 +179,9 @@ const updateUnit = (
     unit.activity = 'attacking';
     unit.targetUid = target.uid;
     if (state.timeMs >= unit.nextAttackAtMs) {
-      const damage = rollDamage(state, def.attack.damage);
+      const damage = rollDamage(state, def.attack.damage * unit.power);
       target.hp = Math.max(0, target.hp - damage);
-      unit.nextAttackAtMs = state.timeMs + def.attack.intervalMs;
+      unit.nextAttackAtMs = state.timeMs + Math.round(def.attack.intervalMs / unit.haste);
       events.push({ type: 'attack', attacker: unit.uid, target: target.uid, damage });
       if (target.hp === 0) {
         events.push({ type: 'unitDied', uid: target.uid, side: target.side, lane: target.lane });
@@ -235,7 +243,7 @@ export const stepBattle = (
     const def = catalog[unit.defId];
     const fortSide = opponent(unit.side);
     const fort = state.forts[fortSide];
-    const damage = def?.breachDamage ?? 0;
+    const damage = Math.round((def?.breachDamage ?? 0) * unit.power);
     fort.hp = Math.max(0, fort.hp - damage);
     breached.add(unit.uid);
     events.push({ type: 'fortDamaged', side: fortSide, lane: unit.lane, damage, hpLeft: fort.hp, by: unit.uid });

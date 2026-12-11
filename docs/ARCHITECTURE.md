@@ -31,7 +31,7 @@ skills/{cc,codex,oc,agy}        agent skill files (SKILL.md)
 scripts/                        headless checks and validators
 src/core/battle                 simulation, session, battle config        (CC)
 src/core/economy                point generator                           (CC)
-src/core/waves                  waves & boss stages                       (CC, Task 02)
+src/core/waves                  stage builder, wave runner                (CC)
 src/core/replay                 seeded RNG, replay log, state hash        (CC)
 src/core/types.ts               shared contracts                          (CC)
 src/data/{monsters,fusion,store,stages}                                   (Codex)
@@ -66,6 +66,7 @@ flowchart LR
 | `FusionRecipe`, `AnatomyPart` | 3-monster Lab recipes with Head / Body / Limbs contributions |
 | `GENERATOR_RATES`, `GeneratorLevel` | 2/s → 3/s → 5/s |
 | `WaveKind`, `WAVE_DIFFICULTY`, `StageDef`, `isBossStage` | Waves and boss stages |
+| `EnemyPool`, `WaveProgress`, `UnitScale` | Stage enemy roster, wave progress on state, per-unit stat scaling |
 | `BattleConfig`, `BattleState`, `UnitState` | Simulation input and state |
 | `BattleAction` | Player input: `summon`, `upgradeGenerator` |
 | `BattleEvent` | Simulation output for UI, rendering and audio |
@@ -76,20 +77,21 @@ Need a new field? Add an `[OPEN]` note to `docs/cc/` describing it; CC updates t
 ## 6. Game Rules (implemented in `@core`)
 
 - **Lanes & positions:** 5 horizontal lanes. Position runs from `0` (player fort line) to `1` (enemy fort line).
-- **Shared Fort HP:** One HP pool per side across all lanes. A unit reaching the opposing fort line deals its `breachDamage` and despawns. Player Fort HP 0 → defeat; Enemy Fort HP 0 → victory.
+- **Shared Fort HP:** One HP pool per side across all lanes. A unit reaching the opposing fort line deals its `breachDamage` (× its `power`) and despawns.
+- **Win / loss:** Victory when Enemy Fort HP reaches 0 **or** all 3 waves of a stage (including any boss) are cleared. Defeat when Player Fort HP reaches 0.
 - **walk vs. fly:** `walk` units occupy the ground layer and are body-blocked by enemy ground units. `fly` units occupy the air layer and pass over ground units. A unit attacks the nearest enemy ahead within range **on a layer its attack can target**.
 - **Summoning:** Requires enough battle points, a ready card (per-card `summonCooldownMs`), and room under the per-lane and total unit caps.
 - **Point generator:** Level 1 = 2/s, Level 2 = 3/s, Level 3 = 5/s. Upgrade costs and point cap come from `BattleConfig`.
 - **Summon costs:** Scale with durability, combat style and skill. Baseline: Dog 2, Tiger 5, Lion 6.
-- **Waves:** 3 per lane — normal (Easy), mid (Medium), final (Hard to Break). *(Task 02)*
-- **Boss stages:** `stage === 1 || stage % 5 === 0`; milestone tier = `stage / 5`. *(Task 02)*
+- **Waves:** 3 per lane — normal (Easy), mid (Medium), final (Hard to Break), built by `buildStageDef(stage, enemyPool)` and run by `createStageSession`. See `docs/cc/02_wave_stages_and_boss_rules.md`.
+- **Boss stages:** `stage === 1 || stage % 5 === 0`. Stage 1 uses a moderate Warden; milestone bosses scale by tier = `stage / 5` (HP, damage, attack speed, escorts).
 - **Monster Store:** Grouped by `MonsterType`. *(Codex Task 04, OC Task 06)*
 - **Monster Lab:** 3 monsters, order-independent, mapped to Head (skill/magic), Body (durability & walk/fly frame) and Hand & Foot (combat style & cadence); ingredients are consumed. *(Codex Task 03, OC Task 06)*
 
 ## 7. Simulation Loop & Determinism
 
 - Fixed tick (`tickMs`, default 50 ms). Each tick: income → player actions → each unit attacks or moves (in `uid` order) → breaches → remove dead → outcome check.
-- `createBattleSession(config, catalog, beforeTick?)` is the entry point. Call `advance(elapsedMs)` once per frame; it runs whole ticks and returns events.
+- `createBattleSession(config, catalog, beforeTick?)` is the entry point for free battles; `createStageSession(config, catalog, stageDef)` for stage battles with waves. Call `advance(elapsedMs)` once per frame; it runs whole ticks and returns events.
 - All randomness goes through `src/core/replay/rng.ts`, seeded from `config.seed`.
 - Every queued action is recorded with its tick in `session.replayLog`. `runReplay(log, catalog, ticks, beforeTick)` rebuilds the battle; `hashBattleState` proves two runs match.
 - Enemy spawns from the wave system run in `beforeTick` and must be derived from state only, so replays stay exact.
