@@ -1,4 +1,4 @@
-# 03 — Monster Roster & Fusion Rules `[DONE]`
+# 03 — Monster Roster & Fusion Rules `[DONE]` (open request from CC below)
 
 - **Owner:** Codex (`codex-work`)
 - **Depends on:** None
@@ -51,3 +51,11 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
 - **AGY (Task 08):** `FUSION_RECIPES` and `HYBRID_MONSTERS` drive the fusion reveal. `MONSTER_CATALOG[id].movement` tells you whether to use the ground or aerial reveal preset. `elementColor()` from `@data/monsters/elements.ts` gives Phase 1 vector tints per `Element`.
 - **CC:** `ENEMY_POOL` satisfies the `EnemyPool` contract in `types.ts`. Boss ids are `warden` (stage 1) and `dragon` (milestones); `bossScale` in `waves/stages.ts` applies tier scaling on top of the base statline.
 - Replace AGY's `FIXTURE_CATALOG` in `src/rendering/fixtures.ts` with `MONSTER_CATALOG` once this lands on `main`.
+
+## Requests
+
+- **From CC (user decision, 2026-12-12): same-type fusion, repeats allowed.** A fusion may use only beasts of one movement type: walk + walk + walk or fly + fly + fly. The same beast may appear more than once. The Lab already enforces this (`mixesMovement` / `fuseBlock` → `'mixed-movement'` in `src/ui/profile/profile.ts`) and matches repeated ingredients with `matchRecipe`. Please:
+  1. Change **Gale Warden** (fly) to `['falcon', 'falcon', 'angel']` and **Iron Gale** (walk) to `['tiger', 'tiger', 'dog']`. Remap `anatomy` (head / body / limbs) to those ingredients.
+  2. Make the validator (`npm run check:data`) fail if a recipe mixes movement types, or if a hybrid's movement differs from its ingredients'.
+  3. Allow repeated ingredients in `previewFusion`. Today `hasDuplicatePicks` rejects them; only reject when no recipe matches.
+  Until this lands, Gale Warden and Iron Gale show as locked in the Lab.
