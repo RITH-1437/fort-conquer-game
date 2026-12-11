@@ -26,11 +26,11 @@ A 5-lane strategy game about capturing and defending forts, built with TypeScrip
 | [session.md](docs/session.md) | Latest session sync and next steps |
 | [Blueprint (PDF)](docs/Fort_Conquer_Rebuild_Blueprint.pdf) | Full rebuild blueprint |
 
-Agent prompts: [task index](tasks/task.md) · [Block 1](tasks/1_block.md) · [Block 3](tasks/3_block.md) · [Block 4](tasks/4_block.md)
+Agent prompts: [task index](tasks/task.md) · [Block 1](tasks/1_block.md) · [Block 2](tasks/2_block.md) · [Block 3](tasks/3_block.md) · [Block 4](tasks/4_block.md)
 
 ## Status
 
-Block 1 in progress: starter config, shared contracts and the headless core simulation are in place.
+Core simulation (Task 01) and waves/boss stages (Task 02) are on `main`. Codex, OC and AGY are on their Block 1 tasks.
 
 ```sh
 npm install
