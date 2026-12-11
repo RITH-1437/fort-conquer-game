@@ -1,4 +1,4 @@
-# 02 — Wave Stages & Boss Rules `[OPEN]`
+# 02 — Wave Stages & Boss Rules `[DONE]`
 
 - **Owner:** CC (`cc-work`)
 - **Depends on:** `01_core_simulation_and_lanes.md`
@@ -8,21 +8,73 @@
 
 Drive enemy pressure through 3 escalating waves per lane and Critical / Final Boss stages, deterministically, from `src/core/waves/`.
 
-## Scope
+## Design
 
-- **Waves per lane:** normal (Easy) → mid (Medium) → final (Hard to Break), using `WaveDef` / `WaveSpawn` from `types.ts`.
-- **Spawning:** A wave runner plugs into `createBattleSession(config, catalog, beforeTick)` and calls `spawnUnit(state, catalog, 'enemy', …)`. Spawn timing must come from `state.timeMs` only, so replays stay exact.
-- **Wave progression:** The next wave starts when the current wave's spawns are done and its units are cleared, or after a timeout, whichever is first.
-- **Boss stages:** `isBossStage(stage)` — `stage === 1 || stage % 5 === 0`.
-  - **Stage 1:** Introductory Warden mini-boss in the final wave; moderate durability and telegraphed attacks.
-  - **Milestones (5, 10, 15, …):** `tier = stage / 5` scales boss durability, skill frequency and escort density.
-- **Win condition:** Victory requires Enemy Fort HP 0, or all 3 waves cleared including the boss (decide which and document it in `ARCHITECTURE.md`).
-- **Events:** Add `waveStarted` (kind, difficulty) and `bossIncoming` to `BattleEvent` so OC and AGY can show banners and alerts.
+### Stage builder (`src/core/waves/stages.ts`)
+
+`buildStageDef(stage, pool)` turns a stage number and an `EnemyPool` (supplied by Codex's data) into a `StageDef`. It is pure: the same inputs always give the same stage.
+
+| Wave | Difficulty | Contents (every lane) |
+| ---- | ---------- | --------------------- |
+| normal | Easy | Walkers; count grows every 4 stages |
+| mid | Medium | Walkers + one flier per lane; elites in alternate lanes from Stage 3 |
+| final | Hard to Break | Extra walkers, fliers, an elite per lane; boss + escorts on boss stages |
+
+- **Regular enemy scaling:** HP × (1 + 0.08 × (stage − 1)), damage × (1 + 0.05 × (stage − 1)); the mid wave adds +10%, the final wave +20%.
+- **Spawn gap:** 1500 ms, 50 ms shorter per stage, minimum 600 ms.
+- **Boss stages:** `isBossStage(stage)` → `stage === 1 || stage % 5 === 0`.
+  - **Stage 1:** The pool's `warden` at base stats with 1 escort: a moderate, learnable boss.
+  - **Milestones:** `tier = stage / 5`. The pool's `boss` gets HP × (1 + 0.75·tier), damage × (1 + 0.25·tier), attack speed × (1 + 0.1·tier), with `2 + tier` escorts.
+  - The boss always spawns in lane 2, at least `BOSS_WARNING_MS` (3 s) after the final wave starts.
+
+### Wave runner (`src/core/waves/runner.ts`)
+
+- Progress is stored on `BattleState.waves` (`WaveProgress`), so the HUD can read it and the replay hash covers it.
+- Each wave: **countdown** (3 s) → **spawning** → **clearing** → next wave.
+- A non-final wave moves on when its enemies are gone, or 25 s after its last spawn.
+- The final wave must be fully cleared.
+- If unit caps block a spawn, it retries on the next tick.
+
+### Win / loss
+
+- **Victory:** Enemy Fort HP reaches 0, **or** all 3 waves (including any boss) are cleared.
+- **Defeat:** Player Fort HP reaches 0.
+
+### Contract changes (`src/core/types.ts`)
+
+- New: `UnitScale`, `EnemyPool`, `WaveStatus`, `WaveProgress`.
+- `WaveSpawn.scale` (optional).
+- `UnitState`: `maxHp`, `power`, `haste`, `isBoss`.
+- `BattleState.waves`.
+- New events: `waveStarted` (`waveIndex`, `kind`, `difficulty`), `bossIncoming` (`stage`, `tier`, `lane`, `monsterId`), `wavesCleared`.
+- `spawnUnit` takes optional `scale` and `isBoss` arguments.
+
+## Usage
+
+```ts
+import { buildStageDef } from '@core/waves/stages.ts';
+import { createStageSession, stageTickHook } from '@core/waves/runner.ts';
+
+const stage = buildStageDef(5, enemyPool);            // enemyPool from @data
+const session = createStageSession(config, catalog, stage);
+// each frame: const events = session.advance(deltaMs);
+
+// replay:
+runReplay(session.replayLog, catalog, session.state.tick, stageTickHook(stage, catalog));
+```
 
 ## Acceptance Criteria
 
-- [ ] Stage generator produces `StageDef`s for any stage number; boss flags match `isBossStage`.
-- [ ] Waves escalate Easy → Medium → Hard to Break in every lane.
-- [ ] Boss scaling increases with tier; Stage 1 stays approachable.
-- [ ] `npm run check:sim` gains wave/boss checks, including an exact replay with waves enabled.
-- [ ] `npm run typecheck` and `npm run build` pass.
+- [x] `buildStageDef` works for any stage ≥ 1; boss flags match `isBossStage`.
+- [x] Waves run normal (Easy) → mid (Medium) → final (Hard to Break), each covering all 5 lanes and growing in size.
+- [x] Boss stats scale with tier; Stage 1 stays moderate.
+- [x] `waveStarted`, `bossIncoming` and `wavesCleared` events fire; clearing all waves gives victory.
+- [x] `npm run check:sim` covers stage building, the wave runner, and an exact replay with waves running.
+- [x] `npm run typecheck` and `npm run build` pass.
+
+## Follow-ups
+
+- Codex: export an `EnemyPool` from `src/data/stages/` once the roster exists.
+- OC: show `state.waves` (wave name, countdown) and boss badges from `isBossStage`.
+- AGY: banners and VFX on `waveStarted` / `bossIncoming`; boss visuals from `UnitState.isBoss`.
+- Balance pass on the scaling numbers once real roster stats exist.

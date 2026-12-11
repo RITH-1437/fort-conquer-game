@@ -140,12 +140,23 @@ export const WAVE_DIFFICULTY: Readonly<Record<WaveKind, WaveDifficulty>> = {
 /** Critical / Final Boss stage: Stage 1 and every multiple of 5. */
 export const isBossStage = (stage: number): boolean => stage === 1 || stage % 5 === 0;
 
+/** Per-unit stat multipliers used by stage and boss scaling. All default to 1. */
+export interface UnitScale {
+  /** Multiplies durability (max HP). */
+  readonly hp?: number;
+  /** Multiplies attack damage and breach damage. */
+  readonly power?: number;
+  /** Divides the attack interval (higher = faster strikes). */
+  readonly haste?: number;
+}
+
 export interface WaveSpawn {
   readonly monsterId: MonsterId;
   readonly lane: LaneIndex;
   /** Offset from the start of the wave. */
   readonly atMs: number;
   readonly isBoss?: boolean;
+  readonly scale?: UnitScale;
 }
 
 export interface WaveDef {
@@ -159,6 +170,41 @@ export interface StageDef {
   /** stage / 5 for milestone stages, 0 otherwise (Stage 1 uses its own intro tuning). */
   readonly bossTier: number;
   readonly waves: readonly WaveDef[];
+}
+
+/**
+ * Enemy monsters a stage may use. Supplied by src/data (Codex) so the core
+ * never hard-codes roster ids.
+ */
+export interface EnemyPool {
+  /** Basic walk units for every wave. */
+  readonly walkers: readonly MonsterId[];
+  /** fly units, introduced from the mid wave. */
+  readonly fliers: readonly MonsterId[];
+  /** Tougher escorts for mid/final waves. */
+  readonly elites: readonly MonsterId[];
+  /** Stage 1 introductory mini-boss. */
+  readonly warden: MonsterId;
+  /** Milestone boss for stage % 5 === 0. */
+  readonly boss: MonsterId;
+}
+
+export type WaveStatus = 'countdown' | 'spawning' | 'clearing' | 'cleared';
+
+/** Wave progress, stored on BattleState so it is replayed and hashed. */
+export interface WaveProgress {
+  readonly stage: number;
+  readonly isBoss: boolean;
+  readonly bossTier: number;
+  /** Index into StageDef.waves (0 = normal, 1 = mid, 2 = final). */
+  waveIndex: number;
+  status: WaveStatus;
+  /** Simulation time the current wave started (or will start, during countdown). */
+  waveStartAtMs: number;
+  /** How many of the current wave's spawns have been placed. */
+  spawned: number;
+  /** Time the last spawn of the current wave was placed. */
+  lastSpawnAtMs: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +243,12 @@ export interface UnitState {
   readonly layer: Layer;
   position: LanePosition;
   hp: number;
+  readonly maxHp: number;
+  /** Multiplies attack and breach damage (stage/boss scaling). */
+  readonly power: number;
+  /** Divides the attack interval. */
+  readonly haste: number;
+  readonly isBoss: boolean;
   /** Simulation time when the unit may attack again. */
   nextAttackAtMs: number;
   /** What the unit did on the last tick, for rendering. */
@@ -228,6 +280,8 @@ export interface BattleState {
   economy: EconomyState;
   /** Simulation time when each card can be summoned again. */
   cardReadyAtMs: Record<MonsterId, number>;
+  /** Null in free battles; set by the wave system for stage battles. */
+  waves: WaveProgress | null;
   outcome: BattleOutcome;
 }
 
@@ -255,6 +309,9 @@ export type BattleEvent =
   | { readonly type: 'unitDied'; readonly uid: UnitUid; readonly side: Side; readonly lane: LaneIndex }
   | { readonly type: 'fortDamaged'; readonly side: Side; readonly lane: LaneIndex; readonly damage: number; readonly hpLeft: number; readonly by: UnitUid }
   | { readonly type: 'generatorUpgraded'; readonly level: GeneratorLevel; readonly rate: number }
+  | { readonly type: 'waveStarted'; readonly waveIndex: number; readonly kind: WaveKind; readonly difficulty: WaveDifficulty }
+  | { readonly type: 'bossIncoming'; readonly stage: number; readonly tier: number; readonly lane: LaneIndex; readonly monsterId: MonsterId }
+  | { readonly type: 'wavesCleared'; readonly stage: number }
   | { readonly type: 'outcome'; readonly outcome: Exclude<BattleOutcome, 'ongoing'> };
 
 // ---------------------------------------------------------------------------

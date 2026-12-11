@@ -1,0 +1,143 @@
+/**
+ * Stage builder (Task 02): turns a stage number and an enemy pool into a
+ * StageDef with 3 escalating waves across all 5 lanes.
+ *
+ * Pure and deterministic: the same (stage, pool) always gives the same
+ * StageDef, so stages need no stored data and replays stay exact.
+ */
+import {
+  LANES,
+  WAVE_ORDER,
+  isBossStage,
+  type EnemyPool,
+  type LaneIndex,
+  type MonsterId,
+  type StageDef,
+  type UnitScale,
+  type WaveDef,
+  type WaveKind,
+  type WaveSpawn,
+} from '../types.ts';
+
+/** Lane order used to spread spawns: centre first, then alternating outward. */
+const LANE_SPREAD: readonly LaneIndex[] = [2, 0, 4, 1, 3];
+
+/** Boss lane and the lanes its escorts use. */
+const BOSS_LANE: LaneIndex = 2;
+const ESCORT_LANES: readonly LaneIndex[] = [1, 3, 2, 0, 4];
+
+/** The boss spawns at least this long after its wave starts, after a warning banner. */
+export const BOSS_WARNING_MS = 3000;
+
+/** Milestone tier: stage / 5 for stages 5, 10, 15…; 0 otherwise (incl. Stage 1). */
+export const bossTierOf = (stage: number): number => (stage % 5 === 0 ? stage / 5 : 0);
+
+/** Stage-wide multiplier for regular enemies; grows slowly with stage number. */
+const stageScale = (stage: number, wave: WaveKind): UnitScale => {
+  const waveBoost = wave === 'normal' ? 1 : wave === 'mid' ? 1.1 : 1.2;
+  return {
+    hp: round2((1 + 0.08 * (stage - 1)) * waveBoost),
+    power: round2((1 + 0.05 * (stage - 1)) * waveBoost),
+  };
+};
+
+/** Boss stats. Stage 1's Warden stays moderate; milestones scale by tier. */
+export const bossScale = (stage: number): UnitScale => {
+  const tier = bossTierOf(stage);
+  if (tier === 0) return { hp: 1, power: 1, haste: 1 };
+  return { hp: round2(1 + 0.75 * tier), power: round2(1 + 0.25 * tier), haste: round2(1 + 0.1 * tier) };
+};
+
+/** Escorts that come with the boss in the final wave. */
+export const escortCount = (stage: number): number => (stage === 1 ? 1 : 2 + bossTierOf(stage));
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+const pick = (list: readonly MonsterId[], i: number): MonsterId | undefined => list[i % list.length];
+
+interface PlannedSpawn {
+  readonly monsterId: MonsterId;
+  readonly lane: LaneIndex;
+  readonly scale: UnitScale;
+  readonly isBoss?: boolean;
+}
+
+/** Builds one wave's unit list, before timing is assigned. */
+const planWave = (stage: number, kind: WaveKind, pool: EnemyPool): PlannedSpawn[] => {
+  const perLane = 1 + Math.floor((stage - 1) / 4) + (kind === 'final' ? 1 : 0);
+  const scale = stageScale(stage, kind);
+  const planned: PlannedSpawn[] = [];
+  let n = 0;
+
+  for (let round = 0; round < perLane; round++) {
+    for (const lane of LANE_SPREAD) {
+      const id = pick(pool.walkers, n++);
+      if (id) planned.push({ monsterId: id, lane, scale });
+    }
+  }
+
+  if (kind !== 'normal') {
+    // Mixed walk + fly pressure from the mid wave on.
+    LANE_SPREAD.forEach((lane, i) => {
+      const id = pick(pool.fliers, stage + i);
+      if (id) planned.push({ monsterId: id, lane, scale });
+    });
+  }
+
+  if ((kind === 'mid' && stage >= 3) || kind === 'final') {
+    const lanes = kind === 'mid' ? LANE_SPREAD.filter((_, i) => i % 2 === 0) : LANE_SPREAD;
+    lanes.forEach((lane, i) => {
+      const id = pick(pool.elites, stage + i);
+      if (id) planned.push({ monsterId: id, lane, scale });
+    });
+  }
+
+  if (kind === 'final' && isBossStage(stage)) {
+    const escortScale = { ...scale, hp: round2((scale.hp ?? 1) * 1.25) };
+    for (let i = 0; i < escortCount(stage); i++) {
+      const id = pick(pool.elites, i) ?? pick(pool.walkers, i);
+      const lane = ESCORT_LANES[i % ESCORT_LANES.length] ?? BOSS_LANE;
+      if (id) planned.push({ monsterId: id, lane, scale: escortScale });
+    }
+    planned.push({
+      monsterId: stage === 1 ? pool.warden : pool.boss,
+      lane: BOSS_LANE,
+      scale: bossScale(stage),
+      isBoss: true,
+    });
+  }
+
+  return planned;
+};
+
+/** Gap between consecutive spawns; tighter on later stages. */
+export const spawnGapMs = (stage: number): number => Math.max(600, 1500 - 50 * (stage - 1));
+
+const timeWave = (stage: number, kind: WaveKind, planned: PlannedSpawn[]): WaveDef => {
+  const gap = spawnGapMs(stage);
+  const spawns: WaveSpawn[] = planned.map((p, i) => ({
+    monsterId: p.monsterId,
+    lane: p.lane,
+    atMs: p.isBoss ? Math.max(BOSS_WARNING_MS, i * gap) : i * gap,
+    scale: p.scale,
+    ...(p.isBoss ? { isBoss: true } : {}),
+  }));
+  spawns.sort((a, b) => a.atMs - b.atMs);
+  return { kind, spawns };
+};
+
+export const buildStageDef = (stage: number, pool: EnemyPool): StageDef => {
+  if (!Number.isInteger(stage) || stage < 1) throw new Error(`Invalid stage: ${stage}`);
+  if (pool.walkers.length === 0) throw new Error('EnemyPool.walkers must not be empty');
+
+  return {
+    stage,
+    isBoss: isBossStage(stage),
+    bossTier: bossTierOf(stage),
+    waves: WAVE_ORDER.map((kind) => timeWave(stage, kind, planWave(stage, kind, pool))),
+  };
+};
+
+/** Lanes that receive at least one spawn in a wave (should be all 5). */
+export const lanesCovered = (wave: WaveDef): LaneIndex[] =>
+  LANES.filter((lane) => wave.spawns.some((s) => s.lane === lane));
