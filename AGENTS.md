@@ -8,11 +8,11 @@ Four AI agents build this game in parallel. These rules keep them from colliding
 | ----- | ------------- | ------------ | --------------------------------------------------- |
 | CC    | `../fc-cc`    | `cc-work`    | `src/core/`, `src/main.ts`, root config, `docs/`, `tasks/`, `AGENTS.md` |
 | Codex | `../fc-codex` | `codex-work` | `src/data/`, `scripts/` (except `sim-check.ts`), `docs/codex/`, `skills/codex/` |
-| OC    | `../fc-oc`    | `oc-work`    | `src/ui/`, `docs/oc/`, `skills/oc/`                  |
+| OC    | `../fc-oc`    | `oc-work`    | `src/ui/`, `docs/oc/`, `skills/oc/` — **OC is inactive; its tasks 05 and 06 are `[OPEN]` for AGY and Codex** |
 | AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`, `docs/agy/`, `skills/agy/` |
 
 - **Work only inside your own worktree folder.** The main repo folder (`fort-conquer-game`, checked out on `main`) is for integration only: never create, edit or commit files there.
-- **Only edit what you own.** Reading anything is fine.
+- **Only edit what you own**, plus the folders of an `[OPEN]` task you have picked up under §4. Reading anything is fine.
 - **AGY may replace the boot scene in `src/main.ts`** for Task 07. Everything else in `src/main.ts` and the root config goes through CC.
 - **Need a change in someone else's area?** Write it in their task doc's *Requests* section (or `docs/cc/contract-requests.md` for shared types) and tell the user. Don't make the change yourself.
 
@@ -72,7 +72,7 @@ Then open your current task in `docs/<you>/` and check its *Depends on*.
 - [ ] `npm run typecheck` passes.
 - [ ] `npm run check:sim` passes (always, even if you didn't touch `src/core`).
 - [ ] `npm run build` passes.
-- [ ] `npm run validate:data` passes, once Codex has added it.
+- [ ] `npm run check:data` passes (roster, fusion and store validator).
 - [ ] Branch is up to date with `origin/main`.
 - [ ] Task doc updated: criteria ticked, status tag set, notes for other agents written.
 - [ ] PR description lists what changed, any contract requests, and anything other agents must do.
