@@ -79,7 +79,7 @@ Need a new field? Add a request to [`docs/cc/contract-requests.md`](cc/contract-
 ## 6. Game Rules (implemented in `@core`)
 
 - **Lanes & positions:** 5 horizontal lanes. Position runs from `0` (player fort line) to `1` (enemy fort line).
-- **Shared Fort HP:** One HP pool per side across all lanes. A unit reaching the opposing fort line deals its `breachDamage` (× its `power`) and despawns.
+- **Shared Fort HP:** One HP pool per side across all lanes. A unit reaching the opposing fort line deals its `breachDamage` (× its `power`) once, then **stays and sieges**: it keeps attacking the fort with its normal attack (damage and interval) until it is killed. Enemy units in range still come first, and a sieging walk unit blocks enemy walkers. `UnitState.atFort` marks sieging units; `fortDamaged.hit` is `'breach'` for the first hit and `'siege'` for each later one.
 - **Win / loss:** Victory when Enemy Fort HP reaches 0 **or** all 3 waves of a stage (including any boss) are cleared. Defeat when Player Fort HP reaches 0.
 - **walk vs. fly:** `walk` units occupy the ground layer and are body-blocked by enemy ground units. `fly` units occupy the air layer and pass over ground units. A unit attacks the nearest enemy ahead within range **on a layer its attack can target**.
 - **Summoning:** Requires enough battle points, a ready card (per-card `summonCooldownMs`), and room under the per-lane and total unit caps.
@@ -92,7 +92,7 @@ Need a new field? Add a request to [`docs/cc/contract-requests.md`](cc/contract-
 
 ## 7. Simulation Loop & Determinism
 
-- Fixed tick (`tickMs`, default 50 ms). Each tick: income → player actions → each unit attacks or moves (in `uid` order) → breaches → remove dead → outcome check.
+- Fixed tick (`tickMs`, default 50 ms). Each tick: income → player actions → each unit attacks or moves (in `uid` order) → fort arrivals (breach hit, unit stays to siege) → remove dead → outcome check.
 - `createBattleSession(config, catalog, beforeTick?)` is the entry point for free battles; `createStageSession(config, catalog, stageDef)` for stage battles with waves. Call `advance(elapsedMs)` once per frame; it runs whole ticks and returns events.
 - All randomness goes through `src/core/replay/rng.ts`, seeded from `config.seed`.
 - Every queued action is recorded with its tick in `session.replayLog`. `runReplay(log, catalog, ticks, beforeTick)` rebuilds the battle; `hashBattleState` proves two runs match.
