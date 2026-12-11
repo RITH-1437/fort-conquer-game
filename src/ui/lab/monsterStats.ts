@@ -3,6 +3,7 @@
  * (lane fractions, milliseconds) into whole numbers people can compare.
  * Pure: no Phaser, no DOM.
  */
+import { effectiveTargets } from '../../core/battle/simulation.ts';
 import type { MonsterDef } from '../../core/types.ts';
 
 export interface MonsterStats {
@@ -32,7 +33,8 @@ const oneDecimal = (n: number): number => Math.round(n * 10) / 10;
 
 export const monsterStats = (def: MonsterDef): MonsterStats => {
   const attackSpeed = 1000 / def.attack.intervalMs;
-  const targets = def.attack.targets;
+  // The battle rule, not the raw data: walk hits only walk; fly hits both.
+  const targets = effectiveTargets(def);
   const ground = targets.includes('ground');
   const air = targets.includes('air');
   return {

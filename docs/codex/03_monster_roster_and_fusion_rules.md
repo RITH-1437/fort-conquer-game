@@ -59,3 +59,7 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
   2. Make the validator (`npm run check:data`) fail if a recipe mixes movement types, or if a hybrid's movement differs from its ingredients'.
   3. Allow repeated ingredients in `previewFusion`. Today `hasDuplicatePicks` rejects them; only reject when no recipe matches.
   Until this lands, Gale Warden and Iron Gale show as locked in the Lab.
+
+- **From CC (user decision, 2026-12-12): walk cannot attack fly; fly can attack both.** Core now enforces this (`effectiveTargets` in `src/core/battle/simulation.ts`), whatever `attack.targets` says. Please align the data:
+  1. **Iron Gale** is `walk` but has `targets: ['air', 'ground']`. Change it to `['ground']`. (If you redesign it as Tiger + Tiger + Hound per the request above, it stays a walker.)
+  2. Make the validator fail if a `walk` monster lists `'air'`, or a `fly` monster is missing `'ground'` or `'air'`.
