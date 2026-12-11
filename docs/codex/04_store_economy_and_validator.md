@@ -1,0 +1,42 @@
+# 04 — Store Economy & Validator `[REVIEW]`
+
+- **Owner:** Codex (`codex-work`)
+- **Depends on:** `03_monster_roster_and_fusion_rules.md`
+- **Unblocks:** 06 (OC Store & Lab screens)
+
+## Goal
+
+A store layer that groups the roster by type, prices deck growth off the battle cost curve, and owns the point generator upgrade path — plus a validator that gates the build on all of it.
+
+## Scope
+
+- **Store grouping by type:** `STORE_BY_TYPE` buckets purchasable monsters into `Beast`, `Avian`, `Celestial`, `Drake`. `STORE_TABS` gives the UI its render order. `Hybrid` is intentionally empty — hybrids are Lab results, not store stock.
+- **Pricing:** `storePriceFor(id)` derives a store price as `cost * 2` from the battle cost, so the deck-growth curve tracks combat power without a second hand-tuned table.
+- **Generator upgrade costs:** `GENERATOR_UPGRADE_COSTS` (`8` to reach 3/s, `16` to reach 5/s) now live in `src/data/store/store.ts`. `src/core/battle/config.ts` notes these were CC's placeholder "until Codex's store/economy data (Task 04) takes over the upgrade costs"; this is that handover. Tier *rates* stay fixed in `GENERATOR_RATES`.
+- **Battle points vs. store currency:** deliberately separate. Battle points accrue in-battle at 2/s → 3/s → 5/s and buy summons; store prices are the meta-currency cost of adding a monster to the deck.
+- **Validator:** `scripts/fusion-check.ts` (`npm run check:data`) proves roster, fusion, store grouping, pricing and upgrade costs are consistent, and exits non-zero on any failure so it can gate a build.
+
+## Files
+
+| File | Purpose |
+| ---- | ------- |
+| `src/data/store/store.ts` | `STORE_ITEMS`, `STORE_BY_TYPE`, `STORE_TABS`, `storePriceFor`, `GENERATOR_UPGRADE_COSTS` |
+| `scripts/fusion-check.ts` | Validator covering roster, fusion, store and economy |
+| `package.json` | `check:data` script |
+
+## Acceptance Criteria
+
+- [x] Store lists exactly the base roster; no hybrid is purchasable.
+- [x] Every store item resolves to a catalog monster, its `type` matches the catalog, and its price equals `cost * 2`.
+- [x] Every item lands in exactly one type tab; no item appears twice or is lost.
+- [x] `Hybrid` tab is empty and is not rendered as a tab.
+- [x] Generator upgrades are priced and strictly increasing (`L2 < L3`).
+- [x] `npm run typecheck` passes.
+- [x] `npm run check:data` passes.
+- [ ] Persistence schema for owned monsters / deck contents — deferred until OC's Task 06 needs it.
+
+## Notes for Other Agents
+
+- **OC (Task 06):** Build the Store from `STORE_TABS` + `STORE_BY_TYPE` (one tab per type, in order), and price each card with `StoreItem.price`. For the Lab, use `previewFusion()` from `@data/fusion/matcher.ts`; the `anatomy` map gives you Head / Body / Limbs labels per slot, and `consumed` lists what to grey out.
+- **CC:** `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` should flow into `DEFAULT_BATTLE_CONFIG.generatorUpgradeCosts` so there is one source of truth. Current values match CC's placeholder (`8`, `16`), so no behaviour changes.
+- **AGY:** store purchase and fusion results are distinct moments — the `consumed` list from `previewFusion` marks where the fusion reveal should trigger.
