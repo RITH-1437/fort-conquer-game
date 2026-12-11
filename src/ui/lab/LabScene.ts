@@ -1,0 +1,373 @@
+import Phaser from 'phaser';
+import type { FusionRecipe, MonsterDef, MonsterId } from '@core/types.ts';
+import { previewFusion, type IngredientTriple } from '@data/fusion/matcher.ts';
+import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
+import { BASE_MONSTERS } from '@data/monsters/base.ts';
+import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import { elementColor } from '@data/monsters/elements.ts';
+import { playFusionReveal } from '@rendering/vfx/index.ts';
+import {
+  MAX_HYBRID_TIER,
+  fuse,
+  fuseBlock,
+  hybridTier,
+  loadProfile,
+  ownedCount,
+  saveProfile,
+  tierScale,
+  type PlayerProfile,
+} from '@ui/profile/profile.ts';
+
+/**
+ * Monster Lab: pick 3 beasts in any order to build a hybrid. Fusing a hybrid
+ * you already own upgrades it one tier (★). Ingredients are consumed only on
+ * a successful fusion. Progress is saved to the player profile.
+ */
+
+const FONT = 'system-ui, "Segoe UI", sans-serif';
+const C = {
+  bg: 0x0b1018,
+  panel: 0x101a27,
+  panelLine: 0x24344a,
+  slot: 0x16212f,
+  text: '#e8eef5',
+  muted: '#8aa0b8',
+  good: '#6ee7b7',
+  bad: '#fca5a5',
+  gold: '#fcd34d',
+  head: '#fde047',
+  body: '#38bdf8',
+  limbs: '#34d399',
+} as const;
+
+const hex = (css: string): number => Number.parseInt(css.slice(1), 16);
+
+export class LabScene extends Phaser.Scene {
+  private profile!: PlayerProfile;
+  private picks: MonsterId[] = [];
+  private dynamic!: Phaser.GameObjects.Container;
+  private message = '';
+  private busy = false;
+
+  constructor() {
+    super('lab');
+  }
+
+  create(): void {
+    this.profile = loadProfile();
+    this.picks = [];
+    this.message = 'Pick 3 beasts, or choose a recipe from the book.';
+    this.busy = false;
+    this.cameras.main.fadeIn(250, 11, 16, 24);
+
+    const { width, height } = this.scale;
+    this.add.rectangle(width / 2, height / 2, width, height, C.bg);
+    this.add
+      .text(width / 2, 36, 'MONSTER LAB', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: C.text })
+      .setOrigin(0.5);
+    this.add
+      .text(width / 2, 70, 'Fuse 3 beasts into a hybrid · fuse it again to upgrade ★', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        color: C.muted,
+      })
+      .setOrigin(0.5);
+
+    this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
+    this.input.keyboard?.on('keydown-ESC', () => this.goHome());
+
+    this.panel(30, 100, 400, 590, 'YOUR BEASTS');
+    this.panel(450, 100, 380, 590, 'FUSION');
+    this.panel(850, 100, 400, 590, 'RECIPE BOOK');
+
+    this.dynamic = this.add.container(0, 0);
+    this.refresh();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Layout helpers
+  // ---------------------------------------------------------------------------
+
+  private panel(x: number, y: number, w: number, h: number, title: string): void {
+    this.add.rectangle(x + w / 2, y + h / 2, w, h, C.panel).setStrokeStyle(1, C.panelLine);
+    this.add.text(x + 16, y + 12, title, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: C.gold });
+  }
+
+  private button(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    color: number,
+    onClick: () => void,
+    enabled = true,
+    parent?: Phaser.GameObjects.Container,
+  ): void {
+    const bg = this.add.rectangle(x, y, w, h, enabled ? color : 0x1f2733).setStrokeStyle(1, 0x3b4b63);
+    const text = this.add
+      .text(x, y, label, {
+        fontFamily: FONT,
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: enabled ? '#ffffff' : '#5b6b80',
+      })
+      .setOrigin(0.5);
+    parent?.add([bg, text]);
+    if (!enabled) return;
+    bg.setInteractive({ useHandCursor: true });
+    bg.on('pointerover', () => bg.setAlpha(0.8));
+    bg.on('pointerout', () => bg.setAlpha(1));
+    bg.on('pointerdown', onClick);
+  }
+
+  private text(x: number, y: number, value: string, color: string = C.text, size = 15, bold = false) {
+    const t = this.add.text(x, y, value, {
+      fontFamily: FONT,
+      fontSize: `${size}px`,
+      fontStyle: bold ? 'bold' : 'normal',
+      color,
+    });
+    this.dynamic.add(t);
+    return t;
+  }
+
+  private def(id: MonsterId): MonsterDef | undefined {
+    return MONSTER_CATALOG[id];
+  }
+
+  private nameOf(id: MonsterId): string {
+    return this.def(id)?.name ?? id;
+  }
+
+  // ---------------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------------
+
+  /** How many of `id` are still free to place in a slot. */
+  private available(id: MonsterId): number {
+    return ownedCount(this.profile, id) - this.picks.filter((p) => p === id).length;
+  }
+
+  private addPick(id: MonsterId): void {
+    if (this.busy) return;
+    if (this.picks.length >= 3) {
+      this.message = 'All 3 slots are full. Click a slot to remove a beast.';
+    } else if (this.available(id) <= 0) {
+      this.message = `No ${this.nameOf(id)} left. Win battles to earn more.`;
+    } else {
+      this.picks.push(id);
+      this.message = '';
+    }
+    this.refresh();
+  }
+
+  private removePick(index: number): void {
+    if (this.busy) return;
+    this.picks.splice(index, 1);
+    this.message = '';
+    this.refresh();
+  }
+
+  private loadRecipe(recipe: FusionRecipe): void {
+    if (this.busy) return;
+    this.picks = [...recipe.ingredients];
+    this.message = '';
+    this.refresh();
+  }
+
+  private currentRecipe(): FusionRecipe | null {
+    if (this.picks.length !== 3) return null;
+    return previewFusion(FUSION_RECIPES, this.picks as unknown as IngredientTriple).recipe;
+  }
+
+  private doFuse(): void {
+    const recipe = this.currentRecipe();
+    if (!recipe || this.busy || fuseBlock(this.profile, recipe)) return;
+
+    const before = hybridTier(this.profile, recipe.result);
+    this.profile = fuse(this.profile, recipe);
+    saveProfile(this.profile);
+    const after = hybridTier(this.profile, recipe.result);
+    this.message =
+      before === 0
+        ? `${this.nameOf(recipe.result)} unlocked! It joins your battle deck.`
+        : `${this.nameOf(recipe.result)} upgraded to ★${after}!`;
+    this.picks = [];
+    this.busy = true;
+    this.refresh();
+
+    playFusionReveal(this, recipe, MONSTER_CATALOG, {
+      autoDismissMs: 2600,
+      onComplete: () => {
+        this.busy = false;
+        this.refresh();
+      },
+    });
+  }
+
+  private goHome(): void {
+    if (this.busy) return;
+    this.scene.start('home');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rendering
+  // ---------------------------------------------------------------------------
+
+  private refresh(): void {
+    this.dynamic.removeAll(true);
+    this.drawBeasts();
+    this.drawFusion();
+    this.drawRecipes();
+  }
+
+  private drawBeasts(): void {
+    BASE_MONSTERS.forEach((m, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = 46 + col * 190;
+      const y = 150 + row * 170;
+      const have = this.available(m.id);
+
+      const card = this.add
+        .rectangle(x + 87, y + 75, 174, 150, C.slot)
+        .setStrokeStyle(2, hex(elementColor(m.element)), have > 0 ? 0.9 : 0.25);
+      this.dynamic.add(card);
+      this.dynamic.add(this.add.rectangle(x + 87, y + 6, 174, 10, hex(elementColor(m.element)), have > 0 ? 0.9 : 0.3));
+
+      const shape =
+        m.movement === 'fly'
+          ? this.add.triangle(x + 87, y + 52, 0, 26, 18, 0, 36, 26, hex(elementColor(m.element)))
+          : this.add.circle(x + 87, y + 52, 16, hex(elementColor(m.element)));
+      shape.setAlpha(have > 0 ? 1 : 0.3);
+      this.dynamic.add(shape);
+
+      this.text(x + 87, y + 82, m.name, have > 0 ? C.text : C.muted, 15, true).setOrigin(0.5, 0);
+      this.text(x + 87, y + 104, `${m.movement.toUpperCase()} · cost ${m.cost}`, C.muted, 13).setOrigin(0.5, 0);
+      this.text(x + 87, y + 124, `× ${have}`, have > 0 ? C.good : C.bad, 16, true).setOrigin(0.5, 0);
+
+      if (have > 0) {
+        card.setInteractive({ useHandCursor: true });
+        card.on('pointerdown', () => this.addPick(m.id));
+      }
+    });
+  }
+
+  private drawFusion(): void {
+    const recipe = this.currentRecipe();
+    const preview = this.picks.length === 3 ? previewFusion(FUSION_RECIPES, this.picks as unknown as IngredientTriple) : null;
+
+    // Slots.
+    for (let i = 0; i < 3; i++) {
+      const x = 520 + i * 120;
+      const y = 200;
+      const id = this.picks[i];
+      const part = recipe && id ? (Object.entries(recipe.anatomy).find(([, v]) => v === id)?.[0] as 'head' | 'body' | 'limbs' | undefined) : undefined;
+      const partColor = part ? C[part] : '#3b4b63';
+      const slot = this.add.rectangle(x, y, 100, 100, C.slot).setStrokeStyle(2, hex(partColor));
+      this.dynamic.add(slot);
+      if (id) {
+        const def = this.def(id);
+        const color = def ? hex(elementColor(def.element)) : 0xffffff;
+        this.dynamic.add(
+          def?.movement === 'fly' ? this.add.triangle(x, y - 8, 0, 22, 15, 0, 30, 22, color) : this.add.circle(x, y - 8, 14, color),
+        );
+        this.text(x, y + 22, this.nameOf(id).split(' ').pop() ?? id, C.text, 13, true).setOrigin(0.5, 0);
+        if (part) this.text(x, y - 66, part.toUpperCase(), partColor, 13, true).setOrigin(0.5, 0);
+        slot.setInteractive({ useHandCursor: true });
+        slot.on('pointerdown', () => this.removePick(i));
+      } else {
+        this.text(x, y - 10, `SLOT ${i + 1}`, C.muted, 14).setOrigin(0.5, 0);
+      }
+    }
+    this.text(640, 262, 'Click a slot to remove · order does not matter', C.muted, 12).setOrigin(0.5, 0);
+
+    // Preview.
+    let y = 300;
+    if (recipe) {
+      const result = this.def(recipe.result);
+      const tier = hybridTier(this.profile, recipe.result);
+      const block = fuseBlock(this.profile, recipe);
+      const tierLabel =
+        tier === 0 ? 'NEW HYBRID' : tier >= MAX_HYBRID_TIER ? `★${tier} · MAX TIER` : `UPGRADE ★${tier} → ★${tier + 1}`;
+
+      this.text(640, y, result?.name ?? recipe.result, C.gold, 24, true).setOrigin(0.5, 0);
+      this.text(640, y + 34, tierLabel, tier === 0 ? C.good : C.text, 15, true).setOrigin(0.5, 0);
+      y += 70;
+
+      for (const part of ['head', 'body', 'limbs'] as const) {
+        const label = { head: 'Head (skill)', body: 'Body (frame)', limbs: 'Hand & Foot (cadence)' }[part];
+        this.text(480, y, label, C[part], 14, true);
+        this.text(800, y, this.nameOf(recipe.anatomy[part]), C.text, 14).setOrigin(1, 0);
+        y += 24;
+      }
+
+      if (result) {
+        const now = tierScale(Math.max(1, tier));
+        const next = tierScale(Math.min(MAX_HYBRID_TIER, tier + 1));
+        const hp = (s: { hp: number }) => Math.round(result.durability * s.hp);
+        const dmg = (s: { damage: number }) => Math.round(result.attack.damage * s.damage);
+        y += 10;
+        this.text(480, y, `${result.movement.toUpperCase()} · cost ${result.cost} · ${result.skill?.name ?? 'no skill'}`, C.muted, 13);
+        y += 24;
+        const arrow = tier > 0 && tier < MAX_HYBRID_TIER;
+        this.text(480, y, `HP ${arrow ? `${hp(now)} → ${hp(next)}` : hp(tier === 0 ? next : now)}`, C.text, 15);
+        this.text(660, y, `DMG ${arrow ? `${dmg(now)} → ${dmg(next)}` : dmg(tier === 0 ? next : now)}`, C.text, 15);
+        y += 34;
+      }
+
+      const enabled = !block && !this.busy;
+      const label = tier === 0 ? 'FUSE' : 'UPGRADE ★';
+      this.button(600, 610, 200, 52, label, 0x15803d, () => this.doFuse(), enabled, this.dynamic);
+      if (block === 'missing-ingredients') this.message ||= 'You do not own enough of these beasts.';
+      if (block === 'max-tier') this.message ||= 'This hybrid is already at max tier.';
+    } else if (preview?.reason === 'duplicate-picks') {
+      this.text(640, y + 40, 'Each recipe needs 3 different beasts.', C.bad, 16).setOrigin(0.5, 0);
+    } else if (preview?.reason === 'no-recipe') {
+      this.text(640, y + 40, 'These 3 beasts do not fuse.\nTry a recipe from the book →', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
+    }
+
+    if (this.picks.length > 0) this.button(760, 610, 100, 52, 'CLEAR', 0x334155, () => { this.picks = []; this.message = ''; this.refresh(); }, !this.busy, this.dynamic);
+
+    this.text(640, 655, this.message, C.muted, 14).setOrigin(0.5, 0);
+  }
+
+  private drawRecipes(): void {
+    FUSION_RECIPES.forEach((recipe, i) => {
+      const x = 866;
+      const y = 145 + i * 132;
+      const tier = hybridTier(this.profile, recipe.result);
+      const ready = !fuseBlock(this.profile, recipe);
+      const result = this.def(recipe.result);
+
+      const card = this.add
+        .rectangle(x + 184, y + 58, 368, 120, C.slot)
+        .setStrokeStyle(2, ready ? 0x15803d : 0x334155);
+      this.dynamic.add(card);
+      card.setInteractive({ useHandCursor: true });
+      card.on('pointerdown', () => this.loadRecipe(recipe));
+
+      if (result) this.dynamic.add(this.add.rectangle(x + 6, y + 58, 6, 120, hex(elementColor(result.element))));
+      this.text(x + 20, y + 10, result?.name ?? recipe.result, C.text, 17, true);
+      this.text(
+        x + 352,
+        y + 12,
+        tier === 0 ? 'LOCKED' : `★${tier}${tier >= MAX_HYBRID_TIER ? ' MAX' : ''}`,
+        tier === 0 ? C.muted : C.gold,
+        15,
+        true,
+      ).setOrigin(1, 0);
+
+      recipe.ingredients.forEach((id, j) => {
+        const have = ownedCount(this.profile, id);
+        this.text(x + 20 + j * 116, y + 46, this.nameOf(id).split(' ').pop() ?? id, C.text, 14);
+        this.text(x + 20 + j * 116, y + 66, `have ${have}`, have > 0 ? C.good : C.bad, 13);
+      });
+      this.text(x + 20, y + 92, ready ? 'Ready — click to load' : tier >= MAX_HYBRID_TIER ? 'Max tier reached' : 'Need more beasts', ready ? C.good : C.muted, 12);
+    });
+
+    const totalOwned = BASE_MONSTERS.reduce((n, m) => n + ownedCount(this.profile, m.id), 0);
+    this.text(866, 672, `Beasts owned: ${totalOwned} · win battles to earn more`, C.muted, 13);
+  }
+}

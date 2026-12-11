@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:sim": "node scripts/sim-check.ts",
-    "check:data": "node scripts/fusion-check.ts"
+    "check:data": "node scripts/fusion-check.ts",
+    "check:profile": "node src/ui/profile/profile-check.ts"
   },
   "dependencies": {
     "phaser": "^3.90.0"

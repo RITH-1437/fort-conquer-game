@@ -1,0 +1,411 @@
+import Phaser from 'phaser';
+import { LANE_COUNT, isBossStage } from '@core/types.ts';
+import { BASE_MONSTERS } from '@data/monsters/base.ts';
+import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
+import {
+  battleDeck,
+  loadProfile,
+  nextStage,
+  ownedCount,
+  recordBattle,
+  resetProfile,
+  saveProfile,
+  tieredCatalog,
+  type PlayerProfile,
+} from '@ui/profile/profile.ts';
+
+/**
+ * Home page: the first screen of the game.
+ *
+ * - START BATTLE plays the next stage after a "get ready" countdown, so the
+ *   player has time to prepare. Nothing starts until they press it.
+ * - MONSTER LAB opens the Lab to fuse beasts into hybrids and keep upgrading
+ *   them (★ tiers). Upgraded hybrids join the battle deck.
+ * - Battle results come back here: rewards (more beasts) are saved to the
+ *   player profile.
+ *
+ * Phase 1 look: vector/geometric shapes only.
+ */
+
+const C = {
+  bg: 0x0b1018,
+  lane: 0x141d2a,
+  laneAlt: 0x18233a,
+  laneLine: 0x24344a,
+  player: 0x38bdf8,
+  enemy: 0xf87171,
+  gold: 0xfcd34d,
+  text: '#e8eef5',
+  muted: '#8aa0b8',
+  accent: '#7dd3fc',
+} as const;
+
+const FONT = 'system-ui, "Segoe UI", sans-serif';
+const COUNTDOWN_STEP_MS = 800;
+
+interface Drifter {
+  readonly shape: Phaser.GameObjects.Shape;
+  readonly speed: number;
+  readonly direction: 1 | -1;
+}
+
+/** Data the battle hands back when the player returns to the home page. */
+export interface HomeSceneData {
+  readonly toast?: string;
+}
+
+export class HomeScene extends Phaser.Scene {
+  private profile!: PlayerProfile;
+  private drifters: Drifter[] = [];
+  private starting = false;
+  private resetArmed = false;
+
+  constructor() {
+    super('home');
+  }
+
+  create(data?: HomeSceneData): void {
+    this.profile = loadProfile();
+    this.starting = false;
+    this.resetArmed = false;
+    this.drifters = [];
+    this.cameras.main.fadeIn(400, 11, 16, 24);
+
+    this.drawBattlefield();
+    this.spawnDrifters();
+    this.drawForts();
+    this.drawTitle();
+    this.drawMenu();
+    this.drawProgress();
+    this.drawHowToPlay();
+    this.drawReset();
+    if (data?.toast) this.showToast(data.toast);
+
+    const keyboard = this.input.keyboard;
+    keyboard?.on('keydown-ENTER', () => this.beginStart());
+    keyboard?.on('keydown-L', () => this.openLab());
+  }
+
+  update(_time: number, delta: number): void {
+    const { width } = this.scale;
+    for (const d of this.drifters) {
+      d.shape.x += d.direction * d.speed * delta;
+      if (d.direction === 1 && d.shape.x > width + 30) d.shape.x = -30;
+      if (d.direction === -1 && d.shape.x < -30) d.shape.x = width + 30;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Background
+  // ---------------------------------------------------------------------------
+
+  private laneY(lane: number): number {
+    const laneHeight = this.scale.height / LANE_COUNT;
+    return laneHeight * lane + laneHeight / 2;
+  }
+
+  private drawBattlefield(): void {
+    const { width, height } = this.scale;
+    this.add.rectangle(width / 2, height / 2, width, height, C.bg);
+    const laneHeight = height / LANE_COUNT;
+    for (let lane = 0; lane < LANE_COUNT; lane++) {
+      this.add
+        .rectangle(width / 2, this.laneY(lane), width, laneHeight - 6, lane % 2 === 0 ? C.lane : C.laneAlt)
+        .setStrokeStyle(1, C.laneLine, 0.6)
+        .setAlpha(0.55);
+    }
+    this.add.rectangle(width / 2, height / 2, width, height, 0x05080d, 0.5);
+  }
+
+  private spawnDrifters(): void {
+    const { width } = this.scale;
+    for (let lane = 0; lane < LANE_COUNT; lane++) {
+      const y = this.laneY(lane);
+      for (let i = 0; i < 3; i++) {
+        const player = (lane + i) % 2 === 0;
+        const fly = (lane * 3 + i) % 4 === 0;
+        const x = ((i + 1) / 4) * width + lane * 37;
+        const color = player ? C.player : C.enemy;
+        const shape = fly
+          ? this.add.triangle(x, y - 22, 0, 12, 10, 0, 20, 12, color, 0.3)
+          : this.add.circle(x, y + 8, 8, color, 0.25);
+        this.drifters.push({ shape, speed: fly ? 0.05 : 0.03, direction: player ? 1 : -1 });
+      }
+    }
+  }
+
+  private drawForts(): void {
+    const { width, height } = this.scale;
+    const forts: readonly [number, number][] = [
+      [50, C.player],
+      [width - 50, C.enemy],
+    ];
+    for (const [x, color] of forts) {
+      const fort = this.add.rectangle(x, height / 2, 48, height - 80, color, 0.14).setStrokeStyle(2, color, 0.7);
+      this.tweens.add({ targets: fort, alpha: 0.5, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Foreground
+  // ---------------------------------------------------------------------------
+
+  private drawTitle(): void {
+    const { width } = this.scale;
+    const title = this.add
+      .text(width / 2, 100, 'FORT CONQUER', {
+        fontFamily: FONT,
+        fontSize: '78px',
+        fontStyle: 'bold',
+        color: C.text,
+        stroke: '#0b1018',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 6, '#000000', 12, true, true);
+    this.add
+      .text(width / 2, 162, 'Hold five lanes. Build beasts in the Lab. Break the enemy fort.', {
+        fontFamily: FONT,
+        fontSize: '20px',
+        color: C.accent,
+      })
+      .setOrigin(0.5);
+    title.setScale(0.85).setAlpha(0);
+    this.tweens.add({ targets: title, scale: 1, alpha: 1, duration: 700, ease: 'Back.Out' });
+  }
+
+  private menuButton(
+    x: number,
+    y: number,
+    label: string,
+    sub: string,
+    fill: number,
+    hover: number,
+    pulse: boolean,
+    onClick: () => void,
+  ): void {
+    const button = this.add.container(x, y);
+    const glow = this.add.rectangle(0, 0, 322, 100).setStrokeStyle(4, C.gold, pulse ? 0.7 : 0);
+    const bg = this.add.rectangle(0, 0, 310, 88, fill).setStrokeStyle(3, C.gold, 1);
+    const title = this.add
+      .text(0, -12, label, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' })
+      .setOrigin(0.5);
+    const subtitle = this.add
+      .text(0, 24, sub, { fontFamily: FONT, fontSize: '15px', color: '#dbeafe' })
+      .setOrigin(0.5);
+    button.add([glow, bg, title, subtitle]);
+
+    if (pulse) {
+      this.tweens.add({ targets: glow, scaleX: 1.05, scaleY: 1.14, alpha: 0, duration: 1100, repeat: -1 });
+    }
+    bg.setInteractive({ useHandCursor: true });
+    bg.on('pointerover', () => {
+      bg.setFillStyle(hover);
+      this.tweens.add({ targets: button, scale: 1.04, duration: 120 });
+    });
+    bg.on('pointerout', () => {
+      bg.setFillStyle(fill);
+      this.tweens.add({ targets: button, scale: 1, duration: 120 });
+    });
+    bg.on('pointerdown', onClick);
+  }
+
+  private drawMenu(): void {
+    const { width } = this.scale;
+    const stage = nextStage(this.profile);
+    const bossTag = isBossStage(stage) ? ' · BOSS' : '';
+    const hybrids = Object.values(this.profile.hybrids).filter((t) => t > 0).length;
+
+    this.menuButton(width / 2 - 180, 270, 'START BATTLE', `Stage ${stage}${bossTag}  ·  Enter`, 0x1d4ed8, 0x2563eb, true, () =>
+      this.beginStart(),
+    );
+    this.menuButton(width / 2 + 180, 270, 'MONSTER LAB', `Build & upgrade beasts (${hybrids}/4)  ·  L`, 0x6d28d9, 0x7c3aed, false, () =>
+      this.openLab(),
+    );
+  }
+
+  private drawProgress(): void {
+    const { width } = this.scale;
+    const y = 360;
+    this.add.rectangle(width / 2, y + 48, 700, 96, 0x0e1622, 0.9).setStrokeStyle(1, C.laneLine, 1);
+
+    const owned = BASE_MONSTERS.reduce((n, m) => n + ownedCount(this.profile, m.id), 0);
+    this.add.text(width / 2 - 330, y + 12, 'YOUR PROGRESS', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#fcd34d' });
+    this.add.text(
+      width / 2 - 330,
+      y + 38,
+      `Stages cleared: ${this.profile.stagesCleared}     Beasts owned: ${owned}`,
+      { fontFamily: FONT, fontSize: '16px', color: C.text },
+    );
+
+    const hybridLine = Object.entries(this.profile.hybrids)
+      .filter(([, tier]) => tier > 0)
+      .map(([id, tier]) => `${MONSTER_CATALOG[id]?.name ?? id} ★${tier}`)
+      .join('   ');
+    this.add.text(
+      width / 2 - 330,
+      y + 64,
+      hybridLine ? `Hybrids: ${hybridLine}` : 'Hybrids: none yet. Open the Monster Lab to build your first one!',
+      { fontFamily: FONT, fontSize: '15px', color: hybridLine ? '#6ee7b7' : C.muted },
+    );
+  }
+
+  private drawHowToPlay(): void {
+    const { width } = this.scale;
+    const tips = [
+      'Points build up every second; spend them to summon.',
+      'Pick a lane (1–5), then a card (Q W E R T Y).',
+      'Walkers fight on the ground; fliers pass over them.',
+      'Upgrade the generator (U): 2/s → 3/s → 5/s.',
+      'Lab: fuse 3 beasts → hybrid. Fuse again → ★ upgrade.',
+      'Win stages to earn beasts. Every 5th stage has a boss.',
+    ];
+    const panelW = 880;
+    const top = 480;
+    this.add.rectangle(width / 2, top + 80, panelW, 160, 0x0e1622, 0.9).setStrokeStyle(1, C.laneLine, 1);
+    this.add.text(width / 2 - panelW / 2 + 24, top + 12, 'HOW TO PLAY', {
+      fontFamily: FONT,
+      fontSize: '15px',
+      fontStyle: 'bold',
+      color: '#fcd34d',
+    });
+    tips.forEach((tip, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      this.add.text(width / 2 - panelW / 2 + 24 + col * 430, top + 46 + row * 36, `•  ${tip}`, {
+        fontFamily: FONT,
+        fontSize: '15px',
+        color: C.text,
+        wordWrap: { width: 410 },
+      });
+    });
+  }
+
+  private drawReset(): void {
+    const { width, height } = this.scale;
+    const link = this.add
+      .text(width - 90, height - 24, 'Reset progress', { fontFamily: FONT, fontSize: '13px', color: '#5b6b80' })
+      .setOrigin(1, 0.5)
+      .setInteractive({ useHandCursor: true });
+    link.on('pointerdown', () => {
+      if (!this.resetArmed) {
+        this.resetArmed = true;
+        link.setText('Click again to erase all progress').setColor('#fca5a5');
+        this.time.delayedCall(3000, () => {
+          this.resetArmed = false;
+          link.setText('Reset progress').setColor('#5b6b80');
+        });
+        return;
+      }
+      resetProfile();
+      this.scene.restart({ toast: 'Progress reset. Fresh start!' });
+    });
+  }
+
+  private showToast(message: string): void {
+    const { width } = this.scale;
+    const toast = this.add
+      .text(width / 2, 214, message, {
+        fontFamily: FONT,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#0b1018',
+        backgroundColor: '#fcd34d',
+        padding: { x: 16, y: 8 },
+      })
+      .setOrigin(0.5)
+      .setDepth(5);
+    this.tweens.add({ targets: toast, alpha: 0, delay: 3500, duration: 600, onComplete: () => toast.destroy() });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navigation
+  // ---------------------------------------------------------------------------
+
+  private openLab(): void {
+    if (this.starting) return;
+    this.scene.start('lab');
+  }
+
+  /** Shows a short "get ready" countdown, then starts the next stage. */
+  private beginStart(): void {
+    if (this.starting) return;
+    this.starting = true;
+
+    const { width, height } = this.scale;
+    const stage = nextStage(this.profile);
+    const catalog = tieredCatalog(this.profile, MONSTER_CATALOG);
+    const overlay = this.add.rectangle(width / 2, height / 2, width, height, 0x05080d, 0).setDepth(10);
+    this.tweens.add({ targets: overlay, fillAlpha: 0.85, duration: 300 });
+
+    this.add
+      .text(width / 2, height / 2 - 150, 'GET READY', { fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: '#fcd34d' })
+      .setOrigin(0.5)
+      .setDepth(11);
+
+    const deckNames = battleDeck(this.profile, catalog)
+      .map((id) => catalog[id]?.name ?? id)
+      .join('  ·  ');
+    const stageLabel =
+      stage === 1 ? 'Stage 1 · Intro Boss' : isBossStage(stage) ? `Stage ${stage} · Boss Tier ${stage / 5}` : `Stage ${stage}`;
+    this.add
+      .text(width / 2, height / 2 + 150, `${stageLabel}\nDeck: ${deckNames}\nLanes 1–5  ·  Cards Q–Y  ·  Upgrade U  ·  Mute M`, {
+        fontFamily: FONT,
+        fontSize: '17px',
+        color: C.muted,
+        align: 'center',
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5)
+      .setDepth(11);
+
+    const counter = this.add
+      .text(width / 2, height / 2, '', { fontFamily: FONT, fontSize: '140px', fontStyle: 'bold', color: '#ffffff' })
+      .setOrigin(0.5)
+      .setDepth(11);
+
+    const steps = ['3', '2', '1', 'GO!'];
+    steps.forEach((step, i) => {
+      this.time.delayedCall(300 + i * COUNTDOWN_STEP_MS, () => {
+        counter.setText(step).setScale(1.6).setAlpha(0);
+        this.tweens.add({ targets: counter, scale: 1, alpha: 1, duration: 260, ease: 'Back.Out' });
+      });
+    });
+
+    this.time.delayedCall(300 + steps.length * COUNTDOWN_STEP_MS, () => {
+      this.cameras.main.fadeOut(300, 5, 8, 13);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.startBattle(stage));
+    });
+  }
+
+  private startBattle(stage: number): void {
+    const scenes = this.scene;
+    const catalog = tieredCatalog(this.profile, MONSTER_CATALOG);
+    const data: BattleSceneData = {
+      stage,
+      catalog,
+      enemyPool: ENEMY_POOL,
+      deck: battleDeck(this.profile, catalog),
+      showPlaytestControls: false,
+      onExitToMenu: () => {
+        const battle = scenes.get('battle') as BattleScene | null;
+        const state = battle?.getSession().state;
+        const outcome = state?.outcome;
+        // The battle's own Retry / Next keys can change the stage, so read it from the battle.
+        const played = state?.waves?.stage ?? stage;
+        let toast: string | undefined;
+        if (outcome === 'victory' || outcome === 'defeat') {
+          const victory = outcome === 'victory';
+          saveProfile(recordBattle(loadProfile(), played, victory));
+          toast = victory
+            ? `Stage ${played} cleared! New beasts added to your Lab.`
+            : 'Defeated. You still earned a few beasts. Try the Lab!';
+        }
+        scenes.stop('battle');
+        scenes.start('home', { toast } satisfies HomeSceneData);
+      },
+    };
+    this.scene.start('battle', data);
+  }
+}
