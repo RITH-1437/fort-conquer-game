@@ -8,6 +8,8 @@ export interface FortLayout {
   readonly bottomY: number;
   readonly width: number;
   readonly laneCenters: readonly number[];
+  /** Render the top Fort HP header bar above the bastion (set false when BattleHud owns it). */
+  readonly showHeaderBar?: boolean;
 }
 
 /**
@@ -21,9 +23,9 @@ export class FortView {
   private readonly layout: FortLayout;
   private readonly container: Phaser.GameObjects.Container;
   private readonly hitFlash: Phaser.GameObjects.Rectangle;
-  private readonly hpFill: Phaser.GameObjects.Rectangle;
+  private readonly hpFill: Phaser.GameObjects.Rectangle | null;
   private readonly energyConduit: Phaser.GameObjects.Rectangle;
-  private readonly hpLabel: Phaser.GameObjects.Text;
+  private readonly hpLabel: Phaser.GameObjects.Text | null;
   private readonly hpBarWidth: number;
   private readonly conduitMaxHeight: number;
   private maxHp: number;
@@ -92,51 +94,56 @@ export class FortView {
       .setOrigin(0.5);
     this.container.add(this.hitFlash);
 
-    // Top Fort HP bar + numeric readout (anchored above the bastion).
-    const headerY = layout.topY - 26;
-    const headerX = isPlayer ? layout.x + 52 : layout.x - 52;
+    // Optional top Fort HP bar + numeric readout (disabled when BattleHud owns the top bar).
     this.hpBarWidth = 176;
+    if (layout.showHeaderBar ?? true) {
+      const headerY = layout.topY - 26;
+      const headerX = isPlayer ? layout.x + 52 : layout.x - 52;
 
-    scene.add
-      .text(headerX, headerY - 14, isPlayer ? 'PLAYER FORT' : 'ENEMY FORT', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: isPlayer ? '#7dd3fc' : '#fda4af',
-        letterSpacing: 1,
-      })
-      .setOrigin(0.5)
-      .setDepth(220);
+      scene.add
+        .text(headerX, headerY - 14, isPlayer ? 'PLAYER FORT' : 'ENEMY FORT', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: isPlayer ? '#7dd3fc' : '#fda4af',
+          letterSpacing: 1,
+        })
+        .setOrigin(0.5)
+        .setDepth(220);
 
-    scene.add
-      .rectangle(headerX, headerY + 4, this.hpBarWidth + 4, 16, 0x090d14, 0.92)
-      .setStrokeStyle(1.5, trimColor, 0.85)
-      .setOrigin(0.5)
-      .setDepth(220);
+      scene.add
+        .rectangle(headerX, headerY + 4, this.hpBarWidth + 4, 16, 0x090d14, 0.92)
+        .setStrokeStyle(1.5, trimColor, 0.85)
+        .setOrigin(0.5)
+        .setDepth(220);
 
-    this.hpFill = scene.add
-      .rectangle(
-        headerX - this.hpBarWidth / 2,
-        headerY + 4,
-        this.hpBarWidth,
-        12,
-        coreColor,
-        1,
-      )
-      .setOrigin(0, 0.5)
-      .setDepth(221);
+      this.hpFill = scene.add
+        .rectangle(
+          headerX - this.hpBarWidth / 2,
+          headerY + 4,
+          this.hpBarWidth,
+          12,
+          coreColor,
+          1,
+        )
+        .setOrigin(0, 0.5)
+        .setDepth(221);
 
-    this.hpLabel = scene.add
-      .text(headerX, headerY + 4, `${initial.hp} / ${initial.maxHp}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-        stroke: '#090d14',
-        strokeThickness: 2,
-      })
-      .setOrigin(0.5)
-      .setDepth(222);
+      this.hpLabel = scene.add
+        .text(headerX, headerY + 4, `${initial.hp} / ${initial.maxHp}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+          stroke: '#090d14',
+          strokeThickness: 2,
+        })
+        .setOrigin(0.5)
+        .setDepth(222);
+    } else {
+      this.hpFill = null;
+      this.hpLabel = null;
+    }
 
     this.sync(initial);
   }
@@ -148,13 +155,17 @@ export class FortView {
     this.maxHp = fort.maxHp;
 
     const ratio = fort.maxHp > 0 ? Phaser.Math.Clamp(fort.hp / fort.maxHp, 0, 1) : 0;
-    this.hpFill.width = Math.max(0, this.hpBarWidth * ratio);
     this.energyConduit.height = Math.max(0, this.conduitMaxHeight * ratio);
-    this.hpLabel.setText(`${Math.max(0, Math.round(fort.hp))} / ${fort.maxHp}`);
+    if (this.hpFill) {
+      this.hpFill.width = Math.max(0, this.hpBarWidth * ratio);
+    }
+    if (this.hpLabel) {
+      this.hpLabel.setText(`${Math.max(0, Math.round(fort.hp))} / ${fort.maxHp}`);
+    }
 
     if (this.side === 'player') {
       const color = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
-      this.hpFill.fillColor = color;
+      if (this.hpFill) this.hpFill.fillColor = color;
       this.energyConduit.fillColor = color;
     }
   }

@@ -1,0 +1,334 @@
+import Phaser from 'phaser';
+import type { AudioManager } from '@audio/AudioManager.ts';
+import type { BattleSession } from '@core/battle/session.ts';
+import { displayPoints, generatorRate } from '@core/economy/generator.ts';
+import {
+  isBossStage,
+  WAVE_DIFFICULTY,
+  WAVE_ORDER,
+  type BattleEvent,
+  type FortState,
+  type RejectReason,
+} from '@core/types.ts';
+import { popUp } from '@rendering/motion/index.ts';
+
+export interface BattleHudOptions {
+  readonly session: BattleSession;
+  readonly audio: AudioManager;
+  readonly stageNumber: number;
+  readonly onRestart?: () => void;
+}
+
+export const REJECT_LABELS: Readonly<Record<RejectReason, string>> = {
+  'battle-over': 'Battle finished',
+  'unknown-monster': 'Unknown monster',
+  'not-enough-points': 'Not enough points',
+  'card-cooldown': 'Card cooling down',
+  'lane-cap': 'Lane is full',
+  'total-cap': 'Army cap reached',
+  'generator-max': 'Generator at max level',
+};
+
+interface FortBarParts {
+  readonly fill: Phaser.GameObjects.Rectangle;
+  readonly label: Phaser.GameObjects.Text;
+  readonly width: number;
+  lastHp: number;
+  lastMaxHp: number;
+}
+
+/**
+ * Top Battle HUD bar (Task 05):
+ * - Shared Player & Enemy Fort HP bars from `state.forts`
+ * - Stage title + Boss badge ("Intro Boss" for Stage 1, "Boss Tier N" for milestones)
+ * - Live wave name/difficulty/countdown from `state.waves`
+ * - Live points (`displayPoints`) + generator rate (`2/s`, `3/s`, `5/s`)
+ * - Mute & Retry controls + `actionRejected` / `generatorUpgraded` toasts
+ */
+export class BattleHud {
+  private readonly scene: Phaser.Scene;
+  private readonly session: BattleSession;
+  private readonly audio: AudioManager;
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly playerFortBar: FortBarParts;
+  private readonly enemyFortBar: FortBarParts;
+  private readonly waveText: Phaser.GameObjects.Text;
+  private readonly pointsText: Phaser.GameObjects.Text;
+  private readonly muteText: Phaser.GameObjects.Text;
+  private readonly keyHandlers: Array<{ readonly event: string; readonly fn: () => void }> = [];
+
+  constructor(scene: Phaser.Scene, options: BattleHudOptions) {
+    this.scene = scene;
+    this.session = options.session;
+    this.audio = options.audio;
+
+    const { width } = scene.scale;
+    const stage = options.stageNumber;
+    const boss = isBossStage(stage);
+
+    this.root = scene.add.container(0, 0).setDepth(220);
+
+    // Top bar backdrop.
+    const barBg = scene.add
+      .rectangle(width / 2, 41, width, 82, 0x0a1019, 0.96)
+      .setStrokeStyle(1, 0x1e293b);
+    this.root.add(barBg);
+
+    // 1. Shared Player Fort HP bar (left) & Enemy Fort HP bar (right).
+    this.playerFortBar = this.createFortBar(152, 42, 'PLAYER FORT', 0x38bdf8, 0x22c55e, '#7dd3fc');
+    this.enemyFortBar = this.createFortBar(width - 224, 42, 'ENEMY FORT', 0xf43f5e, 0xfb7185, '#fda4af');
+
+    // 2. Center stage header + Boss badge + wave status + battle points.
+    const stageText = scene.add
+      .text(width / 2 - (boss ? 56 : 0), 18, `STAGE ${stage}`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: boss ? '#fef08a' : '#f1f5f9',
+      })
+      .setOrigin(0.5);
+    this.root.add(stageText);
+
+    if (boss) {
+      const badgeLabel = stage === 1 ? 'INTRO BOSS' : `BOSS TIER ${stage / 5}`;
+      const badgeX = width / 2 + 54;
+      const badgeBg = scene.add
+        .rectangle(badgeX, 18, 108, 20, stage === 1 ? 0x78350f : 0x7f1d1d, 0.96)
+        .setStrokeStyle(1.5, 0xfbbf24, 0.95);
+      const badgeText = scene.add
+        .text(badgeX, 18, badgeLabel, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fef08a',
+          letterSpacing: 0.8,
+        })
+        .setOrigin(0.5);
+      this.root.add([badgeBg, badgeText]);
+    }
+
+    this.waveText = scene.add
+      .text(width / 2, 41, 'Preparing waves…', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#cbd5e1',
+      })
+      .setOrigin(0.5);
+
+    this.pointsText = scene.add
+      .text(width / 2, 63, '', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#38bdf8',
+      })
+      .setOrigin(0.5);
+
+    this.root.add([this.waveText, this.pointsText]);
+
+    // 3. Utility buttons (far right: Mute + Retry for mouse-only accessibility).
+    const muteBg = scene.add
+      .rectangle(width - 78, 26, 62, 24, 0x16202e, 0.95)
+      .setStrokeStyle(1, 0x334155, 0.9)
+      .setInteractive({ useHandCursor: true });
+    this.muteText = scene.add
+      .text(width - 78, 26, this.muteLabel(), {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#cbd5e1',
+      })
+      .setOrigin(0.5);
+    muteBg.on('pointerdown', () => this.toggleMute());
+    this.root.add([muteBg, this.muteText]);
+
+    if (options.onRestart) {
+      const retryBg = scene.add
+        .rectangle(width - 78, 56, 62, 24, 0x16202e, 0.95)
+        .setStrokeStyle(1, 0x334155, 0.9)
+        .setInteractive({ useHandCursor: true });
+      const retryText = scene.add
+        .text(width - 78, 56, 'RETRY', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5);
+      retryBg.on('pointerdown', () => options.onRestart?.());
+      this.root.add([retryBg, retryText]);
+    }
+
+    const kb = scene.input.keyboard;
+    if (kb) {
+      const muteFn = (): void => this.toggleMute();
+      kb.on('keydown-M', muteFn);
+      this.keyHandlers.push({ event: 'keydown-M', fn: muteFn });
+    }
+
+    this.sync();
+  }
+
+  private createFortBar(
+    x: number,
+    y: number,
+    title: string,
+    borderHex: number,
+    fillHex: number,
+    titleCss: string,
+  ): FortBarParts {
+    const barWidth = 220;
+
+    const titleText = this.scene.add
+      .text(x, y - 18, title, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: titleCss,
+        letterSpacing: 1,
+      })
+      .setOrigin(0.5);
+
+    const bg = this.scene.add
+      .rectangle(x, y + 4, barWidth + 4, 20, 0x05080f, 0.96)
+      .setStrokeStyle(1.5, borderHex, 0.9);
+
+    const fill = this.scene.add
+      .rectangle(x - barWidth / 2, y + 4, barWidth, 16, fillHex, 1)
+      .setOrigin(0, 0.5);
+
+    const label = this.scene.add
+      .text(x, y + 4, '', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        stroke: '#05080f',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5);
+
+    this.root.add([titleText, bg, fill, label]);
+
+    return { fill, label, width: barWidth, lastHp: -1, lastMaxHp: -1 };
+  }
+
+  private syncFortBar(bar: FortBarParts, fort: FortState, shiftColor: boolean): void {
+    if (fort.hp === bar.lastHp && fort.maxHp === bar.lastMaxHp) return;
+    bar.lastHp = fort.hp;
+    bar.lastMaxHp = fort.maxHp;
+
+    const ratio = fort.maxHp > 0 ? Phaser.Math.Clamp(fort.hp / fort.maxHp, 0, 1) : 0;
+    bar.fill.width = Math.max(0, bar.width * ratio);
+    bar.label.setText(`${Math.max(0, Math.round(fort.hp))} / ${fort.maxHp}`);
+
+    if (shiftColor) {
+      bar.fill.fillColor = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
+    }
+  }
+
+  private muteLabel(): string {
+    return this.audio.isMuted() ? 'SFX OFF' : 'SFX ON';
+  }
+
+  private toggleMute(): void {
+    const muted = this.audio.toggleMute();
+    this.muteText.setText(this.muteLabel());
+    this.showToast(muted ? 'Audio Muted' : 'Audio On', '#7dd3fc');
+  }
+
+  /** Refresh HUD bars, points, and wave status from read-only BattleState. */
+  sync(): void {
+    const { state } = this.session;
+    this.syncFortBar(this.playerFortBar, state.forts.player, true);
+    this.syncFortBar(this.enemyFortBar, state.forts.enemy, false);
+
+    const pts = displayPoints(state);
+    const rate = generatorRate(state.economy.generatorLevel);
+    this.pointsText.setText(
+      `POINTS: ${pts} / ${state.config.pointCap}   •   GEN LV ${state.economy.generatorLevel} (${rate}/s)`,
+    );
+
+    const waves = state.waves;
+    if (waves) {
+      const kind = WAVE_ORDER[waves.waveIndex] ?? 'final';
+      const difficulty = WAVE_DIFFICULTY[kind];
+      if (waves.status === 'countdown') {
+        const secs = Math.max(0, Math.ceil((waves.waveStartAtMs - state.timeMs) / 1000));
+        this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 (${difficulty}) — Starting in ${secs}s`);
+        this.waveText.setColor('#fde047');
+      } else if (waves.status === 'cleared') {
+        this.waveText.setText('All 3 waves cleared!');
+        this.waveText.setColor('#6ee7b7');
+      } else {
+        this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 — ${difficulty} (${waves.status})`);
+        this.waveText.setColor(kind === 'final' ? '#fda4af' : kind === 'mid' ? '#fcd34d' : '#cbd5e1');
+      }
+    } else {
+      this.waveText.setText('Free Battle');
+      this.waveText.setColor('#cbd5e1');
+    }
+  }
+
+  /** React to simulation events that belong to HUD feedback (rejections and upgrades). */
+  handleEvent(event: BattleEvent): void {
+    switch (event.type) {
+      case 'actionRejected': {
+        this.showToast(REJECT_LABELS[event.reason], '#fda4af');
+        break;
+      }
+      case 'generatorUpgraded': {
+        this.showToast(`Generator Lv ${event.level} — ${event.rate} pts/s!`, '#38bdf8');
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  showToast(message: string, color: string): void {
+    const { width } = this.scene.scale;
+    const toast = this.scene.add
+      .text(width / 2, 608, message, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color,
+        backgroundColor: '#090d14',
+        padding: { x: 12, y: 5 },
+      })
+      .setOrigin(0.5)
+      .setDepth(290);
+
+    popUp(this.scene, toast, {
+      durationMs: 180,
+      fromScale: 0.6,
+      toScale: 1,
+      liftY: 10,
+      onComplete: () => {
+        if (!toast.active) return;
+        this.scene.tweens.add({
+          targets: toast,
+          alpha: 0,
+          y: toast.y - 16,
+          delay: 850,
+          duration: 280,
+          ease: 'Quad.easeIn',
+          onComplete: () => toast.destroy(),
+        });
+      },
+    });
+  }
+
+  destroy(): void {
+    const kb = this.scene.input.keyboard;
+    if (kb) {
+      for (const h of this.keyHandlers) {
+        kb.off(h.event, h.fn);
+      }
+    }
+    this.keyHandlers.length = 0;
+    this.root.destroy(true);
+  }
+}
