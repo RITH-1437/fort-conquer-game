@@ -9,7 +9,8 @@
  *   1. generator income
  *   2. queued actions (summon / upgrade)
  *   3. each unit, in uid order: attack, or move (walk units can be blocked)
- *   4. breaches damage the shared Fort HP; dead and breached units are removed
+ *   4. units arriving at a fort line deal their breach hit and stay there,
+ *      sieging the fort (attacking it) until killed; dead units are removed
  *   5. outcome check, then tick/time advance
  */
 import { accrueIncome, generatorRate, nextUpgradeCost, roundPoints } from '../economy/generator.ts';
@@ -90,6 +91,7 @@ export const spawnUnit = (
     isBoss,
     nextAttackAtMs: state.timeMs,
     activity: 'advancing',
+    atFort: false,
     targetUid: null,
   };
   state.units.push(unit);
@@ -192,7 +194,21 @@ const updateUnit = (
 
   unit.targetUid = null;
 
-  // 2. walk units are body-blocked by enemy ground units; fly units pass over them.
+  // 2. At the enemy fort: keep attacking the fort until something kills this unit.
+  if (unit.atFort) {
+    unit.activity = 'attacking';
+    if (state.timeMs >= unit.nextAttackAtMs) {
+      const fortSide = opponent(unit.side);
+      const fort = state.forts[fortSide];
+      const damage = rollDamage(state, def.attack.damage * unit.power);
+      fort.hp = Math.max(0, fort.hp - damage);
+      unit.nextAttackAtMs = state.timeMs + Math.round(def.attack.intervalMs / unit.haste);
+      events.push({ type: 'fortDamaged', side: fortSide, lane: unit.lane, damage, hpLeft: fort.hp, by: unit.uid, hit: 'siege' });
+    }
+    return;
+  }
+
+  // 3. walk units are body-blocked by enemy ground units; fly units pass over them.
   if (unit.layer === 'ground') {
     const blocked = enemiesInLane.some((e) => {
       if (e.layer !== 'ground') return false;
@@ -205,7 +221,7 @@ const updateUnit = (
     }
   }
 
-  // 3. Advance.
+  // 4. Advance.
   unit.activity = 'advancing';
   const step = (def.speed * state.config.tickMs) / 1000;
   unit.position = Math.min(1, Math.max(0, unit.position + direction(unit.side) * step));
@@ -237,19 +253,20 @@ export const stepBattle = (
     if (unit.hp > 0) updateUnit(state, catalog, unit, events);
   }
 
-  const breached = new Set<number>();
+  // Units arriving at a fort line deal their breach hit once, then stay and siege.
   for (const unit of state.units) {
-    if (unit.hp <= 0 || !hasBreached(unit)) continue;
+    if (unit.hp <= 0 || unit.atFort || !hasBreached(unit)) continue;
     const def = catalog[unit.defId];
     const fortSide = opponent(unit.side);
     const fort = state.forts[fortSide];
     const damage = Math.round((def?.breachDamage ?? 0) * unit.power);
     fort.hp = Math.max(0, fort.hp - damage);
-    breached.add(unit.uid);
-    events.push({ type: 'fortDamaged', side: fortSide, lane: unit.lane, damage, hpLeft: fort.hp, by: unit.uid });
+    unit.atFort = true;
+    if (def) unit.nextAttackAtMs = state.timeMs + Math.round(def.attack.intervalMs / unit.haste);
+    events.push({ type: 'fortDamaged', side: fortSide, lane: unit.lane, damage, hpLeft: fort.hp, by: unit.uid, hit: 'breach' });
   }
 
-  state.units = state.units.filter((u) => u.hp > 0 && !breached.has(u.uid));
+  state.units = state.units.filter((u) => u.hp > 0);
 
   if (state.forts.player.hp <= 0) state.outcome = 'defeat';
   else if (state.forts.enemy.hp <= 0) state.outcome = 'victory';

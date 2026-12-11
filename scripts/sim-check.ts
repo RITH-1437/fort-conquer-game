@@ -34,6 +34,8 @@ const catalog: MonsterCatalog = {
   // Flies and only hits air: must pass over ground units untouched.
   falcon: unit({ id: 'falcon', movement: 'fly', speed: 0.25, attack: { damage: 10, range: 0.05, intervalMs: 400, targets: ['air'] } }),
   wall: unit({ id: 'wall', movement: 'walk', speed: 0, durability: 10_000, attack: { damage: 0, range: 0, intervalMs: 1000, targets: [] } }),
+  // Stationary defender near the player fort that kills anything that walks into reach: lets wave tests clear every enemy.
+  tower: unit({ id: 'tower', movement: 'walk', speed: 0, durability: 1e9, cost: 0, summonCooldownMs: 0, breachDamage: 0, attack: { damage: 1e6, range: 0.3, intervalMs: 100, targets: ['ground', 'air'] } }),
 };
 
 const config: BattleConfig = { ...DEFAULT_BATTLE_CONFIG, seed: 42 };
@@ -123,6 +125,32 @@ const rejections = (events: BattleEvent[]) =>
   check('enemy fort at 0 → victory', s.state.outcome === 'victory');
 }
 
+// 7b. Fort siege: a unit at the enemy fort stays and keeps attacking it until killed.
+{
+  const s = createBattleSession({ ...config, startingPoints: 99 }, catalog);
+  s.queue({ type: 'summon', monsterId: 'dog', lane: 2 });
+  const all: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(15_000); i++) all.push(...s.step());
+  const dog = s.state.units.find((u) => u.defId === 'dog');
+  const hits = all.flatMap((e) => (e.type === 'fortDamaged' && e.side === 'enemy' ? [e] : []));
+  const breach = hits.filter((e) => e.hit === 'breach');
+  const siege = hits.filter((e) => e.hit === 'siege');
+  check('unit reaching the enemy fort stays there', dog !== undefined && dog.atFort && dog.position === 1);
+  check('breach hit happens once, then the unit keeps sieging', breach.length === 1 && breach[0]!.damage === 50 && siege.length >= 5, `breach=${breach.length} siege=${siege.length}`);
+  check('siege hits use the attack damage', siege.every((e) => e.damage >= 9 && e.damage <= 11), siege.slice(0, 3).map((e) => e.damage).join(','));
+  check('sieging counts as attacking for rendering', dog?.activity === 'attacking');
+
+  // An enemy spawning at its fort fights the sieging unit; the siege stops once it dies.
+  spawnUnit(s.state, catalog, 'enemy', 'lion', 2, all);
+  const after: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(15_000); i++) after.push(...s.step());
+  const dogDied = after.some((e) => e.type === 'unitDied' && e.side === 'player');
+  const lastDeath = after.findIndex((e) => e.type === 'unitDied' && e.side === 'player');
+  const siegeAfterDeath = after.slice(lastDeath + 1).some((e) => e.type === 'fortDamaged' && e.side === 'enemy');
+  check('a spawned enemy kills the sieging unit', dogDied && !s.state.units.some((u) => u.defId === 'dog'));
+  check('fort damage stops once the sieging unit is dead', dogDied && !siegeAfterDeath);
+}
+
 // 8. Determinism: same inputs → same hash; replay log reproduces the run.
 {
   const script = (tick: number) =>
@@ -180,6 +208,8 @@ const stageConfig: BattleConfig = { ...config, playerFortHp: 1_000_000, starting
 const runStage = (stage: number) => {
   const def = buildStageDef(stage, pool);
   const s = createStageSession(stageConfig, catalog, def);
+  // Enemies now stay and siege the fort until killed, so defend every lane.
+  for (const lane of [0, 1, 2, 3, 4] as const) s.queue({ type: 'summon', monsterId: 'tower', lane });
   const all: BattleEvent[] = [];
   let bossHp = 0;
   for (let i = 0; i < 20_000 && s.state.outcome === 'ongoing'; i++) {

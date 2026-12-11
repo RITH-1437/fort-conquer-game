@@ -75,7 +75,11 @@ export interface MonsterDef {
   /** Lane-position units per second. */
   readonly speed: number;
   readonly attack: AttackProfile;
-  /** Damage dealt to the shared Fort HP when this unit breaches a fort line. */
+  /**
+   * Damage dealt to the shared Fort HP when this unit first reaches a fort
+   * line (the breach hit). It then stays and keeps attacking the fort with
+   * its normal attack until it is killed.
+   */
   readonly breachDamage: number;
   /** Battle points needed to summon. Baseline: Dog 2, Tiger 5, Lion 6. */
   readonly cost: number;
@@ -251,8 +255,13 @@ export interface UnitState {
   readonly isBoss: boolean;
   /** Simulation time when the unit may attack again. */
   nextAttackAtMs: number;
-  /** What the unit did on the last tick, for rendering. */
+  /** What the unit did on the last tick, for rendering. Sieging a fort counts as 'attacking'. */
   activity: 'advancing' | 'attacking' | 'blocked';
+  /**
+   * True once the unit has reached the enemy fort line. It stays there and
+   * keeps attacking the fort until it dies (enemy units still come first).
+   */
+  atFort: boolean;
   targetUid: UnitUid | null;
 }
 
@@ -307,7 +316,16 @@ export type BattleEvent =
   | { readonly type: 'actionRejected'; readonly action: BattleAction; readonly reason: RejectReason }
   | { readonly type: 'attack'; readonly attacker: UnitUid; readonly target: UnitUid; readonly damage: number }
   | { readonly type: 'unitDied'; readonly uid: UnitUid; readonly side: Side; readonly lane: LaneIndex }
-  | { readonly type: 'fortDamaged'; readonly side: Side; readonly lane: LaneIndex; readonly damage: number; readonly hpLeft: number; readonly by: UnitUid }
+  | {
+      readonly type: 'fortDamaged';
+      readonly side: Side;
+      readonly lane: LaneIndex;
+      readonly damage: number;
+      readonly hpLeft: number;
+      readonly by: UnitUid;
+      /** 'breach': the first hit on arrival (breachDamage). 'siege': each later attack on the fort. */
+      readonly hit: 'breach' | 'siege';
+    }
   | { readonly type: 'generatorUpgraded'; readonly level: GeneratorLevel; readonly rate: number }
   | { readonly type: 'waveStarted'; readonly waveIndex: number; readonly kind: WaveKind; readonly difficulty: WaveDifficulty }
   | { readonly type: 'bossIncoming'; readonly stage: number; readonly tier: number; readonly lane: LaneIndex; readonly monsterId: MonsterId }

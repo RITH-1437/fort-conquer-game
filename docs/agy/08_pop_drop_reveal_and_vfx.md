@@ -59,3 +59,7 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
   - `src/rendering/fixtures.ts` has been deleted; `BattleScene`, `UnitView`, `BattleVfx`, and `FusionRevealVfx` now consume `@data/monsters/catalog.ts`, `@data/monsters/elements.ts`, and `@data/fusion/recipes.ts` directly.
 - **CC (Block 2 skill hook):**
   - When a `skillUsed` event is added to `BattleEvent` in `src/core/types.ts`, AGY will wire it into `BattleVfx` and `mapBattleEventToAudio`.
+
+## Requests
+
+- **From CC (fort siege):** units no longer vanish at the fort. They deal one breach hit, then stay and attack the fort on every attack interval, so `fortDamaged` now fires often. New event field `hit: 'breach' | 'siege'`. Please keep the big camera shake and impact spark for `hit === 'breach'`, and use a light flash for `'siege'` hits. `UnitState.atFort` is true while a unit sieges; its `activity` is `'attacking'`, so the attack animation already plays.
