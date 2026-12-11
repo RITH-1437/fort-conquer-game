@@ -27,6 +27,13 @@ import {
   inheritsSkill,
 } from '../src/data/fusion/anatomy.ts';
 import { LAYERS } from '../src/data/traits.ts';
+import {
+  GENERATOR_UPGRADE_COSTS,
+  STORE_BY_TYPE,
+  STORE_ITEMS,
+  STORE_TABS,
+  storePriceFor,
+} from '../src/data/store/store.ts';
 import type { MonsterDef } from '../src/core/types.ts';
 
 let failures = 0;
@@ -182,10 +189,49 @@ for (const h of HYBRID_MONSTERS) {
   check('every unit affordable under the 99 point cap', priciest <= 99, `priciest ${priciest}`);
 }
 
-// Balance pass against DEFAULT_BATTLE_CONFIG (src/core/battle/config.ts):
-// the validator asserts affordability at start (cheapest ≤ startingPoints),
-// affordability under the 99-point cap, and cooldowns scaling with cost, so
-// no unit can be spammed faster than its strength warrants.
+// Store economy: grouping, pricing and generator upgrades (Task 04).
+{
+  // Every base monster is purchasable exactly once; hybrids are Lab-only.
+  check('store lists exactly the base roster', STORE_ITEMS.length === BASE_MONSTERS.length, `${STORE_ITEMS.length}`);
+  for (const m of BASE_MONSTERS) {
+    check(`store lists ${m.id}`, STORE_ITEMS.some((i) => i.monsterId === m.id));
+  }
+  for (const h of HYBRID_MONSTERS) {
+    check(`hybrid ${h.id} is not sold in the store`, !STORE_ITEMS.some((i) => i.monsterId === h.id));
+  }
+
+  // Every store item resolves and is priced from its battle cost.
+  for (const item of STORE_ITEMS) {
+    const def = MONSTER_CATALOG[item.monsterId];
+    check(`store item ${item.monsterId} resolves`, def !== undefined);
+    if (!def) continue;
+    check(`store item ${item.monsterId} type matches catalog`, item.type === def.type, `${item.type} vs ${def.type}`);
+    check(`store item ${item.monsterId} price derives from cost`, item.price === def.cost * 2, `${item.price}`);
+    check(`store item ${item.monsterId} price equals storePriceFor`, item.price === storePriceFor(item.monsterId));
+  }
+
+  // Grouping is exact: every item lands in its own type bucket, none are lost.
+  const grouped = STORE_TABS.flatMap((t) => STORE_BY_TYPE[t]);
+  check('every store item is reachable through a tab', grouped.length === STORE_ITEMS.length, `${grouped.length}`);
+  check('no store item appears in two tabs', new Set(grouped.map((i) => i.monsterId)).size === grouped.length);
+  for (const tab of STORE_TABS) {
+    for (const item of STORE_BY_TYPE[tab]) {
+      check(`store tab ${tab} holds only ${tab}`, item.type === tab, `${item.monsterId}:${item.type}`);
+    }
+  }
+  check('Hybrid tab is empty by design', STORE_BY_TYPE.Hybrid.length === 0);
+  check('Hybrid is not a rendered tab', !STORE_TABS.includes('Hybrid'));
+  check('store has 4 type tabs', STORE_TABS.length === 4, STORE_TABS.join(','));
+
+  // Generator upgrade path: priced to reach 3/s and 5/s, strictly increasing.
+  check('generator upgrade to L2 is priced', GENERATOR_UPGRADE_COSTS[2] > 0, `${GENERATOR_UPGRADE_COSTS[2]}`);
+  check('generator upgrade to L3 is priced', GENERATOR_UPGRADE_COSTS[3] > 0, `${GENERATOR_UPGRADE_COSTS[3]}`);
+  check(
+    'generator upgrades get more expensive',
+    GENERATOR_UPGRADE_COSTS[3] > GENERATOR_UPGRADE_COSTS[2],
+    `${GENERATOR_UPGRADE_COSTS[2]} -> ${GENERATOR_UPGRADE_COSTS[3]}`,
+  );
+}
 
 const summarize = (m: MonsterDef): string =>
   `${m.id}:${m.cost}pt/${m.movement}/${m.element}/${m.durability}hp`;

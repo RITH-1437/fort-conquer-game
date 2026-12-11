@@ -1,4 +1,4 @@
-# 03 — Monster Roster & Fusion Rules `[REVIEW]`
+# 03 — Monster Roster & Fusion Rules `[DONE]`
 
 - **Owner:** Codex (`codex-work`)
 - **Depends on:** None
