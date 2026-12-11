@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { MonsterDef } from '@core/types.ts';
-import { elementCss, elementHex } from '@rendering/constants.ts';
+import {
+  addTierCardBorder,
+  categorizeMonsterStrength,
+  elementCss,
+  elementHex,
+} from '@rendering/constants.ts';
 import { popUp, shake } from '@rendering/motion/index.ts';
 
 export interface StorePurchaseVfxOptions {
@@ -31,6 +36,7 @@ export const playStorePurchaseVfx = (
   const cx = options.x ?? scene.scale.width / 2;
   const cy = options.y ?? scene.scale.height / 2;
   const holdMs = options.holdMs ?? 1500;
+  const strength = categorizeMonsterStrength(monster);
   const accentHex = elementHex(monster.element);
   const accentCss = elementCss(monster.element);
 
@@ -81,19 +87,24 @@ export const playStorePurchaseVfx = (
   });
 
   const card = scene.add
-    .rectangle(0, 0, 320, 118, 0x0b1220, 0.96)
-    .setStrokeStyle(2, accentHex, 0.95)
+    .rectangle(0, 0, 332, 122, 0x0b1220, 0.96)
     .setInteractive({ useHandCursor: true });
   card.on('pointerdown', () => dismiss(false));
+  const tierFrame = addTierCardBorder(scene, 0, 0, 332, 122, strength.tier);
 
   const tag = scene.add
-    .text(0, -34, `ADDED TO DECK • ${monster.type.toUpperCase()}`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '11px',
-      fontStyle: 'bold',
-      color: accentCss,
-      letterSpacing: 1.5,
-    })
+    .text(
+      0,
+      -36,
+      `${strength.style.label} (${strength.categoryName.toUpperCase()}) • ${monster.type.toUpperCase()}`,
+      {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: strength.style.css,
+        letterSpacing: 1.3,
+      },
+    )
     .setOrigin(0.5);
 
   const title = scene.add
@@ -113,12 +124,12 @@ export const playStorePurchaseVfx = (
       {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '12px',
-        color: '#cbd5e1',
+        color: accentCss,
       },
     )
     .setOrigin(0.5);
 
-  root.add([card, tag, title, meta]);
+  root.add([tierFrame.outerGlow, card, tag, title, meta, tierFrame.border]);
 
   popUp(scene, root, {
     durationMs: 240,

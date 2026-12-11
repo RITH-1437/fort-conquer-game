@@ -2,12 +2,19 @@ import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { AnatomyPart, FusionRecipe, MonsterCatalog, MonsterDef } from '@core/types.ts';
 import type { FusionPreview } from '@data/fusion/matcher.ts';
-import { elementCss, elementHex } from '@rendering/constants.ts';
+import {
+  addTierCardBorder,
+  categorizeMonsterStrength,
+  elementCss,
+  elementHex,
+} from '@rendering/constants.ts';
 import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 
 export interface FusionRevealOptions {
   readonly audio?: AudioManager;
+  /** Optional explicit strength/upgrade level (1..3) for the forged hybrid's Blue/Purple/Red border. */
+  readonly tierLevel?: number;
   /** Automatically dismiss after the reveal settles (ms). Set 0 to stay until clicked. */
   readonly autoDismissMs?: number;
   readonly onComplete?: () => void;
@@ -345,9 +352,16 @@ export const playFusionReveal = (
     }
 
     const resultPanel = scene.add.container(cx, cy);
-    const frame = scene.add
-      .rectangle(0, 0, 440, 260, 0x0b1220, 0.96)
-      .setStrokeStyle(2.5, accentHex, 1);
+    const frame = scene.add.rectangle(0, 0, 448, 268, 0x0b1220, 0.96);
+    const strength = resultDef
+      ? categorizeMonsterStrength(resultDef, options.tierLevel)
+      : null;
+    const tierFrame = strength
+      ? addTierCardBorder(scene, 0, 0, 448, 268, strength.tier)
+      : null;
+    if (!tierFrame) {
+      frame.setStrokeStyle(2.5, accentHex, 1);
+    }
 
     const texKey = monsterTextureKey(recipe.result);
     let artObj: Phaser.GameObjects.GameObject;
@@ -364,13 +378,16 @@ export const playFusionReveal = (
       artObj = crest;
     }
 
+    const badgeLabel = strength
+      ? `HYBRID FORGED • ${strength.style.label} (${strength.categoryName.toUpperCase()})`
+      : 'HYBRID FORGED';
     const badge = scene.add
-      .text(0, -108, 'HYBRID FORGED', {
+      .text(0, -108, badgeLabel, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
-        color: accentCss,
-        letterSpacing: 2,
+        color: strength ? strength.style.css : accentCss,
+        letterSpacing: 1.8,
       })
       .setOrigin(0.5);
 
@@ -423,7 +440,11 @@ export const playFusionReveal = (
       })
       .setOrigin(0.5);
 
-    resultPanel.add([frame, artObj, badge, hybridName, statsText, anatomyText, dismissHint]);
+    const panelItems: Phaser.GameObjects.GameObject[] = [];
+    if (tierFrame) panelItems.push(tierFrame.outerGlow);
+    panelItems.push(frame, artObj, badge, hybridName, statsText, anatomyText, dismissHint);
+    if (tierFrame) panelItems.push(tierFrame.border);
+    resultPanel.add(panelItems);
     root.add(resultPanel);
 
     if (resultDef?.movement === 'walk') {

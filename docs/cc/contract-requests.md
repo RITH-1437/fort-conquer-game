@@ -57,10 +57,10 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **From:** AGY (relayed from User request)
 - **Date:** 2026-12-12
 - **Need:**
-  1. Cap beast/hybrid upgrades at **3 tiers** (`MAX_HYBRID_TIER = 3`, stopping upgrades at Tier 3 = Red MAX). Matches AGY's new glowing card light borders in `src/rendering/cardTier.ts` (`addTierCardBorder` / `strengthTierOf` / `TIER_LIGHTS`):
-     - **Blue (`weak`):** Tier 1 (weakest / base)
-     - **Purple (`medium`):** Tier 2 (medium)
-     - **Red (`strong`):** Tier 3 (strongest — upgraded 3 times, stops upgrading!)
+  1. Categorize every monster's level and strength into **exactly 3 levels** (`export type MonsterStrengthLevel = 1 | 2 | 3`, `MAX_HYBRID_TIER = 3`, stopping upgrades at Level 3 = Red MAX). Matches AGY's glowing card borders & helpers in `src/rendering/cardTier.ts` (`categorizeMonsterStrength`, `groupMonstersByStrengthLevel`, `addTierCardBorder`, `TIER_LIGHTS`):
+     - **Level 1 — Weak (`weak`, Blue light):** Weakest / starter tier (base Lv 1 or cost `<= 4`)
+     - **Level 2 — Medium (`medium`, Purple light):** Medium strength tier (Lv 2 or cost `5..7`)
+     - **Level 3 — Strong (`strong`, Red light — MAX):** Strongest tier (Lv 3 / upgraded 3 times — stops upgrading, or apex `cost >= 8`)
   2. Add **sell-back** actions (`sellBeast`, `sellHybrid`) in `src/ui/profile/profile.ts` + Store/Lab UI so players can sell owned monsters back for **Coins**:
      - Base (un-upgraded) beast sell-back: **50%–70%** of buy price (proposed `60%`).
      - Upgraded beast sell-back: **120%** of base buy price.
@@ -74,9 +74,9 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Date:** 2026-12-12
 - **Need:**
   1. Update `src/ui/lab/LabScene.ts` (and `docs/lab.md` / `FusionRecipe` comments in `src/core/types.ts`) so the 3 fusion slots are explicitly ordered by anatomy: **Slot 1 = HEAD (Skill & Element)**, **Slot 2 = BODY (Frame & Durability)**, **Slot 3 = LIMBS (Attack & Speed)** — rather than "pick 3 beasts in any order".
-  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
-- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`).
-- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now already renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits and handles repeated ingredients cleanly.
+  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players pick the same monster twice + 1 different monster of the same movement type (**`A + A + B`, e.g. `Dog + Dog + Tiger`**) whenever they own `>= 2` copies of `A`, lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
+- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`) and where 2 same + 1 different beast of the same movement type (`Dog + Dog + Tiger`) can also fuse.
+- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits, handles repeated ingredients (`Dog + Dog + Tiger`) cleanly without duplicate labels, and accepts optional `tierLevel` (`1..3`) to draw the glowing Blue / Purple / Red strength border on the forged hybrid panel.
 - **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
 
 ## Done
@@ -106,7 +106,6 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
   - A full storage blocks extra copies in the Store (`beastBlock` → `'storage-full'`) and caps battle rewards.
   - Buying a **new** beast still unlocks it for the deck; it gets a Lab copy only if there is room.
   - Upgrading the fort in the Store raises storage.
-
 
 ## Declined
 

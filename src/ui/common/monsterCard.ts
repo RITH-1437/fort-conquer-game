@@ -112,6 +112,10 @@ export const addMonsterCard = (
       content.add(scene.add.rectangle(tx + 48, top + 50, 18, 14, 0x334155, 1));
       text(tx + 48, top + 50, options.hotkey, 10, '#f8fafc', true).setOrigin(0.5);
     }
+    // Strength tier label (AGY's LV 1 / LV 2 / LV 3 MAX), under the picture.
+    text(left + 6 + picW / 2, top + 54, tierFrame.style.label, 8, tierFrame.style.css, true)
+      .setOrigin(0.5)
+      .setStroke('#020617', 3);
   } else {
     text(tx, top + 11, name, narrow ? 13 : 15, '#f8fafc', true);
     const chip = scene.add.rectangle(tx + 20, top + 41, 42, 17, move.fill, 1);
