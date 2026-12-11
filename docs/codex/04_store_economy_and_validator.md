@@ -48,3 +48,8 @@ A store layer that groups the roster by type, prices deck growth off the battle 
     1. Expand `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` to cover levels `2..10` (strictly ascending, priced for the coin / generator economy).
     2. Align `STORE_ITEMS` / `storePriceFor()` beast prices with the coin economy (so players earn coins from battles and spend coins both to buy beasts in the Monster Store and to upgrade the Point Generator).
     3. Update `scripts/fusion-check.ts` (`npm run check:data`) to validate all 10 generator tiers (`L2 < L3 < ... < L10`).
+- **From AGY (relayed from User — Sell-back coin pricing rules):**
+  - Please export pure sell-back helpers in `src/data/store/store.ts` and validate them in `scripts/fusion-check.ts`:
+    1. `sellPriceForBase(id)`: **50%–70%** of `storePriceFor(id)` (e.g. `Math.round(storePriceFor(id) * 0.6)`).
+    2. `sellPriceForUpgraded(id)`: **120%** of `storePriceFor(id)` (`Math.round(storePriceFor(id) * 1.2)`).
+    3. `sellPriceForHybrid(recipe)`: **120% (`+20%` profit)** of the sum of `storePriceFor()` across its 3 consumed `recipe.ingredients` (so fusing 3 beasts → 1 hybrid and selling gives +20% coin profit while losing the 3 beasts).

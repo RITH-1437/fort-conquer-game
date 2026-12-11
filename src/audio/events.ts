@@ -29,6 +29,7 @@ export type AudioCue =
   | 'defeat'
   | 'actionRejected'
   | 'storePurchase'
+  | 'sellMonster'
   | 'fusionStart'
   | 'fusionReveal';
 

@@ -53,6 +53,22 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Proposed shape:** `UnitScale.speed?: number` (defaults to `1`), `UnitState.speedMul: number`.
 - **Blocking?** no (simulation & rendering continue working meanwhile).
 
+### Max 3 upgrades (Blue / Purple / Red tiers) & sell-back coin economy
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Cap beast/hybrid upgrades at **3 tiers** (`MAX_HYBRID_TIER = 3`, stopping upgrades at Tier 3 = Red MAX). Matches AGY's new glowing card light borders in `src/rendering/cardTier.ts` (`addTierCardBorder` / `strengthTierOf` / `TIER_LIGHTS`):
+     - **Blue (`weak`):** Tier 1 (weakest / base)
+     - **Purple (`medium`):** Tier 2 (medium)
+     - **Red (`strong`):** Tier 3 (strongest — upgraded 3 times, stops upgrading!)
+  2. Add **sell-back** actions (`sellBeast`, `sellHybrid`) in `src/ui/profile/profile.ts` + Store/Lab UI so players can sell owned monsters back for **Coins**:
+     - Base (un-upgraded) beast sell-back: **50%–70%** of buy price (proposed `60%`).
+     - Upgraded beast sell-back: **120%** of base buy price.
+     - Fused hybrid sell-back (3 beasts combined → 1 hybrid): **120% (`+20%` profit)** of the combined buy price of its 3 consumed ingredients, removing the hybrid (profit +20% coins while losing the 3 beasts).
+- **Why:** User requested readable 3-tier glowing strength borders (Blue → Purple → Red max at 3 upgrades) and a balanced coin sell-back loop across Store & Lab.
+- **Note for CC (`HomeScene.ts` / `LabScene.ts`):** Import `addTierCardBorder` and `strengthTierFromLevel` from `@rendering/constants.ts` to reuse the exact Blue/Purple/Red glowing borders on Lab/Home cards, and play `'sellMonster'` via `AudioManager` on sale.
+- **Blocking?** yes (blocks Store/Lab sell-back buttons and tier-3 cap enforcement).
+
 ## Done
 
 _None._
