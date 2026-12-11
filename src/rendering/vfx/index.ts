@@ -6,6 +6,17 @@ export {
   type FusionRevealOptions,
 } from './FusionRevealVfx.ts';
 export {
+  showErrorPopupCard,
+  showNotEnoughCoinsPopup,
+  showPopupCard,
+  showStorageFullPopup,
+  showSuccessPopupCard,
+  type PopupCardConfig,
+  type PopupCardHandle,
+  type PopupCardOptions,
+  type PopupCardTone,
+} from './PopupCard.ts';
+export {
   playStorageFullFeedback,
   playStorageUpgradeVfx,
   playStorePurchaseVfx,
