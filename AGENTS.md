@@ -11,6 +11,7 @@ Four AI agents build this game in parallel. These rules keep them from colliding
 | OC    | `../fc-oc`    | `oc-work`    | `src/ui/`, `docs/oc/`, `skills/oc/`                  |
 | AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`, `docs/agy/`, `skills/agy/` |
 
+- **Work only inside your own worktree folder.** The main repo folder (`fort-conquer-game`, checked out on `main`) is for integration only: never create, edit or commit files there.
 - **Only edit what you own.** Reading anything is fine.
 - **AGY may replace the boot scene in `src/main.ts`** for Task 07. Everything else in `src/main.ts` and the root config goes through CC.
 - **Need a change in someone else's area?** Write it in their task doc's *Requests* section (or `docs/cc/contract-requests.md` for shared types) and tell the user. Don't make the change yourself.
@@ -18,7 +19,9 @@ Four AI agents build this game in parallel. These rules keep them from colliding
 ## 2. Start of Every Session
 
 ```sh
-git status                      # clean? on your own branch?
+pwd                             # must be your own ../fc-<you> folder
+git branch --show-current       # must be your own branch, never main
+git status                      # clean?
 git fetch origin
 git merge origin/main           # stay current with main
 npm install                     # if package-lock.json changed
@@ -35,12 +38,13 @@ Then open your current task in `docs/<you>/` and check its *Depends on*.
 4. **Merge `origin/main` into your branch before opening a PR** and fix any conflicts on your branch.
 5. **Never** force-push, rewrite pushed history, use `--no-verify`, or commit `node_modules/`, `dist/`, `.env` or secrets.
 6. **Commit messages:** imperative summary under 72 characters, then a short body saying what changed and why.
-7. **Don't merge PRs yourself** unless the user asks you to.
+7. **PR descriptions go through a file:** write the Markdown to a temp file and run `gh pr create --body-file <file>` (or `gh pr edit <n> --body-file <file>`). Never pass Markdown inline in PowerShell: its backtick escapes turn `` `r ``, `` `f ``, `` `b ``, `` `n `` into control characters and corrupt the text.
+8. **Don't merge PRs yourself** unless the user asks you to.
 
 ## 4. Tasks
 
 - **Dependency-first:** If a task's *Depends on* is not merged into `main`, do that prerequisite first, or work against a fixture (see §6) and say so in the PR.
-- **Status tags** at the top of each task doc: `[OPEN]` ready to start · `[ACTIVE]` in progress · `[BLOCKED: reason]` · `[DONE]` merged into `main`.
+- **Status tags** at the top of each task doc: `[OPEN]` ready to start · `[ACTIVE]` in progress · `[REVIEW]` PR open · `[BLOCKED: reason]` · `[DONE]` merged into `main`. Set `[REVIEW]` when you open the PR; it becomes `[DONE]` after merge.
 - **Update your task doc as you go:** tick acceptance criteria and add a short *Notes for other agents* section for anything they must know (new exports, how to use them).
 - **`[OPEN]` handoffs:** You may pick up another agent's `[OPEN]` task only after your own active tasks are done. Mark it `[ACTIVE]` with your name, work on **your own** branch, and say so in the PR.
 - **Blocked?** Set `[BLOCKED: reason]`, write what you need in *Requests*, and move to another unblocked item.
@@ -61,6 +65,7 @@ Then open your current task in `docs/<you>/` and check its *Depends on*.
 - **No new dependencies** without the user's OK. Say why in the PR.
 - **Fixtures:** Temporary stand-in data is fine while waiting on another agent. Keep it in your own folder, name it `fixtures.ts`, and delete it once the real data is on `main`.
 - **Phase 1 art is vector/geometric.** No image assets without the user's OK.
+- **Stay in your lane on features too.** Temporary stand-ins for another agent's feature (e.g. a playtest HUD in rendering) must be clearly marked, switchable off, and removed once the real one lands.
 
 ## 7. Definition of Done (before every PR)
 
