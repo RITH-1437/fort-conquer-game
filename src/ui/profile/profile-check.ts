@@ -44,6 +44,16 @@ const g3 = P.buyGenerator(g2);
 ok('generator caps at Lv3', g3.generatorLevel === 3 && P.generatorBlock(g3) === 'max' && P.buyGenerator(g3) === g3);
 ok('generator needs coins', P.generatorBlock(fresh) === 'coins');
 
+// Fort (base) levels: 2000 → 10000 HP, bought with coins.
+ok('new profile fort Lv1 = 2000 HP', fresh.fortLevel === 1 && P.fortHpOf(fresh) === 2000);
+ok('fort HP table matches spec', P.FORT_HP_BY_LEVEL.join(',') === '2000,2500,3000,4000,5000,6000,7000,8000,9000,10000');
+let f = { ...fresh, coins: 10_000 };
+const hpSeen: number[] = [P.fortHpOf(f)];
+for (let i = 0; i < 12; i++) { f = P.buyFort(f); hpSeen.push(P.fortHpOf(f)); }
+ok('fort upgrades step through every level and cap at Lv10 (10000 HP)', f.fortLevel === 10 && P.fortHpOf(f) === 10000 && P.fortBlock(f) === 'max' && new Set(hpSeen).size === 10);
+ok('fort upgrade prices rise', P.FORT_COIN_PRICES.every((c, i, a) => i === 0 || c > a[i - 1]!));
+ok('fort upgrade needs coins', P.fortBlock(fresh) === 'coins' && P.buyFort(fresh) === fresh);
+
 // Lab fusion with a full collection.
 const all = ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon', 'boar', 'gorilla', 'bat', 'phoenix'];
 let p = P.addBeasts({ ...fresh, unlocked: all }, { tiger: 3, lion: 3, dog: 0 });

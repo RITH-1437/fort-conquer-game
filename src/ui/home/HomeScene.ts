@@ -13,6 +13,7 @@ import { addPortrait } from '@ui/common/portrait.ts';
 import {
   battleDeck,
   coinReward,
+  fortHpOf,
   loadProfile,
   nextStage,
   ownedCount,
@@ -239,7 +240,7 @@ export class HomeScene extends Phaser.Scene {
     this.menuButton(width / 2, 270, 'MONSTER LAB', `Fuse & upgrade (${hybrids}/${HYBRID_MONSTERS.length})  ·  L`, 0x6d28d9, 0x7c3aed, false, () =>
       this.openLab(),
     );
-    this.menuButton(width / 2 + 340, 270, 'STORE', `${this.profile.coins} coins · beasts & generator  ·  S`, 0xb45309, 0xd97706, false, () =>
+    this.menuButton(width / 2 + 340, 270, 'STORE', `${this.profile.coins} coins · beasts, fort, generator · S`, 0xb45309, 0xd97706, false, () =>
       this.openStore(),
     );
   }
@@ -254,7 +255,7 @@ export class HomeScene extends Phaser.Scene {
     this.add.text(
       width / 2 - 330,
       y + 38,
-      `Stages cleared: ${this.profile.stagesCleared}   Beasts: ${owned}   Coins: ${this.profile.coins}   Generator: Lv ${this.profile.generatorLevel}`,
+      `Stages cleared: ${this.profile.stagesCleared}   Beasts: ${owned}   Coins: ${this.profile.coins}   Gen Lv ${this.profile.generatorLevel}   Fort Lv ${this.profile.fortLevel} (${fortHpOf(this.profile)} HP)`,
       { fontFamily: FONT, fontSize: '16px', color: C.text },
     );
 
@@ -465,8 +466,8 @@ export class HomeScene extends Phaser.Scene {
     const catalog = tieredCatalog(this.profile, MONSTER_CATALOG);
     const data: BattleSceneData = {
       stage,
-      // Battles start at the generator level bought in the Store.
-      config: { ...DEFAULT_BATTLE_CONFIG, startingGeneratorLevel: this.profile.generatorLevel },
+      // Battles start at the generator level and fort HP bought in the Store.
+      config: { ...DEFAULT_BATTLE_CONFIG, startingGeneratorLevel: this.profile.generatorLevel, playerFortHp: fortHpOf(this.profile) },
       catalog,
       // Only beasts unlocked for enemies by this stage: Stage 1 is weak (Dogs only).
       enemyPool: enemyPoolForStage(stage),
