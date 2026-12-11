@@ -403,6 +403,32 @@ export class UnitView {
         g.fillCircle(9, -3, 2);
         return true;
       }
+      case 'unicorn': {
+        // Radiant horned charger with spiral golden alicorn, flowing mane, and sleek hooves.
+        g.fillStyle(0x7dd3fc, 0.9);
+        g.fillTriangle(-17, -4, -10, -10, -11, 5); // flowing radiant tail
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-10, 6, 4, 10); // hind leg
+        g.fillRect(5, 6, 4, 10); // fore leg
+        // Sleek equine torso + arched neck
+        g.fillStyle(0xf8fafc, 0.96);
+        g.fillRoundedRect(-12, -7, 22, 14, 5);
+        g.strokeRoundedRect(-12, -7, 22, 14, 5);
+        g.fillTriangle(4, -5, 11, -15, 13, -3); // arched neck & head
+        g.fillCircle(12, -11, 4.5);
+        // Flowing starlight mane
+        g.fillStyle(0x38bdf8, 0.92);
+        g.fillTriangle(1, -9, 9, -17, 6, -5);
+        // Luminous golden spiral horn
+        g.fillStyle(0xfde047, 1);
+        g.fillTriangle(13, -14, 24, -22, 15, -10);
+        // Radiant chest crest + eye
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(6, -1, 3);
+        g.fillStyle(0x0f172a, 1);
+        g.fillCircle(13, -12, 1.4);
+        return true;
+      }
       case 'lion': {
         // Heavy vanguard lion with spiked sun-mane burst and broad shoulders.
         g.fillStyle(palette.secondary, 1);
