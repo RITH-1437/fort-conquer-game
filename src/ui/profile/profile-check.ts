@@ -23,7 +23,8 @@ ok('Apex Chimera needs beasts a new player lacks', P.fuseBlock(fresh, apex) === 
 // Store: coins buy beasts that are unlocked for the next stage.
 ok('Tiger is locked in the Store at Stage 1', P.beastBlock(fresh, 'tiger') === 'locked');
 ok('Boar needs coins', P.beastBlock(fresh, 'boar') === 'coins');
-let s1 = P.recordBattle(fresh, 1, true);
+// Fort Lv3 = 7 storage slots, so rewards are not capped here.
+let s1 = P.recordBattle({ ...fresh, fortLevel: 3 }, 1, true);
 ok('win Stage 1: coins, +2 Dogs, stage cleared', s1.coins === P.coinReward(1, true) && s1.coins > 0 && P.ownedCount(s1, 'dog') === 5 && P.nextStage(s1) === 2, `coins ${s1.coins}`);
 const boarPrice = P.beastPrice(s1, 'boar');
 s1 = P.buyBeast(s1, 'boar');
@@ -53,6 +54,23 @@ for (let i = 0; i < 12; i++) { f = P.buyFort(f); hpSeen.push(P.fortHpOf(f)); }
 ok('fort upgrades step through every level and cap at Lv10 (10000 HP)', f.fortLevel === 10 && P.fortHpOf(f) === 10000 && P.fortBlock(f) === 'max' && new Set(hpSeen).size === 10);
 ok('fort upgrade prices rise', P.FORT_COIN_PRICES.every((c, i, a) => i === 0 || c > a[i - 1]!));
 ok('fort upgrade needs coins', P.fortBlock(fresh) === 'coins' && P.buyFort(fresh) === fresh);
+
+// Storage level = fort level: 3, 5, 7, 10, 12, 15, 18, 20, 22, 25 beasts.
+ok('fort Lv1 = storage Lv1 = 3 beasts', P.storageLevelOf(fresh) === 1 && P.storageCapacity(fresh) === 3);
+ok('new player storage is full (3 Dogs)', P.totalOwnedBeasts(fresh) === 3 && P.storageRoom(fresh) === 0);
+const fullRich = { ...fresh, coins: 500, stagesCleared: 1 };
+ok('extra copy blocked when storage is full', P.beastBlock(fullRich, 'dog') === 'storage-full' && P.buyBeast(fullRich, 'dog') === fullRich);
+const boarFull = P.buyBeast(fullRich, 'boar');
+ok('a new beast still joins the deck when storage is full (no Lab copy)', P.isUnlocked(boarFull, 'boar') && P.ownedCount(boarFull, 'boar') === 0 && P.totalOwnedBeasts(boarFull) === 3);
+const winFull = P.recordBattle(fresh, 1, true);
+ok('battle rewards stop at storage capacity', P.totalOwnedBeasts(winFull) === 3 && winFull.coins > 0);
+const fort2 = { ...fullRich, fortLevel: 2 };
+ok('storage table matches spec', P.STORAGE_BY_LEVEL.join(',') === '3,5,7,10,12,15,18,20,22,25');
+ok('fort Lv2 = storage Lv2 = 5 beasts', P.storageCapacity(fort2) === 5 && P.storageRoom(fort2) === 2);
+ok('fort Lv3 holds 7', P.storageCapacity({ ...fresh, fortLevel: 3 }) === 7);
+const bought = P.buyBeast(P.buyBeast(fort2, 'boar'), 'boar');
+ok('with room, buying adds Lab copies until full', P.ownedCount(bought, 'boar') === 2 && P.totalOwnedBeasts(bought) === 5 && P.storageRoom(bought) === 0);
+ok('fort Lv10 holds 25 beasts', P.storageCapacity({ ...fresh, fortLevel: 10 }) === 25);
 
 // Lab fusion with a full collection.
 const all = ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon', 'boar', 'gorilla', 'bat', 'phoenix'];
