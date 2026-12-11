@@ -15,6 +15,7 @@
  * - Winning stages earns more beasts to keep fusing.
  */
 import type { FusionRecipe, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
+import { MAX_STAGE } from '../../core/waves/worlds.ts';
 import { BASE_MONSTERS } from '../../data/monsters/base.ts';
 
 export const PROFILE_VERSION = 1;
@@ -45,8 +46,8 @@ export const newProfile = (): PlayerProfile => ({
   stagesCleared: 0,
 });
 
-/** Next stage to play. */
-export const nextStage = (p: PlayerProfile): number => p.stagesCleared + 1;
+/** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
+export const nextStage = (p: PlayerProfile): number => Math.min(MAX_STAGE, p.stagesCleared + 1);
 
 export const ownedCount = (p: PlayerProfile, id: MonsterId): number => p.beasts[id] ?? 0;
 

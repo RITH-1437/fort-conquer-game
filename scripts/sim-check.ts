@@ -10,6 +10,7 @@ import { spawnUnit } from '../src/core/battle/simulation.ts';
 import { hashBattleState, runReplay } from '../src/core/replay/replay.ts';
 import { createStageSession, stageTickHook } from '../src/core/waves/runner.ts';
 import { bossScale, buildStageDef, lanesCovered } from '../src/core/waves/stages.ts';
+import { MAX_STAGE, WORLDS, stageInWorld, stageLabel, worldOf } from '../src/core/waves/worlds.ts';
 import { isBossStage, type BattleConfig, type BattleEvent, type EnemyPool, type MonsterCatalog, type MonsterDef } from '../src/core/types.ts';
 
 const unit = (over: Partial<MonsterDef> & Pick<MonsterDef, 'id' | 'movement'>): MonsterDef => ({
@@ -219,6 +220,15 @@ const pool: EnemyPool = { walkers: ['dog'], fliers: ['falcon'], elites: ['lion']
   check('boss only in the final wave of boss stages', bossIn(1) === 1 && bossIn(5) === 1 && bossIn(7) === 0);
   const hp = (stage: number) => bossScale(stage).hp ?? 1;
   check('boss durability scales with tier; Stage 1 stays moderate', hp(1) < hp(5) && hp(5) < hp(10) && hp(10) < hp(15), `${hp(1)}/${hp(5)}/${hp(10)}/${hp(15)}`);
+}
+
+// 9b. Worlds: 10 worlds × 10 stages = 100 stages, each world ends on a boss.
+{
+  check('campaign has 100 stages in 10 worlds of 10', MAX_STAGE === 100 && WORLDS.length === 10 && WORLDS.every((w) => w.lastStage - w.firstStage === 9));
+  check('stages map to worlds in order', worldOf(1).index === 1 && worldOf(10).index === 1 && worldOf(11).index === 2 && worldOf(100).index === 10);
+  check('stage labels read world-stage', stageLabel(23) === '3-3' && stageInWorld(30) === 10 && stageLabel(100) === '10-10');
+  check('every world has unique id and ends on a boss stage', new Set(WORLDS.map((w) => w.id)).size === 10 && WORLDS.every((w) => isBossStage(w.lastStage)));
+  check('all 100 stages build 3 waves', Array.from({ length: MAX_STAGE }, (_, i) => buildStageDef(i + 1, pool)).every((d) => d.waves.length === 3));
 }
 
 // 10. Wave runner: waves start in order, boss is announced, clearing all waves wins.
