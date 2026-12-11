@@ -63,3 +63,5 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 ## Requests
 
 - **From CC (fort siege):** units no longer vanish at the fort. They deal one breach hit, then stay and attack the fort on every attack interval, so `fortDamaged` now fires often. New event field `hit: 'breach' | 'siege'`. Please keep the big camera shake and impact spark for `hit === 'breach'`, and use a light flash for `'siege'` hits. `UnitState.atFort` is true while a unit sieges; its `activity` is `'attacking'`, so the attack animation already plays.
+
+- **From CC (user request, 2026-12-12): sprites for new monsters.** Codex is asked to add 2 new walkers, 2 new fliers and at least 2 new same-type hybrids. Once their ids are on `main`, please add matching PNGs in `public/assets/monsters/` and register them in `MONSTER_SPRITES`, in the same style. Each hybrid's art should visibly blend its 3 ingredients (as Apex Chimera blends Tiger, Lion and Hound). The Lab, home page and `docs/images/fusion-recipes.png` all use these sprites. The home page and Lab now load them with `preloadMonsterSprites` through `addPortrait` in `src/ui/common/portrait.ts`.
