@@ -103,7 +103,8 @@ export const tierScale = (tier: number): { hp: number; damage: number } => {
   return { hp: 1 + 0.2 * t, damage: 1 + 0.15 * t };
 };
 
-const scaleDef = (def: MonsterDef, tier: number): MonsterDef => {
+/** A monster's def with a hybrid ★ tier applied, as battle uses it. */
+export const scaleForTier = (def: MonsterDef, tier: number): MonsterDef => {
   const s = tierScale(tier);
   return {
     ...def,
@@ -119,7 +120,7 @@ export const tieredCatalog = (p: PlayerProfile, catalog: MonsterCatalog): Monste
   const out: Record<MonsterId, MonsterDef> = { ...catalog };
   for (const [id, tier] of Object.entries(p.hybrids)) {
     const def = catalog[id];
-    if (def && tier > 0) out[id] = scaleDef(def, tier);
+    if (def && tier > 0) out[id] = scaleForTier(def, tier);
   }
   return out;
 };

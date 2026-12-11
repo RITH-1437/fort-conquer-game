@@ -6,6 +6,7 @@ import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { elementColor } from '@data/monsters/elements.ts';
 import { playFusionReveal } from '@rendering/vfx/index.ts';
+import { monsterStats } from '@ui/lab/monsterStats.ts';
 import {
   MAX_HYBRID_TIER,
   fuse,
@@ -14,6 +15,7 @@ import {
   loadProfile,
   ownedCount,
   saveProfile,
+  scaleForTier,
   tierScale,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
@@ -46,6 +48,7 @@ export class LabScene extends Phaser.Scene {
   private profile!: PlayerProfile;
   private picks: MonsterId[] = [];
   private dynamic!: Phaser.GameObjects.Container;
+  private tip?: Phaser.GameObjects.Container;
   private message = '';
   private busy = false;
 
@@ -216,6 +219,7 @@ export class LabScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private refresh(): void {
+    this.hideTip();
     this.dynamic.removeAll(true);
     this.drawBeasts();
     this.drawFusion();
@@ -236,21 +240,35 @@ export class LabScene extends Phaser.Scene {
       this.dynamic.add(card);
       this.dynamic.add(this.add.rectangle(x + 87, y + 6, 174, 10, hex(elementColor(m.element)), have > 0 ? 0.9 : 0.3));
 
+      const color = hex(elementColor(m.element));
       const shape =
         m.movement === 'fly'
-          ? this.add.triangle(x + 87, y + 52, 0, 26, 18, 0, 36, 26, hex(elementColor(m.element)))
-          : this.add.circle(x + 87, y + 52, 16, hex(elementColor(m.element)));
+          ? this.add.triangle(x + 22, y + 30, 0, 18, 12, 0, 24, 18, color)
+          : this.add.circle(x + 22, y + 30, 10, color);
       shape.setAlpha(have > 0 ? 1 : 0.3);
       this.dynamic.add(shape);
 
-      this.text(x + 87, y + 82, m.name, have > 0 ? C.text : C.muted, 15, true).setOrigin(0.5, 0);
-      this.text(x + 87, y + 104, `${m.movement.toUpperCase()} · cost ${m.cost}`, C.muted, 13).setOrigin(0.5, 0);
-      this.text(x + 87, y + 124, `× ${have}`, have > 0 ? C.good : C.bad, 16, true).setOrigin(0.5, 0);
+      this.text(x + 40, y + 21, m.name, have > 0 ? C.text : C.muted, 14, true);
+      const st = monsterStats(m);
+      const rows: readonly [string, string | number, string, string | number][] = [
+        ['HP', st.durability, 'DMG', st.damage],
+        [m.movement === 'fly' ? 'FLY' : 'WALK', st.speed, 'ATK', `${st.attackSpeed}/s`],
+        ['FORT', st.fortDamage, 'RNG', st.range],
+      ];
+      rows.forEach(([a, av, b, bv], k) => {
+        const ry = y + 48 + k * 20;
+        this.text(x + 12, ry, a, C.muted, 12);
+        this.text(x + 82, ry, String(av), C.text, 13, true).setOrigin(1, 0);
+        this.text(x + 96, ry, b, C.muted, 12);
+        this.text(x + 162, ry, String(bv), C.text, 13, true).setOrigin(1, 0);
+      });
+      this.text(x + 12, y + 118, `cost ${st.cost}`, C.gold, 13, true);
+      this.text(x + 162, y + 116, `× ${have}`, have > 0 ? C.good : C.bad, 16, true).setOrigin(1, 0);
 
-      if (have > 0) {
-        card.setInteractive({ useHandCursor: true });
-        card.on('pointerdown', () => this.addPick(m.id));
-      }
+      card.setInteractive({ useHandCursor: have > 0 });
+      card.on('pointerover', () => this.showTip(m, 440, y - 10));
+      card.on('pointerout', () => this.hideTip());
+      if (have > 0) card.on('pointerdown', () => this.addPick(m.id));
     });
   }
 
@@ -304,17 +322,31 @@ export class LabScene extends Phaser.Scene {
       }
 
       if (result) {
+        // Stats at the current tier; upgrades show "now → next" for the stats a ★ raises.
+        const st = monsterStats(result);
         const now = tierScale(Math.max(1, tier));
         const next = tierScale(Math.min(MAX_HYBRID_TIER, tier + 1));
-        const hp = (s: { hp: number }) => Math.round(result.durability * s.hp);
-        const dmg = (s: { damage: number }) => Math.round(result.attack.damage * s.damage);
-        y += 10;
-        this.text(480, y, `${result.movement.toUpperCase()} · cost ${result.cost} · ${result.skill?.name ?? 'no skill'}`, C.muted, 13);
-        y += 24;
         const arrow = tier > 0 && tier < MAX_HYBRID_TIER;
-        this.text(480, y, `HP ${arrow ? `${hp(now)} → ${hp(next)}` : hp(tier === 0 ? next : now)}`, C.text, 15);
-        this.text(660, y, `DMG ${arrow ? `${dmg(now)} → ${dmg(next)}` : dmg(tier === 0 ? next : now)}`, C.text, 15);
-        y += 34;
+        const scaled = (base: number, k: 'hp' | 'damage'): string => {
+          const a = Math.round(base * now[k]);
+          const b = Math.round(base * next[k]);
+          return arrow ? `${a} → ${b}` : String(tier === 0 ? b : a);
+        };
+        y += 8;
+        this.text(480, y, `${result.movement.toUpperCase()} · cost ${st.cost} · ${result.skill?.name ?? 'no skill'}`, C.muted, 13);
+        y += 22;
+        const rows: readonly [string, string, string, string][] = [
+          ['Durability', scaled(st.durability, 'hp'), 'Damage', scaled(st.damage, 'damage')],
+          [result.movement === 'fly' ? 'Fly speed' : 'Walk speed', String(st.speed), 'Attack', `${st.attackSpeed}/s`],
+          ['Fort dmg', scaled(st.fortDamage, 'damage'), 'Range', String(st.range)],
+        ];
+        rows.forEach(([a, av, b, bv]) => {
+          this.text(480, y, a, C.muted, 13);
+          this.text(632, y, av, C.text, 14, true).setOrigin(1, 0);
+          this.text(652, y, b, C.muted, 13);
+          this.text(808, y, bv, C.text, 14, true).setOrigin(1, 0);
+          y += 22;
+        });
       }
 
       const enabled = !block && !this.busy;
@@ -333,6 +365,54 @@ export class LabScene extends Phaser.Scene {
     this.text(640, 655, this.message, C.muted, 14).setOrigin(0.5, 0);
   }
 
+  /** Full stat sheet for one monster, shown while hovering its card. */
+  private showTip(def: MonsterDef, x: number, y: number, tier = 1): void {
+    this.hideTip();
+    const st = monsterStats(scaleForTier(def, tier));
+    const W = 310;
+    const color = elementColor(def.element);
+    const rows: readonly [string, string][] = [
+      ['Durability (HP)', String(st.durability)],
+      ['Damage per hit', String(st.damage)],
+      ['Attack speed', `${st.attackSpeed} hits/s`],
+      ['Damage per second', String(st.dps)],
+      [def.movement === 'fly' ? 'Fly speed' : 'Walk speed', `${st.speed}`],
+      ['Attack range', `${st.range} (${st.melee ? 'melee' : 'ranged'})`],
+      ['Damage to fort', String(st.fortDamage)],
+      ['Can hit', st.hits],
+      ['Cost · cooldown', `${st.cost} pts · ${st.cooldown}s`],
+    ];
+    const skill = def.skill ? `Skill: ${def.skill.name}. ${def.skill.description}` : 'No skill';
+    const H = 84 + rows.length * 22 + 54;
+    const top = Math.max(10, Math.min(this.scale.height - H - 10, y));
+
+    const c = this.add.container(x, top).setDepth(50);
+    c.add(this.add.rectangle(0, 0, W, H, 0x0a0f17, 0.97).setOrigin(0).setStrokeStyle(2, hex(color)));
+    c.add(this.add.rectangle(0, 0, W, 6, hex(color)).setOrigin(0));
+    const t = (tx: number, ty: number, v: string, col: string, size: number, bold = false) =>
+      this.add.text(tx, ty, v, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: bold ? 'bold' : 'normal', color: col });
+    c.add(t(16, 16, def.name + (tier > 1 ? ` ★${tier}` : ''), C.text, 18, true));
+    c.add(t(16, 44, `${def.type} · ${def.role} · ${def.movement.toUpperCase()} · ${def.element}`, color, 13));
+    rows.forEach(([k, v], i) => {
+      c.add(t(16, 76 + i * 22, k, C.muted, 14));
+      c.add(t(W - 16, 76 + i * 22, v, C.text, 14, true).setOrigin(1, 0));
+    });
+    c.add(
+      this.add.text(16, 84 + rows.length * 22, skill, {
+        fontFamily: FONT,
+        fontSize: '13px',
+        color: def.skill ? C.gold : C.muted,
+        wordWrap: { width: W - 32 },
+      }),
+    );
+    this.tip = c;
+  }
+
+  private hideTip(): void {
+    this.tip?.destroy();
+    this.tip = undefined;
+  }
+
   private drawRecipes(): void {
     FUSION_RECIPES.forEach((recipe, i) => {
       const x = 866;
@@ -347,6 +427,10 @@ export class LabScene extends Phaser.Scene {
       this.dynamic.add(card);
       card.setInteractive({ useHandCursor: true });
       card.on('pointerdown', () => this.loadRecipe(recipe));
+      if (result) {
+        card.on('pointerover', () => this.showTip(result, 540, y - 20, Math.max(1, tier)));
+        card.on('pointerout', () => this.hideTip());
+      }
 
       if (result) this.dynamic.add(this.add.rectangle(x + 6, y + 58, 6, 120, hex(elementColor(result.element))));
       this.text(x + 20, y + 10, result?.name ?? recipe.result, C.text, 17, true);
