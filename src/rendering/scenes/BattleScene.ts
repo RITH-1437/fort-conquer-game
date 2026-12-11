@@ -35,6 +35,7 @@ import {
   type FusionRevealHandle,
 } from '@rendering/vfx/index.ts';
 import { mountBattleUi, type BattleHudController } from '@ui/hud/index.ts';
+import { drawStageBackground, preloadWorldBackgrounds } from './worldBackground.ts';
 
 export interface BattleSceneData {
   readonly stage?: number;
@@ -198,6 +199,7 @@ export class BattleScene extends Phaser.Scene {
 
   preload(): void {
     preloadMonsterSprites(this);
+    preloadWorldBackgrounds(this); // CC: world backgrounds, 10 stages per world
   }
 
   create(): void {
@@ -286,8 +288,12 @@ export class BattleScene extends Phaser.Scene {
     const { width } = this.scale;
     const h = this.laneHeight();
 
+    // CC: the stage's world background sits under translucent lanes (falls back to the plain board).
+    const boardH = BOARD_BOTTOM_Y - BOARD_TOP_Y + 8;
+    const bg = drawStageBackground(this, this.stageNumber, 0, BOARD_TOP_Y - 4, width, boardH);
+    bg?.setDepth(-1);
     this.add
-      .rectangle(width / 2, (BOARD_TOP_Y + BOARD_BOTTOM_Y) / 2, width, BOARD_BOTTOM_Y - BOARD_TOP_Y + 8, 0x0e141e)
+      .rectangle(width / 2, (BOARD_TOP_Y + BOARD_BOTTOM_Y) / 2, width, boardH, 0x0e141e, bg ? 0.3 : 1)
       .setDepth(0);
 
     for (const lane of LANES) {
@@ -296,7 +302,7 @@ export class BattleScene extends Phaser.Scene {
       const laneColor = lane % 2 === 0 ? 0x16202e : 0x1b2738;
 
       this.add
-        .rectangle(width / 2, centerY, LANE_END_X - LANE_START_X + 20, h - 4, laneColor)
+        .rectangle(width / 2, centerY, LANE_END_X - LANE_START_X + 20, h - 4, laneColor, bg ? 0.45 : 1)
         .setStrokeStyle(1, 0x26364c, 0.85)
         .setDepth(1);
 

@@ -3,7 +3,9 @@ import { LANE_COUNT, isBossStage } from '@core/types.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { HYBRID_MONSTERS } from '@data/fusion/hybrids.ts';
+import { MAX_STAGE, WORLDS, stageLabel, worldOf } from '@core/waves/worlds.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
+import { drawWorldBackground, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import {
@@ -70,6 +72,7 @@ export class HomeScene extends Phaser.Scene {
 
   preload(): void {
     preloadMonsterSprites(this);
+    preloadWorldBackgrounds(this);
   }
 
   create(data?: HomeSceneData): void {
@@ -85,6 +88,7 @@ export class HomeScene extends Phaser.Scene {
     this.drawTitle();
     this.drawMenu();
     this.drawProgress();
+    this.drawWorlds();
     this.drawHowToPlay();
     this.drawReset();
     if (data?.toast) this.showToast(data.toast);
@@ -225,7 +229,7 @@ export class HomeScene extends Phaser.Scene {
     const bossTag = isBossStage(stage) ? ' · BOSS' : '';
     const hybrids = Object.values(this.profile.hybrids).filter((t) => t > 0).length;
 
-    this.menuButton(width / 2 - 180, 270, 'START BATTLE', `Stage ${stage}${bossTag}  ·  Enter`, 0x1d4ed8, 0x2563eb, true, () =>
+    this.menuButton(width / 2 - 180, 270, 'START BATTLE', `Stage ${stageLabel(stage)} · ${worldOf(stage).name}${bossTag}`, 0x1d4ed8, 0x2563eb, true, () =>
       this.beginStart(),
     );
     this.menuButton(width / 2 + 180, 270, 'MONSTER LAB', `Build & upgrade beasts (${hybrids}/4)  ·  L`, 0x6d28d9, 0x7c3aed, false, () =>
@@ -279,11 +283,11 @@ export class HomeScene extends Phaser.Scene {
       'Walkers fight on the ground; fliers pass over them.',
       'Upgrade the generator (U): 2/s → 3/s → 5/s.',
       'Lab: fuse 3 beasts → hybrid. Fuse again → ★ upgrade.',
-      'Win stages to earn beasts. Every 5th stage has a boss.',
+      '10 worlds × 10 stages. Every 5th stage has a boss.',
     ];
     const panelW = 880;
-    const top = 480;
-    this.add.rectangle(width / 2, top + 80, panelW, 160, 0x0e1622, 0.9).setStrokeStyle(1, C.laneLine, 1);
+    const top = 570;
+    this.add.rectangle(width / 2, top + 64, panelW, 128, 0x0e1622, 0.9).setStrokeStyle(1, C.laneLine, 1);
     this.add.text(width / 2 - panelW / 2 + 24, top + 12, 'HOW TO PLAY', {
       fontFamily: FONT,
       fontSize: '15px',
@@ -293,12 +297,56 @@ export class HomeScene extends Phaser.Scene {
     tips.forEach((tip, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      this.add.text(width / 2 - panelW / 2 + 24 + col * 430, top + 46 + row * 36, `•  ${tip}`, {
+      this.add.text(width / 2 - panelW / 2 + 24 + col * 430, top + 38 + row * 28, `•  ${tip}`, {
         fontFamily: FONT,
-        fontSize: '15px',
+        fontSize: '14px',
         color: C.text,
         wordWrap: { width: 410 },
       });
+    });
+  }
+
+  /** 10 world thumbnails (each world = 10 stages, its own background). */
+  private drawWorlds(): void {
+    const { width } = this.scale;
+    const top = 470;
+    const next = nextStage(this.profile);
+    const current = worldOf(next);
+    this.add.rectangle(width / 2, top + 46, 880, 92, 0x0e1622, 0.9).setStrokeStyle(1, C.laneLine, 1);
+    this.add.text(width / 2 - 416, top + 8, `WORLDS · ${current.index}/${WORLDS.length} ${current.name}`, {
+      fontFamily: FONT,
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#fcd34d',
+    });
+    this.add
+      .text(width / 2 + 416, top + 8, `Stage ${Math.min(this.profile.stagesCleared, MAX_STAGE)}/${MAX_STAGE} cleared`, {
+        fontFamily: FONT,
+        fontSize: '13px',
+        color: C.muted,
+      })
+      .setOrigin(1, 0);
+    WORLDS.forEach((world, i) => {
+      const cx = width / 2 - 378 + i * 84;
+      const cy = top + 50;
+      const unlocked = world.firstStage <= next;
+      const cleared = this.profile.stagesCleared >= world.lastStage;
+      const img = drawWorldBackground(this, world, cx - 38, cy - 20, 76, 40);
+      img?.setAlpha(unlocked ? 1 : 0.25);
+      this.add
+        .rectangle(cx, cy, 76, 40)
+        .setStrokeStyle(world === current ? 3 : 1, world === current ? C.gold : 0x334155, 1);
+      this.add
+        .text(cx, cy, cleared ? '✓' : unlocked ? '' : '🔒', { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#6ee7b7' })
+        .setOrigin(0.5)
+        .setShadow(0, 1, '#000000', 3, true, true);
+      this.add
+        .text(cx, cy + 24, `${world.index} ${world.name}`, {
+          fontFamily: FONT,
+          fontSize: '10px',
+          color: unlocked ? C.text : '#5b6b80',
+        })
+        .setOrigin(0.5, 0);
     });
   }
 
@@ -367,10 +415,11 @@ export class HomeScene extends Phaser.Scene {
     const deckNames = battleDeck(this.profile, catalog)
       .map((id) => catalog[id]?.name ?? id)
       .join('  ·  ');
-    const stageLabel =
-      stage === 1 ? 'Stage 1 · Intro Boss' : isBossStage(stage) ? `Stage ${stage} · Boss Tier ${stage / 5}` : `Stage ${stage}`;
+    const world = worldOf(stage);
+    const bossNote = stage === 1 ? ' · Intro Boss' : isBossStage(stage) ? ` · Boss Tier ${stage / 5}` : '';
+    const readyLabel = `World ${world.index} · ${world.name} · Stage ${stageLabel(stage)} (${stage}/${MAX_STAGE})${bossNote}`;
     this.add
-      .text(width / 2, height / 2 + 150, `${stageLabel}\nDeck: ${deckNames}\nLanes 1–5  ·  Cards Q–Y  ·  Upgrade U  ·  Mute M`, {
+      .text(width / 2, height / 2 + 150, `${readyLabel}\nDeck: ${deckNames}\nLanes 1–5  ·  Cards Q–Y  ·  Upgrade U  ·  Mute M`, {
         fontFamily: FONT,
         fontSize: '17px',
         color: C.muted,
@@ -419,7 +468,7 @@ export class HomeScene extends Phaser.Scene {
           const victory = outcome === 'victory';
           saveProfile(recordBattle(loadProfile(), played, victory));
           toast = victory
-            ? `Stage ${played} cleared! New beasts added to your Lab.`
+            ? `Stage ${stageLabel(played)} cleared! New beasts added to your Lab.`
             : 'Defeated. You still earned a few beasts. Try the Lab!';
         }
         scenes.stop('battle');

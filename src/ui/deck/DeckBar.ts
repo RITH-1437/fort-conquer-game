@@ -139,7 +139,11 @@ export class DeckBar {
 
       const textX = portrait ? cx + 16 : cx;
       const hotkey = CARD_KEYS[idx] ? `[${CARD_KEYS[idx]}] ` : '';
-      const shortName = def.name.length > 13 && portrait ? def.name.split(' ').pop() ?? def.name : def.name;
+      // Long names keep their last word; a hybrid tier suffix (" ★2") stays attached.
+      const tierMatch = / ★\d+$/.exec(def.name);
+      const base = tierMatch ? def.name.slice(0, tierMatch.index) : def.name;
+      const shortBase = def.name.length > 13 && portrait ? base.split(' ').pop() ?? base : base;
+      const shortName = tierMatch ? `${shortBase}${tierMatch[0]}` : shortBase;
       const nameText = scene.add
         .text(textX, dockY - 8, `${hotkey}${shortName}`, {
           fontFamily: 'system-ui, sans-serif',

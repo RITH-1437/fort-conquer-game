@@ -88,6 +88,7 @@ Need a new field? Add a request to [`docs/cc/contract-requests.md`](cc/contract-
 - **Waves:** 3 per lane — normal (Easy), mid (Medium), final (Hard to Break), built by `buildStageDef(stage, enemyPool)` and run by `createStageSession`. See `docs/cc/02_wave_stages_and_boss_rules.md`.
 - **Boss stages:** `stage === 1 || stage % 5 === 0`. Stage 1 uses a moderate Warden; milestone bosses scale by tier = `stage / 5` (HP, damage, attack speed, escorts).
 - **Monster Store:** Grouped by `MonsterType`. *(Codex Task 04, OC Task 06)*
+- **Campaign:** 100 stages = 10 worlds × 10 stages (`src/core/waves/worlds.ts`: `WORLDS`, `worldOf`, `stageLabel` → "3-4"). Each world has its own battlefield background (`public/assets/backgrounds/<id>-wave.png`, drawn by `src/rendering/scenes/worldBackground.ts`). Stages 5 and 10 of every world are boss stages.
 - **Monster Lab:** 3 monsters of the **same movement type** (all walk or all fly; repeats allowed), order-independent, mapped to Head (skill/magic), Body (durability & walk/fly frame) and Hand & Foot (combat style & cadence); ingredients are consumed. *(Codex Task 03, OC Task 06)*
 
 ## 7. Simulation Loop & Determinism

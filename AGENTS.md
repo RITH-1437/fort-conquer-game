@@ -9,7 +9,7 @@ Four AI agents build this game in parallel. These rules keep them from colliding
 | CC    | `../fc-cc`    | `cc-work`    | `src/core/`, `src/main.ts`, root config, `docs/`, `tasks/`, `AGENTS.md` |
 | Codex | `../fc-codex` | `codex-work` | `src/data/`, `scripts/` (except `sim-check.ts`), `docs/codex/`, `skills/codex/` |
 | OC    | `../fc-oc`    | `oc-work`    | `src/ui/`, `docs/oc/`, `skills/oc/` — **OC is inactive; its tasks 05 and 06 are `[OPEN]` for AGY and Codex** |
-| AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`, `public/assets/monsters/`, `docs/agy/`, `skills/agy/` |
+| AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`, `public/assets/monsters/`, `public/assets/backgrounds/`, `docs/agy/`, `skills/agy/` |
 
 - **Work only inside your own worktree folder.** The main repo folder (`fort-conquer-game`, checked out on `main`) is for integration only: never create, edit or commit files there.
 - **Only edit what you own**, plus the folders of an `[OPEN]` task you have picked up under §4. Reading anything is fine.
@@ -64,7 +64,7 @@ Then open your current task in `docs/<you>/` and check its *Depends on*.
 - **Erasable TypeScript only:** no `enum`, `namespace` or constructor parameter properties. Use string unions and `as const`.
 - **No new dependencies** without the user's OK. Say why in the PR.
 - **Fixtures:** Temporary stand-in data is fine while waiting on another agent. Keep it in your own folder, name it `fixtures.ts`, and delete it once the real data is on `main`.
-- **Phase 1 art is vector/geometric.** No image assets without the user's OK. The user approved monster sprites (PR #17): they live in `public/assets/monsters/`, are registered in `MONSTER_SPRITES`, and every monster without one keeps its vector look. Each new sprite still needs the user's OK in the PR.
+- **Phase 1 art is vector/geometric.** No image assets without the user's OK. The user approved monster sprites (PR #17): they live in `public/assets/monsters/`, are registered in `MONSTER_SPRITES`, and every monster without one keeps its vector look. Each new sprite still needs the user's OK in the PR. World backgrounds (one per world) live in `public/assets/backgrounds/<worldId>-wave.png`, supplied by the user.
 - **Stay in your lane on features too.** Temporary stand-ins for another agent's feature (e.g. a playtest HUD in rendering) must be clearly marked, switchable off, and removed once the real one lands.
 
 ## 7. Definition of Done (before every PR)
