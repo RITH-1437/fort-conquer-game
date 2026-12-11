@@ -51,6 +51,7 @@ _None._
 Built by CC (home page + Lab):
 
 - **Home page** `src/ui/home/HomeScene.ts`, scene key `'home'`, the first scene in `src/main.ts`. Buttons: **START BATTLE** (next stage, then a 3-2-1 "get ready" countdown) and **MONSTER LAB** (`L`). When a battle exits, the result is recorded and you come back here with a toast.
+- **Monster stats** `src/ui/lab/monsterStats.ts`: `monsterStats(def)` turns raw stats into player-facing numbers (HP, damage per hit, hits/s, DPS, speed and range as % of the lane, fort damage, what it can hit, cost, cooldown). Lab beast cards show them; hovering a beast or a recipe shows the full sheet. The Store can reuse it.
 - **Monster Lab** `src/ui/lab/LabScene.ts`, scene key `'lab'`. Three slots in any order, the recipe book, a Head / Body / Hand & Foot preview, and `playFusionReveal`. A first fusion **unlocks** a hybrid (★1). Fusing the same recipe again **upgrades** it, up to ★5.
 - **Player profile** `src/ui/profile/profile.ts`, saved in localStorage under `fort-conquer.profile`. This is the collection module the Store should use:
   - `loadProfile()` / `saveProfile(p)`
