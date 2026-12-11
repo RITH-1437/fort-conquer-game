@@ -1,0 +1,357 @@
+import Phaser from 'phaser';
+import type { Element, GeneratorLevel, Movement, Side, WaveKind } from '@core/types.ts';
+
+export interface BattlefieldBounds {
+  readonly leftX: number;
+  readonly rightX: number;
+  readonly topY: number;
+  readonly bottomY: number;
+}
+
+const FLY_ELEVATION_PX = 42;
+
+const ELEMENT_COLOR: Readonly<Record<Element, number>> = {
+  physical: 0xe2e8f0,
+  fire: 0xf97316,
+  radiant: 0xfacc15,
+  wind: 0x38bdf8,
+};
+
+/**
+ * Phase 1 vector/geometric Battle VFX controller (Task 08).
+ *
+ * Drives summon dust/dive effects, elemental hit sparks, wave escalation
+ * sweeps (Easy -> Medium -> Hard to Break), generator upgrade surges, and
+ * Stage 1 / milestone boss entrance VFX.
+ */
+export class BattleVfx {
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
+
+  /** Summon drop dust (`walk`), aerial dive streaks (`fly`), or boss arrival pillar (`isBoss`). */
+  playSummon(
+    x: number,
+    laneFloorY: number,
+    side: Side,
+    movement: Movement,
+    element: Element,
+    isBoss: boolean,
+  ): void {
+    const color = isBoss ? 0xfbbf24 : ELEMENT_COLOR[element];
+    const dir = side === 'player' ? 1 : -1;
+
+    if (isBoss) {
+      this.playBossArrival(x, laneFloorY);
+      return;
+    }
+
+    if (movement === 'fly') {
+      const airY = laneFloorY - FLY_ELEVATION_PX;
+      // Sweeping aerial dive chevron into the air layer.
+      const streak = this.scene.add.graphics().setPosition(x - dir * 24, airY - 12).setDepth(170);
+      streak.lineStyle(2.5, color, 0.9);
+      streak.lineBetween(-14 * dir, -8, 12 * dir, 0);
+      streak.lineBetween(-14 * dir, 8, 12 * dir, 0);
+      this.scene.tweens.add({
+        targets: streak,
+        x: x + dir * 8,
+        y: airY,
+        alpha: 0,
+        duration: 280,
+        ease: 'Cubic.easeOut',
+        onComplete: () => streak.destroy(),
+      });
+
+      // Soft floor downdraft ripple below the aerial unit.
+      const ripple = this.scene.add
+        .ellipse(x, laneFloorY, 24, 8, color, 0)
+        .setStrokeStyle(1.5, color, 0.55)
+        .setDepth(18);
+      this.scene.tweens.add({
+        targets: ripple,
+        scaleX: 2.2,
+        scaleY: 1.7,
+        alpha: 0,
+        duration: 320,
+        ease: 'Quad.easeOut',
+        onComplete: () => ripple.destroy(),
+      });
+      return;
+    }
+
+    // Ground `walk` summon: landing dust ring + 6 radial geometric dust shards.
+    const dustRing = this.scene.add
+      .ellipse(x, laneFloorY, 22, 8, color, 0.16)
+      .setStrokeStyle(2, color, 0.8)
+      .setDepth(19);
+    this.scene.tweens.add({
+      targets: dustRing,
+      scaleX: 2.3,
+      scaleY: 1.6,
+      alpha: 0,
+      delay: 90,
+      duration: 290,
+      ease: 'Cubic.easeOut',
+      onComplete: () => dustRing.destroy(),
+    });
+
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI * i) / 5;
+      const dx = Math.cos(angle) * 20;
+      const dy = -Math.sin(angle) * 12 - 3;
+      const shard = this.scene.add.rectangle(x, laneFloorY, 5, 3, color, 0.85).setDepth(25);
+      this.scene.tweens.add({
+        targets: shard,
+        x: x + dx,
+        y: laneFloorY + dy,
+        alpha: 0,
+        scaleX: 0.2,
+        scaleY: 0.2,
+        delay: 90,
+        duration: 260,
+        ease: 'Quad.easeOut',
+        onComplete: () => shard.destroy(),
+      });
+    }
+  }
+
+  /** Elemental combat hit sparks triggered on `attack` events. */
+  playElementalImpact(x: number, y: number, element: Element, side: Side): void {
+    const color = ELEMENT_COLOR[element];
+    const dir = side === 'player' ? 1 : -1;
+
+    switch (element) {
+      case 'fire': {
+        for (let i = 0; i < 4; i++) {
+          const angle = -0.8 + i * 0.55;
+          const ember = this.scene.add
+            .polygon(x, y, [0, -5, 4, 0, 0, 5, -4, 0], i % 2 === 0 ? 0xf97316 : 0xfde047, 0.95)
+            .setDepth(235);
+          this.scene.tweens.add({
+            targets: ember,
+            x: x + Math.cos(angle) * 20 * dir,
+            y: y + Math.sin(angle) * 18 - 6,
+            alpha: 0,
+            scale: 0.3,
+            duration: 240,
+            ease: 'Quad.easeOut',
+            onComplete: () => ember.destroy(),
+          });
+        }
+        break;
+      }
+      case 'radiant': {
+        const star = this.scene.add.graphics().setPosition(x, y).setDepth(235);
+        star.lineStyle(2.5, 0xfef08a, 0.95);
+        star.lineBetween(-11, 0, 11, 0);
+        star.lineBetween(0, -11, 0, 11);
+        star.strokeCircle(0, 0, 6);
+        this.scene.tweens.add({
+          targets: star,
+          scale: 1.9,
+          alpha: 0,
+          duration: 220,
+          ease: 'Cubic.easeOut',
+          onComplete: () => star.destroy(),
+        });
+        break;
+      }
+      case 'wind': {
+        const arc = this.scene.add.graphics().setPosition(x, y).setDepth(235);
+        arc.lineStyle(2, 0x67e8f9, 0.95);
+        arc.lineBetween(-10 * dir, -9, 10 * dir, 9);
+        arc.lineBetween(-6 * dir, -12, 12 * dir, 4);
+        this.scene.tweens.add({
+          targets: arc,
+          x: x + 10 * dir,
+          alpha: 0,
+          scale: 1.35,
+          duration: 190,
+          ease: 'Quad.easeOut',
+          onComplete: () => arc.destroy(),
+        });
+        break;
+      }
+      case 'physical':
+      default: {
+        const spark = this.scene.add
+          .circle(x, y, 5, color, 0.6)
+          .setStrokeStyle(2, 0xffffff, 0.9)
+          .setDepth(235);
+        this.scene.tweens.add({
+          targets: spark,
+          scale: 2.1,
+          alpha: 0,
+          duration: 160,
+          ease: 'Quad.easeOut',
+          onComplete: () => spark.destroy(),
+        });
+        break;
+      }
+    }
+  }
+
+  /** Wave escalation sweep across all 5 lanes (Easy -> Medium -> Hard to Break). */
+  playWaveEscalation(kind: WaveKind, bounds: BattlefieldBounds): void {
+    const spanH = bounds.bottomY - bounds.topY;
+    const centerY = (bounds.topY + bounds.bottomY) / 2;
+    const spanW = bounds.rightX - bounds.leftX;
+
+    const palette =
+      kind === 'normal'
+        ? { color: 0x34d399, alpha: 0.22, sweeps: 1, duration: 540 }
+        : kind === 'mid'
+          ? { color: 0xfbbf24, alpha: 0.3, sweeps: 2, duration: 480 }
+          : { color: 0xf43f5e, alpha: 0.38, sweeps: 2, duration: 460 };
+
+    for (let i = 0; i < palette.sweeps; i++) {
+      const bar = this.scene.add
+        .rectangle(bounds.rightX, centerY, kind === 'final' ? 36 : 22, spanH, palette.color, palette.alpha)
+        .setDepth(180);
+
+      this.scene.tweens.add({
+        targets: bar,
+        x: bounds.leftX,
+        alpha: 0,
+        delay: i * 170,
+        duration: palette.duration,
+        ease: 'Cubic.easeInOut',
+        onComplete: () => bar.destroy(),
+      });
+    }
+
+    if (kind === 'final') {
+      // Intense Hard-to-Break crimson border pulse across the battlefield.
+      const frame = this.scene.add
+        .rectangle((bounds.leftX + bounds.rightX) / 2, centerY, spanW, spanH, 0xf43f5e, 0.08)
+        .setStrokeStyle(4, 0xf43f5e, 0.85)
+        .setDepth(181);
+
+      this.scene.tweens.add({
+        targets: frame,
+        alpha: 0,
+        duration: 750,
+        ease: 'Quad.easeOut',
+        onComplete: () => frame.destroy(),
+      });
+    }
+  }
+
+  /** Boss incoming telegraph beam & hazard chevrons for Stage 1 and `stage % 5 === 0`. */
+  playBossIncoming(
+    laneCenterY: number,
+    laneHeight: number,
+    bounds: BattlefieldBounds,
+    stage: number,
+    tier: number,
+  ): void {
+    const centerX = (bounds.leftX + bounds.rightX) / 2;
+    const spanW = bounds.rightX - bounds.leftX;
+    const isMilestone = stage % 5 === 0 && tier > 0;
+    const beamColor = isMilestone ? 0xf43f5e : 0xf59e0b;
+    const strokeColor = isMilestone ? 0xfde047 : 0xfca5a5;
+
+    const beam = this.scene.add
+      .rectangle(centerX, laneCenterY, spanW, laneHeight - 6, beamColor, isMilestone ? 0.28 : 0.2)
+      .setStrokeStyle(isMilestone ? 2.5 : 2, strokeColor, 0.92)
+      .setDepth(15);
+
+    this.scene.tweens.add({
+      targets: beam,
+      alpha: 0.04,
+      duration: 280,
+      yoyo: true,
+      repeat: isMilestone ? 5 : 4,
+      ease: 'Sine.easeInOut',
+      onComplete: () => beam.destroy(),
+    });
+
+    // Sweeping warning chevrons marching from enemy fort toward player fort in the boss lane.
+    const chevronCount = isMilestone ? 5 : 3;
+    for (let i = 0; i < chevronCount; i++) {
+      const ch = this.scene.add.graphics().setPosition(bounds.rightX - i * 44, laneCenterY).setDepth(16);
+      ch.lineStyle(3, strokeColor, 0.9);
+      ch.lineBetween(10, -14, -8, 0);
+      ch.lineBetween(10, 14, -8, 0);
+      this.scene.tweens.add({
+        targets: ch,
+        x: bounds.leftX + 20,
+        alpha: 0,
+        delay: i * 110,
+        duration: 950,
+        ease: 'Quad.easeOut',
+        onComplete: () => ch.destroy(),
+      });
+    }
+
+    const shakeIntensity = Math.min(0.01, 0.0045 + tier * 0.0015);
+    this.scene.cameras.main.shake(isMilestone ? 340 : 220, shakeIntensity);
+  }
+
+  /** Dramatic boss arrival pillar + concentric rings on boss spawn. */
+  playBossArrival(x: number, laneFloorY: number): void {
+    const pillar = this.scene.add
+      .rectangle(x, laneFloorY - 90, 44, 210, 0xfbbf24, 0.45)
+      .setDepth(185);
+    this.scene.tweens.add({
+      targets: pillar,
+      scaleX: 0.1,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.easeOut',
+      onComplete: () => pillar.destroy(),
+    });
+
+    for (let i = 0; i < 2; i++) {
+      const ring = this.scene.add
+        .ellipse(x, laneFloorY, 26, 12, 0xf43f5e, 0)
+        .setStrokeStyle(3, i === 0 ? 0xfde047 : 0xf43f5e, 0.95)
+        .setDepth(186);
+      this.scene.tweens.add({
+        targets: ring,
+        scaleX: 4.8 + i * 1.4,
+        scaleY: 2.6 + i * 0.8,
+        alpha: 0,
+        delay: i * 110,
+        duration: 540,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+    }
+
+    this.scene.cameras.main.shake(280, 0.0065);
+  }
+
+  /** Rising energy surge along the Player Fort when upgrading the point generator (2/s -> 3/s -> 5/s). */
+  playGeneratorUpgrade(fortX: number, topY: number, bottomY: number, level: GeneratorLevel): void {
+    const color = level >= 3 ? 0xfacc15 : 0x38bdf8;
+    const spanH = bottomY - topY;
+    const surge = this.scene.add
+      .rectangle(fortX, bottomY - 24, 72, 22, color, 0.55)
+      .setDepth(190);
+
+    this.scene.tweens.add({
+      targets: surge,
+      y: topY + 24,
+      scaleY: 2.2,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.easeOut',
+      onComplete: () => surge.destroy(),
+    });
+
+    const glow = this.scene.add
+      .rectangle(fortX, (topY + bottomY) / 2, 86, spanH, color, 0.2)
+      .setDepth(189);
+    this.scene.tweens.add({
+      targets: glow,
+      alpha: 0,
+      duration: 420,
+      ease: 'Quad.easeOut',
+      onComplete: () => glow.destroy(),
+    });
+  }
+}

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AudioManager } from '@audio/index.ts';
 import { DEFAULT_BATTLE_CONFIG } from '@core/battle/config.ts';
 import type { BattleSession } from '@core/battle/session.ts';
 import { displayPoints, generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
@@ -11,6 +12,7 @@ import {
   type BattleConfig,
   type BattleEvent,
   type EnemyPool,
+  type FusionRecipe,
   type LaneIndex,
   type MonsterCatalog,
   type MonsterId,
@@ -21,8 +23,19 @@ import {
 import { createStageSession } from '@core/waves/runner.ts';
 import { buildStageDef } from '@core/waves/stages.ts';
 import { FortView, UnitView } from '@rendering/entities/index.ts';
-import { FIXTURE_CATALOG, FIXTURE_ENEMY_POOL, FIXTURE_PLAYER_DECK } from '@rendering/fixtures.ts';
+import {
+  FIXTURE_CATALOG,
+  FIXTURE_ENEMY_POOL,
+  FIXTURE_FUSION_RECIPES,
+  FIXTURE_PLAYER_DECK,
+} from '@rendering/fixtures.ts';
 import { popUp, reveal } from '@rendering/motion/index.ts';
+import {
+  BattleVfx,
+  playFusionReveal,
+  type BattlefieldBounds,
+  type FusionRevealHandle,
+} from '@rendering/vfx/index.ts';
 
 export interface BattleSceneData {
   readonly stage?: number;
@@ -30,7 +43,9 @@ export interface BattleSceneData {
   readonly catalog?: MonsterCatalog;
   readonly enemyPool?: EnemyPool;
   readonly deck?: readonly MonsterId[];
+  readonly fusionRecipes?: readonly FusionRecipe[];
   readonly session?: BattleSession;
+  readonly audio?: AudioManager;
   /** Render lightweight keyboard/click playtest controls until OC's HUD mounts. Defaults to true. */
   readonly showPlaytestControls?: boolean;
 }
@@ -81,8 +96,14 @@ export class BattleScene extends Phaser.Scene {
   private catalog: MonsterCatalog = FIXTURE_CATALOG;
   private enemyPool: EnemyPool = FIXTURE_ENEMY_POOL;
   private deck: readonly MonsterId[] = FIXTURE_PLAYER_DECK;
+  private fusionRecipes: readonly FusionRecipe[] = FIXTURE_FUSION_RECIPES;
   private showPlaytestControls = true;
   private session!: BattleSession;
+  private audio!: AudioManager;
+  private ownsAudio = true;
+  private vfx!: BattleVfx;
+  private fusionPreviewIndex = 0;
+  private activeFusionReveal: FusionRevealHandle | null = null;
 
   private readonly unitViews = new Map<number, UnitView>();
   private forts!: Record<Side, FortView>;
@@ -108,12 +129,22 @@ export class BattleScene extends Phaser.Scene {
     this.catalog = data?.catalog ?? FIXTURE_CATALOG;
     this.enemyPool = data?.enemyPool ?? FIXTURE_ENEMY_POOL;
     this.deck = data?.deck ?? FIXTURE_PLAYER_DECK;
+    this.fusionRecipes = data?.fusionRecipes ?? FIXTURE_FUSION_RECIPES;
     this.showPlaytestControls = data?.showPlaytestControls ?? true;
     this.outcomeBannerShown = false;
     this.selectedLane = 2;
+    this.activeFusionReveal = null;
     this.unitViews.clear();
     this.laneHighlights.length = 0;
     this.playtestCards.length = 0;
+
+    if (data?.audio) {
+      this.audio = data.audio;
+      this.ownsAudio = false;
+    } else {
+      this.audio = new AudioManager();
+      this.ownsAudio = true;
+    }
 
     if (data?.session) {
       this.session = data.session;
@@ -132,7 +163,32 @@ export class BattleScene extends Phaser.Scene {
     return this.catalog;
   }
 
+  /** Expose the active AudioManager so OC UI / sound packs can subscribe or mute. */
+  getAudio(): AudioManager {
+    return this.audio;
+  }
+
+  /** Trigger the 3-monster Lab fusion reveal overlay for any FusionRecipe. */
+  triggerFusionReveal(recipe: FusionRecipe, onComplete?: () => void): FusionRevealHandle {
+    this.activeFusionReveal?.dismiss();
+    const handle = playFusionReveal(this, recipe, this.catalog, {
+      audio: this.audio,
+      onComplete: () => {
+        if (this.activeFusionReveal === handle) {
+          this.activeFusionReveal = null;
+        }
+        onComplete?.();
+      },
+    });
+    this.activeFusionReveal = handle;
+    return handle;
+  }
+
   create(): void {
+    this.vfx = new BattleVfx(this);
+    this.input.once('pointerdown', () => this.audio.unlock());
+    this.input.keyboard?.once('keydown', () => this.audio.unlock());
+
     this.drawBattlefield();
     this.createForts();
     this.createHeader();
@@ -150,8 +206,13 @@ export class BattleScene extends Phaser.Scene {
     this.showBanner(`STAGE ${this.stageNumber}${bossTag}`, 'Hold all 5 lanes across 3 escalating waves', 0x16243a, '#7dd3fc', 2000);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.activeFusionReveal?.dismiss();
+      this.activeFusionReveal = null;
       for (const view of this.unitViews.values()) view.destroy(false);
       this.unitViews.clear();
+      if (this.ownsAudio) {
+        this.audio.destroy();
+      }
     });
   }
 
@@ -389,7 +450,7 @@ export class BattleScene extends Phaser.Scene {
 
     // Controls hint on the right.
     this.add
-      .text(width - 96, dockY, 'Click lane / 1–5\n[N] Next  [B] Boss 5\n[Space] Restart', {
+      .text(width - 96, dockY, 'Click lane / 1–5\n[N] Next  [B] Boss 5\n[F] Fusion  [M] Mute', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '11px',
         color: '#94a3b8',
@@ -422,6 +483,16 @@ export class BattleScene extends Phaser.Scene {
     kb.on('keydown-SPACE', () => this.restartStage(this.stageNumber));
     kb.on('keydown-N', () => this.restartStage(this.stageNumber + 1));
     kb.on('keydown-B', () => this.restartStage(5));
+    kb.on('keydown-M', () => {
+      const muted = this.audio.toggleMute();
+      this.showToast(muted ? 'Audio Muted' : 'Audio On', '#7dd3fc');
+    });
+    kb.on('keydown-F', () => {
+      const recipe = this.fusionRecipes[this.fusionPreviewIndex % this.fusionRecipes.length];
+      if (!recipe) return;
+      this.fusionPreviewIndex++;
+      this.triggerFusionReveal(recipe);
+    });
   }
 
   private selectLane(lane: LaneIndex): void {
@@ -440,26 +511,42 @@ export class BattleScene extends Phaser.Scene {
       catalog: this.catalog,
       enemyPool: this.enemyPool,
       deck: this.deck,
+      fusionRecipes: this.fusionRecipes,
+      audio: this.ownsAudio ? undefined : this.audio,
       showPlaytestControls: this.showPlaytestControls,
     } satisfies BattleSceneData);
   }
 
+  private battlefieldBounds(): BattlefieldBounds {
+    return {
+      leftX: LANE_START_X,
+      rightX: LANE_END_X,
+      topY: BOARD_TOP_Y,
+      bottomY: BOARD_BOTTOM_Y,
+    };
+  }
+
   private handleEvent(event: BattleEvent): void {
+    this.audio.handleBattleEvent(event, this.session.state, this.catalog);
+
     switch (event.type) {
       case 'unitSpawned': {
         const unit = this.session.state.units.find((u) => u.uid === event.uid);
         if (unit && !this.unitViews.has(unit.uid)) {
           const def = this.catalog[unit.defId];
-          const view = new UnitView(
-            this,
-            unit,
-            def,
-            this.laneX(unit.position),
-            this.laneFloorY(unit.lane),
-          );
+          const x = this.laneX(unit.position);
+          const floorY = this.laneFloorY(unit.lane);
+          const view = new UnitView(this, unit, def, x, floorY);
           this.unitViews.set(unit.uid, view);
-          if (unit.isBoss) {
-            this.cameras.main.shake(260, 0.006);
+          if (unit.side === 'player' || unit.isBoss) {
+            this.vfx.playSummon(
+              x,
+              floorY,
+              unit.side,
+              def?.movement ?? 'walk',
+              def?.element ?? 'physical',
+              unit.isBoss,
+            );
           }
         }
         break;
@@ -467,6 +554,18 @@ export class BattleScene extends Phaser.Scene {
       case 'attack': {
         this.unitViews.get(event.attacker)?.playAttackBurst();
         this.unitViews.get(event.target)?.playHit(event.damage);
+        const attacker = this.session.state.units.find((u) => u.uid === event.attacker);
+        const target = this.session.state.units.find((u) => u.uid === event.target);
+        if (attacker && target) {
+          const def = this.catalog[attacker.defId];
+          const impactY = this.laneFloorY(target.lane) - (target.layer === 'air' ? 42 : 16);
+          this.vfx.playElementalImpact(
+            this.laneX(target.position),
+            impactY,
+            def?.element ?? 'physical',
+            attacker.side,
+          );
+        }
         break;
       }
       case 'unitDied': {
@@ -483,12 +582,14 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'generatorUpgraded': {
+        this.vfx.playGeneratorUpgrade(FORT_LEFT_X, BOARD_TOP_Y, BOARD_BOTTOM_Y, event.level);
         this.showToast(`Generator Lv ${event.level} — ${event.rate} pts/s`, '#38bdf8');
         break;
       }
       case 'waveStarted': {
         const theme = WAVE_BANNER_COLORS[event.kind];
         const waveNum = event.waveIndex + 1;
+        this.vfx.playWaveEscalation(event.kind, this.battlefieldBounds());
         this.showBanner(
           `WAVE ${waveNum} / 3 — ${event.difficulty.toUpperCase()}`,
           event.kind === 'final' ? 'Final push across all 5 lanes!' : 'Defend the fort line',
@@ -505,9 +606,14 @@ export class BattleScene extends Phaser.Scene {
           event.tier > 0
             ? `Stage ${event.stage} Milestone Boss (Tier ${event.tier}) • Lane ${event.lane + 1}`
             : `Stage ${event.stage} Introductory Boss • Lane ${event.lane + 1}`;
-        this.telegraphBossLane(event.lane);
+        this.vfx.playBossIncoming(
+          this.laneCenterY(event.lane),
+          this.laneHeight(),
+          this.battlefieldBounds(),
+          event.stage,
+          event.tier,
+        );
         this.showBanner(`BOSS INCOMING: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2600);
-        this.cameras.main.shake(240, 0.005);
         break;
       }
       case 'wavesCleared': {
@@ -611,24 +717,6 @@ export class BattleScene extends Phaser.Scene {
 
     // Keep stage header sharp in case of restart.
     this.statusText.setAlpha(1);
-  }
-
-  private telegraphBossLane(lane: LaneIndex): void {
-    const { width } = this.scale;
-    const beam = this.add
-      .rectangle(width / 2, this.laneCenterY(lane), LANE_END_X - LANE_START_X, this.laneHeight() - 8, 0xf43f5e, 0.24)
-      .setStrokeStyle(2, 0xfde047, 0.9)
-      .setDepth(14);
-
-    this.tweens.add({
-      targets: beam,
-      alpha: 0.05,
-      duration: 320,
-      yoyo: true,
-      repeat: 4,
-      ease: 'Sine.easeInOut',
-      onComplete: () => beam.destroy(),
-    });
   }
 
   private showBanner(

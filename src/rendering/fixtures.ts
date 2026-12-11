@@ -1,4 +1,4 @@
-import type { EnemyPool, MonsterCatalog, MonsterId } from '@core/types.ts';
+import type { EnemyPool, FusionRecipe, MonsterCatalog, MonsterId } from '@core/types.ts';
 
 /**
  * Temporary fixture roster and enemy pool for Task 07 rendering work.
@@ -141,6 +141,46 @@ export const FIXTURE_CATALOG: MonsterCatalog = {
     summonCooldownMs: 6000,
     element: 'fire',
   },
+  apexChimera: {
+    id: 'apexChimera',
+    name: 'Apex Chimera',
+    type: 'Hybrid',
+    role: 'Warlord Beast',
+    movement: 'walk',
+    durability: 420,
+    speed: 0.135,
+    attack: { damage: 56, range: 0.048, intervalMs: 560, targets: ['ground', 'air'] },
+    breachDamage: 240,
+    cost: 8,
+    summonCooldownMs: 3600,
+    element: 'radiant',
+    skill: {
+      id: 'chimera-rend',
+      name: 'Apex Roar & Rend',
+      description: 'Lion roar shockwave fused with relentless beast strikes.',
+      element: 'radiant',
+    },
+  },
+  seraphicDragon: {
+    id: 'seraphicDragon',
+    name: 'Seraphic Dragon',
+    type: 'Hybrid',
+    role: 'Celestial Siege',
+    movement: 'fly',
+    durability: 500,
+    speed: 0.12,
+    attack: { damage: 72, range: 0.135, intervalMs: 740, targets: ['ground', 'air'] },
+    breachDamage: 300,
+    cost: 11,
+    summonCooldownMs: 4600,
+    element: 'fire',
+    skill: {
+      id: 'seraphic-flare',
+      name: 'Seraphic Solar Breath',
+      description: 'Radiant draconic flame breath sweeping sky and ground.',
+      element: 'fire',
+    },
+  },
 };
 
 export const FIXTURE_PLAYER_DECK: readonly MonsterId[] = [
@@ -159,3 +199,30 @@ export const FIXTURE_ENEMY_POOL: EnemyPool = {
   warden: 'warden',
   boss: 'dreadDragon',
 };
+
+/**
+ * Temporary 3-monster fusion recipes matching `FusionRecipe` in `@core/types.ts`.
+ * Replace with `@data/fusion/` once Codex Task 03 lands on `main`.
+ */
+export const FIXTURE_FUSION_RECIPES: readonly FusionRecipe[] = [
+  {
+    id: 'recipe-apex-chimera',
+    ingredients: ['tiger', 'lion', 'dog'],
+    result: 'apexChimera',
+    anatomy: {
+      head: 'lion',
+      body: 'tiger',
+      limbs: 'dog',
+    },
+  },
+  {
+    id: 'recipe-seraphic-dragon',
+    ingredients: ['dragon', 'falcon', 'angel'],
+    result: 'seraphicDragon',
+    anatomy: {
+      head: 'angel',
+      body: 'dragon',
+      limbs: 'falcon',
+    },
+  },
+];
