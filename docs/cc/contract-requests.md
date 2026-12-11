@@ -89,6 +89,16 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
   ```
 - **Blocking?** yes (blocks Monster Store purchase & storage upgrade flow in Task 06).
 
+### Order-sensitive 3-slot Monster Lab fusion (Slot 1 = HEAD, Slot 2 = BODY, Slot 3 = LIMBS)
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Update `src/ui/lab/LabScene.ts` (and `docs/lab.md` / `FusionRecipe` comments in `src/core/types.ts`) so the 3 fusion slots are explicitly ordered by anatomy: **Slot 1 = HEAD (Skill & Element)**, **Slot 2 = BODY (Frame & Durability)**, **Slot 3 = LIMBS (Attack & Speed)** — rather than "pick 3 beasts in any order".
+  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
+- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`).
+- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now already renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits and handles repeated ingredients cleanly.
+- **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
+
 ## Done
 
 _None._

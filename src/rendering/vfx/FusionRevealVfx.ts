@@ -23,16 +23,51 @@ const PART_META: Readonly<Record<AnatomyPart, { readonly title: string; readonly
   limbs: { title: 'LIMBS', color: '#34d399' },
 };
 
-const ORBIT_ANGLES: readonly [number, number, number] = [
-  -Math.PI / 2,
-  (Math.PI * 5) / 6,
-  Math.PI / 6,
+const SLOT_OFFSETS: readonly [
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+] = [
+  [-214, -122],
+  [0, -142],
+  [214, -122],
 ];
 
 const ANATOMY_PARTS: readonly AnatomyPart[] = ['head', 'body', 'limbs'];
 
-const contributedPartsOf = (recipe: FusionRecipe, ingredientId: string): AnatomyPart[] =>
-  ANATOMY_PARTS.filter((part) => recipe.anatomy[part] === ingredientId);
+/**
+ * Assign each anatomy part (Head / Body / Limbs) to a specific ingredient slot
+ * index (0, 1, 2), preferring positional matches (slot 0 = head, 1 = body,
+ * 2 = limbs) so order-sensitive and repeated-ingredient recipes display cleanly.
+ */
+const assignPartsBySlot = (recipe: FusionRecipe): [AnatomyPart[], AnatomyPart[], AnatomyPart[]] => {
+  const slots: [AnatomyPart[], AnatomyPart[], AnatomyPart[]] = [[], [], []];
+  const remaining: AnatomyPart[] = [];
+
+  // Pass 1: exact positional slot matches (Slot 1 = Head, Slot 2 = Body, Slot 3 = Limbs).
+  ANATOMY_PARTS.forEach((part, idx) => {
+    if (recipe.ingredients[idx] === recipe.anatomy[part]) {
+      slots[idx]?.push(part);
+    } else {
+      remaining.push(part);
+    }
+  });
+
+  // Pass 2: assign remaining parts to an unoccupied matching slot first, then any matching slot.
+  for (const part of remaining) {
+    const targetId = recipe.anatomy[part];
+    const freeIdx = recipe.ingredients.findIndex(
+      (id, idx) => id === targetId && (slots[idx]?.length ?? 0) === 0,
+    );
+    const matchIdx =
+      freeIdx >= 0 ? freeIdx : recipe.ingredients.findIndex((id) => id === targetId);
+    if (matchIdx >= 0) {
+      slots[matchIdx]?.push(part);
+    }
+  }
+
+  return slots;
+};
 
 const drawHybridCrest = (g: Phaser.GameObjects.Graphics, def: MonsterDef, accent: number): void => {
   g.clear();
@@ -154,29 +189,35 @@ export const playFusionReveal = (
   root.add(header);
   popUp(scene, header, { durationMs: 220, liftY: 8 });
 
-  // 1. Create and popUp all 3 consumed ingredients, tagging each with its contributed anatomy part(s).
-  const orbitRadius = 152;
+  // 1. Create and popUp all 3 consumed ingredients in slot order (#1 -> #2 -> #3).
+  const slotParts = assignPartsBySlot(recipe);
   const nodes: Phaser.GameObjects.Container[] = [];
+  const orderArrows: Phaser.GameObjects.Text[] = [];
 
   recipe.ingredients.forEach((ingId, idx) => {
     const ingDef = catalog[ingId];
-    const parts = contributedPartsOf(recipe, ingId);
+    const parts = slotParts[idx] ?? [];
     const primaryPart = parts[0];
     const color = primaryPart ? PART_META[primaryPart].color : '#c084fc';
     const roleText =
       parts.length > 0
         ? parts.map((p) => PART_META[p].title).join(' + ')
         : 'CATALYST';
-    const angleRad = ORBIT_ANGLES[idx] ?? -Math.PI / 2;
-    const nx = cx + Math.cos(angleRad) * orbitRadius;
-    const ny = cy + Math.sin(angleRad) * orbitRadius;
+    const [dx, dy] = SLOT_OFFSETS[idx] ?? [0, -130];
+    const nx = cx + dx;
+    const ny = cy + dy;
 
     const node = scene.add.container(nx, ny);
     const cardBg = scene.add
-      .rectangle(0, 0, 174, 66, 0x0f172a, 0.96)
+      .rectangle(0, 0, 186, 74, 0x0f172a, 0.96)
       .setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(color).color, 0.95);
+
+    const ingTex = monsterTextureKey(ingId);
+    const hasThumb = scene.textures.exists(ingTex);
+    const textX = hasThumb ? 22 : 0;
+
     const roleLabel = scene.add
-      .text(0, -18, `${roleText} • CONSUMED`, {
+      .text(textX, -21, `#${idx + 1} ${roleText}`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '10px',
         fontStyle: 'bold',
@@ -184,15 +225,15 @@ export const playFusionReveal = (
       })
       .setOrigin(0.5);
     const nameLabel = scene.add
-      .text(0, 4, ingDef?.name ?? ingId, {
+      .text(textX, 2, ingDef?.name ?? ingId, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '14px',
+        fontSize: '13px',
         fontStyle: 'bold',
         color: '#f8fafc',
       })
       .setOrigin(0.5);
     const traitLabel = scene.add
-      .text(0, 21, ingDef ? `${ingDef.movement.toUpperCase()} • ${ingDef.element}` : '', {
+      .text(textX, 21, ingDef ? `${ingDef.movement.toUpperCase()} • ${ingDef.element}` : '', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '10px',
         color: '#94a3b8',
@@ -200,10 +241,32 @@ export const playFusionReveal = (
       .setOrigin(0.5);
 
     node.add([cardBg, roleLabel, nameLabel, traitLabel]);
+
+    if (hasThumb) {
+      const thumb = scene.add.image(-64, 0, ingTex);
+      const scale = Math.min(44 / Math.max(1, thumb.width), 48 / Math.max(1, thumb.height));
+      thumb.setScale(scale);
+      node.add(thumb);
+    }
+
     root.add(node);
     nodes.push(node);
 
     popUp(scene, node, { durationMs: 240, delayMs: idx * 90, liftY: 12 });
+
+    if (idx < 2) {
+      const [nextDx, nextDy] = SLOT_OFFSETS[idx + 1] ?? [0, -130];
+      const arrow = scene.add
+        .text(cx + (dx + nextDx) / 2, cy + (dy + nextDy) / 2, '+', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: '#64748b',
+        })
+        .setOrigin(0.5);
+      root.add(arrow);
+      orderArrows.push(arrow);
+    }
   });
 
   // 2. Converge the 3 ingredient nodes into the center fusion core.
@@ -213,6 +276,15 @@ export const playFusionReveal = (
       element: resultDef?.element,
       movement: resultDef?.movement,
     });
+
+    for (const arrow of orderArrows) {
+      scene.tweens.add({
+        targets: arrow,
+        alpha: 0,
+        duration: 180,
+        onComplete: () => arrow.destroy(),
+      });
+    }
 
     scene.tweens.add({
       targets: sigil,
@@ -322,16 +394,25 @@ export const playFusionReveal = (
       })
       .setOrigin(0.5);
 
+    const orderLine = recipe.ingredients
+      .map((id, idx) => `#${idx + 1} ${catalog[id]?.name ?? id}`)
+      .join(' + ');
     const headName = catalog[recipe.anatomy.head]?.name ?? recipe.anatomy.head;
     const bodyName = catalog[recipe.anatomy.body]?.name ?? recipe.anatomy.body;
     const limbsName = catalog[recipe.anatomy.limbs]?.name ?? recipe.anatomy.limbs;
 
     const anatomyText = scene.add
-      .text(0, 74, `Head: ${headName}  •  Body: ${bodyName}  •  Limbs: ${limbsName}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
-        color: '#94a3b8',
-      })
+      .text(
+        0,
+        74,
+        `${orderLine}\nHead: ${headName}  •  Body: ${bodyName}  •  Limbs: ${limbsName}`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          color: '#94a3b8',
+          align: 'center',
+        },
+      )
       .setOrigin(0.5);
 
     const dismissHint = scene.add
