@@ -16,10 +16,16 @@ export const elementHex = (element: Element): number =>
 
 export {
   addTierCardBorder,
+  categorizeMonsterStrength,
+  groupMonstersByStrengthLevel,
   MAX_MONSTER_UPGRADE_TIER,
+  MONSTER_STRENGTH_LEVELS,
+  monsterStrengthLevelOf,
   strengthTierFromLevel,
   strengthTierOf,
   TIER_LIGHTS,
+  type MonsterStrengthCategory,
+  type MonsterStrengthLevel,
   type MonsterStrengthTier,
   type TierCardBorder,
   type TierLightStyle,

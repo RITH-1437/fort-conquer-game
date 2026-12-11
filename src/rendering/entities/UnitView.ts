@@ -380,6 +380,104 @@ export class UnitView {
         g.fillCircle(6, -1, 1.8);
         return true;
       }
+      case 'fox': {
+        // Agile Ember Fox with lush flame-tipped brush tail, tall pointed ears, and sleek snout.
+        g.fillStyle(0xf97316, 0.95);
+        g.fillTriangle(-20, -6, -11, -12, -9, 3); // lush raised brush tail
+        g.fillStyle(0xfef3c7, 0.96);
+        g.fillTriangle(-20, -6, -15, -10, -14, -2); // bright tail tip
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-8, 6, 3.5, 8);
+        g.fillRect(4, 6, 3.5, 8);
+        // Sleek torso & head
+        g.fillStyle(0xea580c, 0.96);
+        g.fillRoundedRect(-11, -6, 20, 12, 5);
+        g.strokeRoundedRect(-11, -6, 20, 12, 5);
+        // White cheek ruff
+        g.fillStyle(0xfef3c7, 0.94);
+        g.fillTriangle(5, -2, 13, 1, 6, 5);
+        // Tall pointed fox ears
+        g.fillStyle(0xea580c, 1);
+        g.fillTriangle(2, -6, 5, -16, 9, -6);
+        g.fillStyle(0x1e293b, 0.9);
+        g.fillTriangle(4, -8, 5, -14, 7, -8);
+        // Sharp pointed snout & glowing eye
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(9, -4, 17, -1, 9, 3);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(8, -2, 1.8);
+        return true;
+      }
+      case 'wolf': {
+        // Frost/Shadow Wolf with thick silver shoulder ruff, tufted tail, and fierce lupine jaw.
+        g.fillStyle(0x64748b, 1);
+        g.fillTriangle(-19, -4, -12, -10, -10, 3); // tufted wolf tail
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-10, 7, 4.5, 9);
+        g.fillRect(5, 7, 4.5, 9);
+        // Muscular silver-slate body
+        g.fillStyle(0x94a3b8, 0.96);
+        g.fillRoundedRect(-13, -8, 24, 16, 5);
+        g.strokeRoundedRect(-13, -8, 24, 16, 5);
+        // Spiked neck ruff
+        g.fillStyle(0xe2e8f0, 0.94);
+        g.fillTriangle(1, -11, 8, -4, 2, 4);
+        // Sharp wolf ears & snout
+        g.fillStyle(0x475569, 1);
+        g.fillTriangle(4, -8, 7, -16, 10, -8);
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(10, -5, 19, -1, 10, 3);
+        g.fillStyle(0x38bdf8, 1);
+        g.fillCircle(9, -3, 2);
+        return true;
+      }
+      case 'griffin': {
+        // Noble Storm Griffin with golden eagle wings, lion hindquarters, and hooked beak.
+        g.fillStyle(0xf59e0b, 0.94);
+        g.fillTriangle(-16, -15, 2, -6, -10, 2); // upper feathered wing
+        g.fillTriangle(-14, 12, 0, 4, -9, -2); // lower feathered wing
+        // Lion-gold body
+        g.fillStyle(0xd97706, 0.96);
+        g.fillRoundedRect(-13, -8, 23, 16, 5);
+        g.strokeRoundedRect(-13, -8, 23, 16, 5);
+        // White eagle crest & hooked golden beak
+        g.fillStyle(0xf8fafc, 0.98);
+        g.fillCircle(10, -4, 6);
+        g.fillTriangle(5, -10, 10, -16, 12, -8);
+        g.fillStyle(0xfacc15, 1);
+        g.fillTriangle(14, -6, 22, -2, 14, 2);
+        g.fillStyle(0x0f172a, 1);
+        g.fillCircle(12, -5, 1.7);
+        return true;
+      }
+      case 'phoenix': {
+        // Blazing Solar Phoenix with sweeping crimson-gold fire wings and glowing tail plumes.
+        g.fillStyle(0xf97316, 0.92);
+        g.fillTriangle(-24, -4, -12, -9, -10, 2); // twin flame tail plumes
+        g.fillTriangle(-22, 6, -11, 0, -10, 8);
+        // Sweeping flame wings
+        g.fillStyle(0xef4444, 0.95);
+        g.fillTriangle(-15, -18, 5, -5, -8, 2);
+        g.fillTriangle(-14, 17, 4, 4, -8, -2);
+        g.fillStyle(0xfacc15, 0.9);
+        g.fillTriangle(-11, -13, 2, -4, -6, 0);
+        // Radiant flame body & crest
+        g.fillStyle(0xf59e0b, 0.98);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(-12, 0),
+            new Phaser.Geom.Point(-2, -8),
+            new Phaser.Geom.Point(14, -2),
+            new Phaser.Geom.Point(-2, 8),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(0xfef08a, 1);
+        g.fillTriangle(4, -7, 10, -14, 10, -5); // flame crown
+        g.fillTriangle(11, -4, 19, -1, 11, 2); // beak
+        return true;
+      }
       case 'tiger': {
         // Sleek muscular strike tiger with diagonal stripes and sharp fang jaw.
         g.fillStyle(palette.secondary, 1);
@@ -401,6 +499,32 @@ export class UnitView {
         g.fillTriangle(12, 1, 15, 7, 10, 3);
         g.fillStyle(0xffffff, 1);
         g.fillCircle(9, -3, 2);
+        return true;
+      }
+      case 'unicorn': {
+        // Radiant horned charger with spiral golden alicorn, flowing mane, and sleek hooves.
+        g.fillStyle(0x7dd3fc, 0.9);
+        g.fillTriangle(-17, -4, -10, -10, -11, 5); // flowing radiant tail
+        g.fillStyle(palette.secondary, 1);
+        g.fillRect(-10, 6, 4, 10); // hind leg
+        g.fillRect(5, 6, 4, 10); // fore leg
+        // Sleek equine torso + arched neck
+        g.fillStyle(0xf8fafc, 0.96);
+        g.fillRoundedRect(-12, -7, 22, 14, 5);
+        g.strokeRoundedRect(-12, -7, 22, 14, 5);
+        g.fillTriangle(4, -5, 11, -15, 13, -3); // arched neck & head
+        g.fillCircle(12, -11, 4.5);
+        // Flowing starlight mane
+        g.fillStyle(0x38bdf8, 0.92);
+        g.fillTriangle(1, -9, 9, -17, 6, -5);
+        // Luminous golden spiral horn
+        g.fillStyle(0xfde047, 1);
+        g.fillTriangle(13, -14, 24, -22, 15, -10);
+        // Radiant chest crest + eye
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(6, -1, 3);
+        g.fillStyle(0x0f172a, 1);
+        g.fillCircle(13, -12, 1.4);
         return true;
       }
       case 'lion': {
