@@ -431,6 +431,74 @@ export class UnitView {
         g.fillCircle(9, -3, 2);
         return true;
       }
+      case 'horse': {
+        // Swift War Horse with arched chestnut neck, flowing dark mane, and armored saddle crest.
+        g.fillStyle(0x78350f, 1);
+        g.fillTriangle(-17, -4, -11, -10, -11, 5); // flowing horse tail
+        g.fillStyle(0x451a03, 1);
+        g.fillRect(-10, 6, 4, 10);
+        g.fillRect(5, 6, 4, 10);
+        // Chestnut muscular body + arched neck
+        g.fillStyle(0xb45309, 0.96);
+        g.fillRoundedRect(-12, -7, 22, 14, 5);
+        g.strokeRoundedRect(-12, -7, 22, 14, 5);
+        g.fillTriangle(4, -5, 11, -15, 13, -3);
+        g.fillRoundedRect(9, -15, 10, 7, 3);
+        // Dark flowing mane + armor breastplate
+        g.fillStyle(0x451a03, 0.96);
+        g.fillTriangle(1, -9, 9, -17, 6, -5);
+        g.fillStyle(elementAccent, 0.92);
+        g.fillRoundedRect(-4, -7, 9, 8, 2); // saddle crest
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(14, -12, 1.5);
+        return true;
+      }
+      case 'elephant': {
+        // Heavy Ironclad Elephant with broad ears, curving ivory tusks, and raised trunk.
+        g.fillStyle(0x475569, 1);
+        g.fillRect(-14, 7, 7, 10); // thick pillar legs
+        g.fillRect(4, 7, 7, 10);
+        // Massive grey chassis
+        g.fillStyle(0x64748b, 0.98);
+        g.fillRoundedRect(-16, -13, 28, 22, 7);
+        g.strokeRoundedRect(-16, -13, 28, 22, 7);
+        // Broad flared ear + battle caparison
+        g.fillStyle(0x94a3b8, 0.92);
+        g.fillRoundedRect(1, -11, 9, 12, 4);
+        g.fillStyle(elementAccent, 0.9);
+        g.fillRoundedRect(-11, -13, 12, 9, 3);
+        // Raised curved trunk + sharp ivory tusk
+        g.fillStyle(0x64748b, 1);
+        g.fillRoundedRect(10, -8, 10, 6, 3);
+        g.fillRoundedRect(16, -14, 5, 10, 2);
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(11, -1, 22, -4, 13, 4); // ivory tusk
+        g.fillStyle(0x0f172a, 1);
+        g.fillCircle(10, -7, 1.7);
+        return true;
+      }
+      case 'hippo': {
+        // Armored River Hippo bruiser with barrel torso, wide snapping jaw, and twin tusks.
+        g.fillStyle(0x4c1d95, 0.95);
+        g.fillRect(-13, 7, 6.5, 8);
+        g.fillRect(4, 7, 6.5, 8);
+        // Heavy barrel body
+        g.fillStyle(0x6d28d9, 0.95);
+        g.fillRoundedRect(-16, -10, 27, 19, 7);
+        g.strokeRoundedRect(-16, -10, 27, 19, 7);
+        // Wide blocky snout + small round ears
+        g.fillStyle(0x7c3aed, 0.98);
+        g.fillRoundedRect(8, -7, 13, 13, 4);
+        g.strokeRoundedRect(8, -7, 13, 13, 4);
+        g.fillCircle(8, -10, 2.5);
+        // Twin ivory lower tusks + fierce eye
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(14, 5, 16, 0, 18, 5);
+        g.fillTriangle(18, 5, 20, 1, 21, 5);
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(11, -4, 2);
+        return true;
+      }
       case 'griffin': {
         // Noble Storm Griffin with golden eagle wings, lion hindquarters, and hooked beak.
         g.fillStyle(0xf59e0b, 0.94);
