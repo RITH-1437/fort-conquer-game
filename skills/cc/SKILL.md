@@ -20,6 +20,12 @@ description: CC (Claude Code) role for Fort Conquer Rebuild — owner of the hea
 5. **Erasable TypeScript only:** No enums, namespaces or parameter properties. Relative imports inside `src/core` use the `.ts` extension.
 6. **Contracts change carefully:** Adding fields is fine; renaming or removing one needs a note in the task spec and in the PR description, because Codex, OC and AGY build on them.
 
+## Start of Every Session
+
+1. Follow the session checklist in `AGENTS.md` §2.
+2. Review `docs/cc/contract-requests.md` and answer every open request.
+3. Check open PRs from Codex, OC and AGY against the contracts and `AGENTS.md`.
+
 ## Before Every Push
 
 ```sh

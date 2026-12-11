@@ -2,6 +2,8 @@
 
 The source of truth for how the code is organized and how the four agents work together. Owner: **CC**. Propose changes through CC.
 
+Day-to-day working rules (ownership, git, Definition of Done, how agents communicate) are in [`AGENTS.md`](../AGENTS.md).
+
 ## 1. Stack
 
 - TypeScript 7 + Phaser 3 (`^3.90.0`) + Vite 8. Node ≥ 22.18.
@@ -54,7 +56,7 @@ flowchart LR
 - **`@core` is headless.** No Phaser, no DOM, no `Math.random`, no wall-clock time. It must run in plain Node (`npm run check:sim`).
 - **`@core` never imports `@data`, `@ui` or `@rendering`.** Data reaches the simulation as a `MonsterCatalog` argument.
 - **`@ui` and `@rendering` read state and send actions.** They never mutate `BattleState` directly; they call `session.queue(action)` and react to `BattleEvent`s.
-- **Imports:** Use the aliases (`@core/types.ts`) across modules. Inside `src/core`, use relative imports with the `.ts` extension so Node can run it natively.
+- **Imports:** UI and rendering import through the aliases (`@core/types.ts`). Code that must run in plain Node (`src/core`, `src/data`, `scripts/`) uses relative imports with the `.ts` extension.
 - **Erasable TypeScript only** (`erasableSyntaxOnly`): no `enum`, `namespace` or constructor parameter properties. Use string unions and `as const` objects.
 
 ## 5. Shared Contracts (`src/core/types.ts`)
@@ -72,7 +74,7 @@ flowchart LR
 | `BattleEvent` | Simulation output for UI, rendering and audio |
 | `ReplayLog` | Seed + config + actions per tick |
 
-Need a new field? Add an `[OPEN]` note to `docs/cc/` describing it; CC updates the contract.
+Need a new field? Add a request to [`docs/cc/contract-requests.md`](cc/contract-requests.md); CC updates the contract.
 
 ## 6. Game Rules (implemented in `@core`)
 
