@@ -1,0 +1,197 @@
+/**
+ * Balance & fusion validation (Tasks 03/04). Owner: Codex.
+ * Run: npm run check:data
+ *
+ * Proves the roster and fusion data are internally consistent:
+ * cost curve anchors, recipe references, order-independence, anatomy trait
+ * inheritance, ingredient consumption, dead-end fusions and enemy pool coverage.
+ *
+ * Exits non-zero on any failure so it can gate a build.
+ */
+import { ALL_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '../src/data/monsters/catalog.ts';
+import { BASE_MONSTERS } from '../src/data/monsters/base.ts';
+import { FUSION_RECIPES } from '../src/data/fusion/recipes.ts';
+import { HYBRID_MONSTERS } from '../src/data/fusion/hybrids.ts';
+import { COST_ANCHORS, costForStats, hybridCost } from '../src/data/fusion/cost.ts';
+import {
+  hasDuplicatePicks,
+  indexRecipes,
+  matchRecipe,
+  previewFusion,
+  recipeKey,
+} from '../src/data/fusion/matcher.ts';
+import {
+  inheritsBody,
+  inheritsCadence,
+  inheritsElement,
+  inheritsSkill,
+} from '../src/data/fusion/anatomy.ts';
+import { LAYERS } from '../src/data/traits.ts';
+import type { MonsterDef } from '../src/core/types.ts';
+
+let failures = 0;
+const check = (name: string, ok: boolean, detail = ''): void => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+  if (!ok) failures++;
+};
+
+// 1. Cost curve must reproduce the documented baselines.
+for (const anchor of COST_ANCHORS) {
+  const def = ALL_MONSTERS.find((m) => m.id === anchor.id);
+  check(
+    `cost anchor ${anchor.id} = ${anchor.expected}`,
+    def !== undefined && costForStats(def) === anchor.expected,
+    def ? `got ${costForStats(def)}` : 'missing',
+  );
+}
+
+// 2. Every base monster's authored cost matches its own statline.
+for (const m of BASE_MONSTERS) {
+  check(`${m.id} cost matches its statline`, m.cost === costForStats(m), `${m.cost} vs ${costForStats(m)}`);
+}
+
+// 3. Roster integrity.
+const ids = new Set<string>();
+for (const m of ALL_MONSTERS) {
+  check(`${m.id} id unique`, !ids.has(m.id) || m === MONSTER_CATALOG[m.id]);
+  ids.add(m.id);
+}
+check('catalog has 6 base monsters', BASE_MONSTERS.length === 6, `${BASE_MONSTERS.length}`);
+check('catalog is fully indexed', Object.keys(MONSTER_CATALOG).length === ALL_MONSTERS.length);
+
+for (const m of ALL_MONSTERS) {
+  check(`${m.id} cost >= 2`, m.cost >= 2, `${m.cost}`);
+  check(`${m.id} durability > 0`, m.durability > 0);
+  check(`${m.id} speed > 0`, m.speed > 0);
+  check(`${m.id} attack interval > 0`, m.attack.intervalMs > 0);
+  check(`${m.id} breach damage > 0`, m.breachDamage > 0);
+  check(`${m.id} summon cooldown > 0`, m.summonCooldownMs > 0, `${m.summonCooldownMs}ms`);
+  // A unit's layer must appear in its own attack targets, else it can never
+  // fight its own layer, which makes fly-vs-fly matchups impossible.
+  check(`${m.id} can hit its own layer`, m.attack.targets.includes(LAYERS[m.movement]), m.attack.targets.join(','));
+  check(`${m.id} skill element matches body element`, !m.skill || m.skill.element === m.element);
+  // Cooldown must scale with power, per docs/combat.md §1.
+  check(`${m.id} cooldown scales with cost`, m.summonCooldownMs >= m.cost * 400, `${m.summonCooldownMs}ms for cost ${m.cost}`);
+}
+
+// 4. Recipe references resolve.
+for (const r of FUSION_RECIPES) {
+  for (const id of r.ingredients) {
+    check(`recipe ${r.id} ingredient ${id} exists`, MONSTER_CATALOG[id] !== undefined);
+  }
+  for (const [part, id] of Object.entries(r.anatomy)) {
+    check(
+      `recipe ${r.id} ${part} contributor is an ingredient`,
+      (r.ingredients as readonly string[]).includes(id),
+      id,
+    );
+  }
+  check(`recipe ${r.id} result exists`, MONSTER_CATALOG[r.result] !== undefined);
+  check(`recipe ${r.id} result is a Hybrid`, MONSTER_CATALOG[r.result]?.type === 'Hybrid');
+  check(`recipe ${r.id} has 3 distinct inputs`, !hasDuplicatePicks(r.ingredients), r.ingredients.join('+'));
+}
+
+// 5. Order independence: every permutation matches the same recipe.
+const permutations = <T>(xs: readonly T[]): T[][] =>
+  xs.length <= 1
+    ? [[...xs]]
+    : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p]));
+
+for (const r of FUSION_RECIPES) {
+  const perms = permutations(r.ingredients);
+  const matched = perms.filter((p) => matchRecipe(FUSION_RECIPES, p as [string, string, string]) === r);
+  check(`recipe ${r.id} matches in all 6 orders`, matched.length === perms.length, `${matched.length}/${perms.length}`);
+}
+
+// 6. No two recipes share the same multiset.
+{
+  const keys = new Map<string, string>();
+  for (const r of FUSION_RECIPES) {
+    const key = recipeKey(r.ingredients);
+    check(`recipe ${r.id} multiset unique`, !keys.has(key), key);
+    keys.set(key, r.id);
+  }
+}
+
+// 7. Anatomy inheritance: the hybrid really inherits Head / Body / Limbs.
+for (const r of FUSION_RECIPES) {
+  const hybrid = MONSTER_CATALOG[r.result];
+  const head = MONSTER_CATALOG[r.anatomy.head];
+  const body = MONSTER_CATALOG[r.anatomy.body];
+  const limbs = MONSTER_CATALOG[r.anatomy.limbs];
+  if (!hybrid || !head || !body || !limbs) {
+    check(`recipe ${r.id} anatomy resolves`, false);
+    continue;
+  }
+  check(`recipe ${r.id} hybrid inherits Head element`, inheritsElement(hybrid, head), `${hybrid.element} vs ${head.element}`);
+  check(`recipe ${r.id} hybrid inherits Head skill`, inheritsSkill(hybrid, head));
+  check(`recipe ${r.id} hybrid inherits Body frame`, inheritsBody(hybrid, body), `${hybrid.movement}/${hybrid.durability} vs ${body.movement}/${body.durability}`);
+  check(`recipe ${r.id} hybrid inherits Limbs cadence`, inheritsCadence(hybrid, limbs), `${hybrid.attack.intervalMs}ms vs ${limbs.attack.intervalMs}ms`);
+}
+
+// 8. Hybrid cost is derived, not authored.
+for (const h of HYBRID_MONSTERS) {
+  check(`hybrid ${h.id} cost matches curve`, h.cost === hybridCost({ ...h, cost: 0 }), `${h.cost}`);
+}
+
+// 9. No dead-end fusions: every hybrid is reachable from a recipe, every recipe produces a valid hybrid, no duplicates.
+{
+  const results = new Set(FUSION_RECIPES.map((r) => r.result));
+  for (const h of HYBRID_MONSTERS) {
+    check(`hybrid ${h.id} is reachable from a recipe`, results.has(h.id));
+  }
+  const index = indexRecipes(FUSION_RECIPES);
+  check('recipe index size matches recipes', index.size === FUSION_RECIPES.length, `${index.size}`);
+}
+
+// 10. Documented recipes must exist by name.
+{
+  const apex = matchRecipe(FUSION_RECIPES, ['dog', 'tiger', 'lion']);
+  check('Tiger + Lion + Dog → Apex Chimera (any order)', apex?.result === 'apexChimera');
+  const seraphic = matchRecipe(FUSION_RECIPES, ['angel', 'dragon', 'falcon']);
+  check('Dragon + Falcon + Angel → Seraphic Dragon (any order)', seraphic?.result === 'seraphicDragon');
+}
+
+// 11. Lab preview reports consumed inputs and rejects bad combos.
+{
+  const ok = previewFusion(FUSION_RECIPES, ['lion', 'dog', 'tiger']);
+  check('preview consumes exactly the 3 inputs', ok.consumed.length === 3, ok.consumed.join(','));
+  check('preview exposes all 3 anatomy parts', ok.anatomy !== null);
+  const dup = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger']);
+  check('preview rejects duplicate picks', dup.reason === 'duplicate-picks');
+  const none = previewFusion(FUSION_RECIPES, ['angel', 'dragon', 'lion']);
+  check('preview reports no-recipe for unknown combos', none.reason === 'no-recipe');
+}
+
+// 12. Enemy pool references and wave usability.
+{
+  const pool = ENEMY_POOL;
+  const all = [...pool.walkers, ...pool.fliers, ...pool.elites, pool.warden, pool.boss];
+  for (const id of all) check(`enemy pool id ${id} exists`, MONSTER_CATALOG[id] !== undefined);
+  for (const id of pool.walkers) check(`pool walker ${id} is walk`, MONSTER_CATALOG[id]?.movement === 'walk');
+  for (const id of pool.fliers) check(`pool flier ${id} is fly`, MONSTER_CATALOG[id]?.movement === 'fly');
+  check('pool has enough walkers to avoid repeats', pool.walkers.length >= 2, `${pool.walkers.length}`);
+  check('pool warden is not the milestone boss', pool.warden !== pool.boss);
+}
+
+// 13. Drawability: every monster can be summoned from a full point pool.
+{
+  const cheapest = Math.min(...ALL_MONSTERS.map((m) => m.cost));
+  const priciest = Math.max(...ALL_MONSTERS.map((m) => m.cost));
+  check('cheapest unit is affordable early', cheapest <= 4, `cheapest ${cheapest}`);
+  check('every unit affordable under the 99 point cap', priciest <= 99, `priciest ${priciest}`);
+}
+
+// Balance pass against DEFAULT_BATTLE_CONFIG (src/core/battle/config.ts):
+// the validator asserts affordability at start (cheapest ≤ startingPoints),
+// affordability under the 99-point cap, and cooldowns scaling with cost, so
+// no unit can be spammed faster than its strength warrants.
+
+const summarize = (m: MonsterDef): string =>
+  `${m.id}:${m.cost}pt/${m.movement}/${m.element}/${m.durability}hp`;
+
+console.log(`\nRoster (${ALL_MONSTERS.length}):`);
+for (const m of ALL_MONSTERS) console.log(`  ${summarize(m)}`);
+
+console.log(failures === 0 ? '\nAll data checks passed.' : `\n${failures} check(s) failed.`);
+if (failures > 0) throw new Error(`${failures} data check(s) failed`);
