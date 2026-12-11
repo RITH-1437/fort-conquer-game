@@ -1,12 +1,10 @@
 import Phaser from 'phaser';
 import type { MonsterDef } from '@core/types.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
-import { elementColor } from '@data/monsters/elements.ts';
 import { storeUnlockStage } from '@data/monsters/unlocks.ts';
 import { stageLabel } from '@core/waves/worlds.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
-import { addPortrait } from '@ui/common/portrait.ts';
-import { monsterStats } from '@ui/lab/monsterStats.ts';
+import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import {
   beastBlock,
   beastPrice,
@@ -146,27 +144,20 @@ export class StoreScene extends Phaser.Scene {
     const owned = isUnlocked(this.profile, m.id);
     const block = beastBlock(this.profile, m.id);
     const locked = block === 'locked';
-    const color = hex(elementColor(m.element));
     const w = 390;
     const h = 100;
 
-    this.dynamic.add(this.add.rectangle(x + w / 2, y + h / 2, w, h, C.slot).setStrokeStyle(2, color, locked ? 0.25 : 0.9));
-    this.dynamic.add(this.add.rectangle(x + w / 2, y + 3, w, 6, color, locked ? 0.3 : 0.9));
-    const pic = addPortrait(this, x + 50, y + 52, m.id, m, 86, 62).setAlpha(locked ? 0.25 : 1);
-    this.dynamic.add(pic);
-
-    const st = monsterStats(m);
-    this.text(x + 102, y + 12, m.name, locked ? C.muted : C.text, 15, true);
-    this.text(x + 102, y + 34, `${m.movement.toUpperCase()} · HP ${st.durability} · DMG ${st.damage} · ${st.attackSpeed}/s`, C.muted, 12);
-    this.text(
-      x + 102,
-      y + 54,
-      owned ? `OWNED · ${ownedCount(this.profile, m.id)} in Lab` : locked ? `Unlocks at Stage ${stageLabel(storeUnlockStage(m.id))}` : 'New beast · joins your deck',
-      owned ? C.good : locked ? C.bad : C.gold,
-      12,
-      true,
-    );
-    this.text(x + 102, y + 74, `battle cost ${m.cost}`, C.muted, 12);
+    // Shared card design (battle deck, Store, Lab). The buy button sits on its right.
+    const card = addMonsterCard(this, x + w / 2, y + h / 2, w, h, m, {
+      footer: owned
+        ? `OWNED · ${ownedCount(this.profile, m.id)} in Lab`
+        : locked
+          ? `Unlocks at Stage ${stageLabel(storeUnlockStage(m.id))}`
+          : 'New beast · joins your deck',
+      footerColor: owned ? C.good : locked ? C.bad : C.gold,
+    });
+    card.setReady(!locked);
+    this.dynamic.add(card.container);
 
     if (locked) {
       this.text(x + w - 16, y + 62, '🔒', C.muted, 26).setOrigin(1, 0.5);
