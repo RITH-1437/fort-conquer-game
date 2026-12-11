@@ -3,6 +3,7 @@ import type { AudioManager } from '@audio/AudioManager.ts';
 import type { AnatomyPart, FusionRecipe, MonsterCatalog, MonsterDef } from '@core/types.ts';
 import type { FusionPreview } from '@data/fusion/matcher.ts';
 import { elementCss, elementHex } from '@rendering/constants.ts';
+import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 
 export interface FusionRevealOptions {
@@ -276,9 +277,19 @@ export const playFusionReveal = (
       .rectangle(0, 0, 440, 260, 0x0b1220, 0.96)
       .setStrokeStyle(2.5, accentHex, 1);
 
-    const crest = scene.add.graphics().setPosition(0, -48);
-    if (resultDef) {
-      drawHybridCrest(crest, resultDef, accentHex);
+    const texKey = monsterTextureKey(recipe.result);
+    let artObj: Phaser.GameObjects.GameObject;
+    if (scene.textures.exists(texKey)) {
+      const img = scene.add.image(0, -48, texKey);
+      const scale = Math.min(110 / Math.max(1, img.width), 78 / Math.max(1, img.height));
+      img.setScale(scale);
+      artObj = img;
+    } else {
+      const crest = scene.add.graphics().setPosition(0, -48);
+      if (resultDef) {
+        drawHybridCrest(crest, resultDef, accentHex);
+      }
+      artObj = crest;
     }
 
     const badge = scene.add
@@ -331,7 +342,7 @@ export const playFusionReveal = (
       })
       .setOrigin(0.5);
 
-    resultPanel.add([frame, crest, badge, hybridName, statsText, anatomyText, dismissHint]);
+    resultPanel.add([frame, artObj, badge, hybridName, statsText, anatomyText, dismissHint]);
     root.add(resultPanel);
 
     if (resultDef?.movement === 'walk') {
