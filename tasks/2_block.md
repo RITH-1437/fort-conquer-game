@@ -69,8 +69,8 @@ You are Codex, working inside `../fc-codex` on branch `codex-work` for the Fort 
    - Monster Store entries (`StoreItem`) grouped by `MonsterType` in `src/data/store/`.
    - Generator upgrade costs to level 2 and 3 as `GeneratorUpgradeCosts`, for CC to adopt in `BattleConfig`.
    - A save/persistence schema for owned monsters, unlocked hybrids and hybrid tiers.
-   - A validator in `scripts/` (`npm run validate:data`): every recipe references existing monsters, has exactly 3 ingredients, and maps Head / Body / Limbs to its ingredients; costs rise with strength and skill; no dead-end or duplicate recipes.
-4. Run `npm run typecheck` and `npm run validate:data`. Push to `codex-work` and open a PR into `main` (`gh pr create --base main --head codex-work`). Task 03 can go in its own earlier PR.
+   - A validator in `scripts/` (`npm run check:data`): every recipe references existing monsters, has exactly 3 ingredients, and maps Head / Body / Limbs to its ingredients; costs rise with strength and skill; no dead-end or duplicate recipes.
+4. Run `npm run typecheck` and `npm run check:data`. Push to `codex-work` and open a PR into `main` (`gh pr create --base main --head codex-work`). Task 03 can go in its own earlier PR.
 
 ---
 
