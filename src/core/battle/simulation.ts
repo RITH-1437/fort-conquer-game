@@ -1,0 +1,253 @@
+/**
+ * Headless 5-lane battle simulation (Task 01).
+ *
+ * Pure TypeScript: no Phaser, no DOM, no wall-clock time, no Math.random.
+ * Given the same config, catalog and actions per tick, every run produces
+ * identical state — the replay system depends on this.
+ *
+ * Tick order:
+ *   1. generator income
+ *   2. queued actions (summon / upgrade)
+ *   3. each unit, in uid order: attack, or move (walk units can be blocked)
+ *   4. breaches damage the shared Fort HP; dead and breached units are removed
+ *   5. outcome check, then tick/time advance
+ */
+import { accrueIncome, generatorRate, nextUpgradeCost, roundPoints } from '../economy/generator.ts';
+import { nextRandom, normalizeSeed } from '../replay/rng.ts';
+import {
+  LAYER_OF,
+  type BattleAction,
+  type BattleConfig,
+  type BattleEvent,
+  type BattleState,
+  type GeneratorLevel,
+  type LaneIndex,
+  type MonsterCatalog,
+  type MonsterId,
+  type RejectReason,
+  type Side,
+  type UnitState,
+} from '../types.ts';
+import { BLOCK_DISTANCE } from './config.ts';
+
+const opponent = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
+
+/** +1 for player units (toward the enemy fort at 1), -1 for enemy units. */
+const direction = (side: Side): 1 | -1 => (side === 'player' ? 1 : -1);
+
+export const createBattle = (config: BattleConfig): BattleState => ({
+  config,
+  tick: 0,
+  timeMs: 0,
+  rngState: normalizeSeed(config.seed),
+  nextUid: 1,
+  units: [],
+  forts: {
+    player: { hp: config.playerFortHp, maxHp: config.playerFortHp },
+    enemy: { hp: config.enemyFortHp, maxHp: config.enemyFortHp },
+  },
+  economy: { points: config.startingPoints, generatorLevel: 1 },
+  cardReadyAtMs: {},
+  outcome: 'ongoing',
+});
+
+const countUnits = (state: BattleState, side: Side, lane?: LaneIndex): number =>
+  state.units.filter((u) => u.side === side && (lane === undefined || u.lane === lane)).length;
+
+/**
+ * Places a unit on its side's fort line, enforcing unit caps only.
+ * Used by player summons (after cost/cooldown checks) and by the wave
+ * system (Task 02) for enemy spawns, which cost nothing.
+ */
+export const spawnUnit = (
+  state: BattleState,
+  catalog: MonsterCatalog,
+  side: Side,
+  defId: MonsterId,
+  lane: LaneIndex,
+  events: BattleEvent[],
+): UnitState | RejectReason => {
+  const def = catalog[defId];
+  if (!def) return 'unknown-monster';
+  if (countUnits(state, side, lane) >= state.config.unitCapPerLane) return 'lane-cap';
+  if (countUnits(state, side) >= state.config.unitCapTotal) return 'total-cap';
+
+  const unit: UnitState = {
+    uid: state.nextUid++,
+    defId,
+    side,
+    lane,
+    layer: LAYER_OF[def.movement],
+    position: side === 'player' ? 0 : 1,
+    hp: def.durability,
+    nextAttackAtMs: state.timeMs,
+    activity: 'advancing',
+    targetUid: null,
+  };
+  state.units.push(unit);
+  events.push({ type: 'unitSpawned', uid: unit.uid, side, defId, lane });
+  return unit;
+};
+
+const reject = (events: BattleEvent[], action: BattleAction, reason: RejectReason): false => {
+  events.push({ type: 'actionRejected', action, reason });
+  return false;
+};
+
+/** Validates and applies one player action. Returns true when it took effect. */
+export const applyAction = (
+  state: BattleState,
+  catalog: MonsterCatalog,
+  action: BattleAction,
+  events: BattleEvent[],
+): boolean => {
+  if (state.outcome !== 'ongoing') return reject(events, action, 'battle-over');
+
+  switch (action.type) {
+    case 'summon': {
+      const def = catalog[action.monsterId];
+      if (!def) return reject(events, action, 'unknown-monster');
+      if (state.economy.points < def.cost) return reject(events, action, 'not-enough-points');
+      if (state.timeMs < (state.cardReadyAtMs[def.id] ?? 0)) return reject(events, action, 'card-cooldown');
+
+      const spawned = spawnUnit(state, catalog, 'player', def.id, action.lane, events);
+      if (typeof spawned === 'string') return reject(events, action, spawned);
+
+      state.economy.points = roundPoints(state.economy.points - def.cost);
+      state.cardReadyAtMs[def.id] = state.timeMs + def.summonCooldownMs;
+      return true;
+    }
+    case 'upgradeGenerator': {
+      const cost = nextUpgradeCost(state);
+      if (cost === null) return reject(events, action, 'generator-max');
+      if (state.economy.points < cost) return reject(events, action, 'not-enough-points');
+
+      state.economy.points = roundPoints(state.economy.points - cost);
+      const level = (state.economy.generatorLevel + 1) as GeneratorLevel;
+      state.economy.generatorLevel = level;
+      events.push({ type: 'generatorUpgraded', level, rate: generatorRate(level) });
+      return true;
+    }
+  }
+};
+
+/** Distance from `from` to `to` along `from`'s direction of travel (negative = behind). */
+const aheadDistance = (from: UnitState, to: UnitState): number =>
+  (to.position - from.position) * direction(from.side);
+
+const rollDamage = (state: BattleState, base: number): number => {
+  const variance = state.config.damageVariance;
+  const roll = 1 + variance * (2 * nextRandom(state) - 1);
+  return Math.max(1, Math.round(base * roll));
+};
+
+const updateUnit = (
+  state: BattleState,
+  catalog: MonsterCatalog,
+  unit: UnitState,
+  events: BattleEvent[],
+): void => {
+  const def = catalog[unit.defId];
+  if (!def) return;
+
+  const enemiesInLane = state.units.filter(
+    (e) => e.side !== unit.side && e.lane === unit.lane && e.hp > 0,
+  );
+
+  // 1. Attack the nearest enemy ahead that this unit can hit.
+  let target: UnitState | null = null;
+  let targetDistance = Infinity;
+  for (const enemy of enemiesInLane) {
+    if (!def.attack.targets.includes(enemy.layer)) continue;
+    const d = aheadDistance(unit, enemy);
+    if (d < -BLOCK_DISTANCE || d > def.attack.range) continue;
+    if (d < targetDistance || (d === targetDistance && target !== null && enemy.uid < target.uid)) {
+      target = enemy;
+      targetDistance = d;
+    }
+  }
+
+  if (target) {
+    unit.activity = 'attacking';
+    unit.targetUid = target.uid;
+    if (state.timeMs >= unit.nextAttackAtMs) {
+      const damage = rollDamage(state, def.attack.damage);
+      target.hp = Math.max(0, target.hp - damage);
+      unit.nextAttackAtMs = state.timeMs + def.attack.intervalMs;
+      events.push({ type: 'attack', attacker: unit.uid, target: target.uid, damage });
+      if (target.hp === 0) {
+        events.push({ type: 'unitDied', uid: target.uid, side: target.side, lane: target.lane });
+      }
+    }
+    return;
+  }
+
+  unit.targetUid = null;
+
+  // 2. walk units are body-blocked by enemy ground units; fly units pass over them.
+  if (unit.layer === 'ground') {
+    const blocked = enemiesInLane.some((e) => {
+      if (e.layer !== 'ground') return false;
+      const d = aheadDistance(unit, e);
+      return d >= -BLOCK_DISTANCE && d <= BLOCK_DISTANCE;
+    });
+    if (blocked) {
+      unit.activity = 'blocked';
+      return;
+    }
+  }
+
+  // 3. Advance.
+  unit.activity = 'advancing';
+  const step = (def.speed * state.config.tickMs) / 1000;
+  unit.position = Math.min(1, Math.max(0, unit.position + direction(unit.side) * step));
+};
+
+const hasBreached = (unit: UnitState): boolean =>
+  unit.side === 'player' ? unit.position >= 1 : unit.position <= 0;
+
+/**
+ * Advances the battle by one tick. `actions` are the player's inputs for
+ * this tick. Returns the events produced, in order.
+ */
+export const stepBattle = (
+  state: BattleState,
+  catalog: MonsterCatalog,
+  actions: readonly BattleAction[] = [],
+): BattleEvent[] => {
+  const events: BattleEvent[] = [];
+
+  if (state.outcome !== 'ongoing') {
+    for (const action of actions) reject(events, action, 'battle-over');
+    return events;
+  }
+
+  accrueIncome(state);
+  for (const action of actions) applyAction(state, catalog, action, events);
+
+  for (const unit of state.units) {
+    if (unit.hp > 0) updateUnit(state, catalog, unit, events);
+  }
+
+  const breached = new Set<number>();
+  for (const unit of state.units) {
+    if (unit.hp <= 0 || !hasBreached(unit)) continue;
+    const def = catalog[unit.defId];
+    const fortSide = opponent(unit.side);
+    const fort = state.forts[fortSide];
+    const damage = def?.breachDamage ?? 0;
+    fort.hp = Math.max(0, fort.hp - damage);
+    breached.add(unit.uid);
+    events.push({ type: 'fortDamaged', side: fortSide, lane: unit.lane, damage, hpLeft: fort.hp, by: unit.uid });
+  }
+
+  state.units = state.units.filter((u) => u.hp > 0 && !breached.has(u.uid));
+
+  if (state.forts.player.hp <= 0) state.outcome = 'defeat';
+  else if (state.forts.enemy.hp <= 0) state.outcome = 'victory';
+  if (state.outcome !== 'ongoing') events.push({ type: 'outcome', outcome: state.outcome });
+
+  state.tick += 1;
+  state.timeMs += state.config.tickMs;
+  return events;
+};

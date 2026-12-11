@@ -1,0 +1,274 @@
+/**
+ * Shared contracts for Fort Conquer Rebuild.
+ *
+ * Owner: CC. Every agent imports from here; change it only through CC
+ * (open an [OPEN] note in docs/cc/ if you need a new field).
+ *
+ * Rules for this file:
+ * - Types and plain constants only. No Phaser, no DOM, no runtime logic.
+ * - Erasable syntax only (no enums, namespaces or parameter properties),
+ *   so src/core runs headless in Node with native type stripping.
+ */
+
+// ---------------------------------------------------------------------------
+// Battlefield
+// ---------------------------------------------------------------------------
+
+export const LANE_COUNT = 5;
+export type LaneIndex = 0 | 1 | 2 | 3 | 4;
+export const LANES: readonly LaneIndex[] = [0, 1, 2, 3, 4];
+
+/** Which side a unit or fort belongs to. */
+export type Side = 'player' | 'enemy';
+
+/**
+ * Lane position runs from 0 (player fort line) to 1 (enemy fort line).
+ * Player units move toward 1, enemy units toward 0.
+ */
+export type LanePosition = number;
+
+// ---------------------------------------------------------------------------
+// Monsters
+// ---------------------------------------------------------------------------
+
+export type MonsterId = string;
+
+/** walk units are ground units; fly units travel on the elevated air layer. */
+export type Movement = 'walk' | 'fly';
+
+/** The layer a unit occupies: walk → ground, fly → air. */
+export type Layer = 'ground' | 'air';
+export const LAYER_OF: Readonly<Record<Movement, Layer>> = { walk: 'ground', fly: 'air' };
+
+/** Store grouping. Hybrid is used for Monster Lab results. */
+export type MonsterType = 'Beast' | 'Avian' | 'Celestial' | 'Drake' | 'Hybrid';
+
+export type Element = 'physical' | 'fire' | 'radiant' | 'wind';
+
+export interface AttackProfile {
+  /** Damage per hit against units. */
+  readonly damage: number;
+  /** Reach in lane-position units (0..1). Melee ≈ 0.03, ranged ≈ 0.1+. */
+  readonly range: number;
+  /** Milliseconds between hits. */
+  readonly intervalMs: number;
+  /** Layers this unit can hit. A walk melee unit is usually ['ground']. */
+  readonly targets: readonly Layer[];
+}
+
+export interface SkillDef {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly element: Element;
+}
+
+export interface MonsterDef {
+  readonly id: MonsterId;
+  readonly name: string;
+  readonly type: MonsterType;
+  /** Free-text battlefield role, e.g. "Skirmisher", "Vanguard". */
+  readonly role: string;
+  readonly movement: Movement;
+  /** Max HP. */
+  readonly durability: number;
+  /** Lane-position units per second. */
+  readonly speed: number;
+  readonly attack: AttackProfile;
+  /** Damage dealt to the shared Fort HP when this unit breaches a fort line. */
+  readonly breachDamage: number;
+  /** Battle points needed to summon. Baseline: Dog 2, Tiger 5, Lion 6. */
+  readonly cost: number;
+  /** Per-card cooldown after a summon, scaled to strength/cost. */
+  readonly summonCooldownMs: number;
+  readonly element: Element;
+  readonly skill?: SkillDef;
+}
+
+/** Lookup table the simulation receives; built by src/data (Codex). */
+export type MonsterCatalog = Readonly<Record<MonsterId, MonsterDef>>;
+
+// ---------------------------------------------------------------------------
+// Monster Lab fusion (data owned by Codex, Task 03)
+// ---------------------------------------------------------------------------
+
+/** Head = skill/magic, Body = durability & walk/fly frame, Limbs = combat style & cadence. */
+export type AnatomyPart = 'head' | 'body' | 'limbs';
+
+export interface FusionRecipe {
+  readonly id: string;
+  /** Order-independent: matched as a multiset. */
+  readonly ingredients: readonly [MonsterId, MonsterId, MonsterId];
+  readonly result: MonsterId;
+  /** Which ingredient contributes each anatomy part. */
+  readonly anatomy: Readonly<Record<AnatomyPart, MonsterId>>;
+}
+
+// ---------------------------------------------------------------------------
+// Economy
+// ---------------------------------------------------------------------------
+
+export type GeneratorLevel = 1 | 2 | 3;
+export const MAX_GENERATOR_LEVEL: GeneratorLevel = 3;
+
+/** Battle points per second for each generator level. */
+export const GENERATOR_RATES: Readonly<Record<GeneratorLevel, number>> = { 1: 2, 2: 3, 3: 5 };
+
+/** Cost to upgrade *to* the given level. */
+export type GeneratorUpgradeCosts = Readonly<Record<2 | 3, number>>;
+
+export interface StoreItem {
+  readonly monsterId: MonsterId;
+  readonly type: MonsterType;
+  /** Price in store currency (separate from battle points). */
+  readonly price: number;
+}
+
+// ---------------------------------------------------------------------------
+// Waves & stages (rules owned by CC, Task 02)
+// ---------------------------------------------------------------------------
+
+export type WaveKind = 'normal' | 'mid' | 'final';
+export type WaveDifficulty = 'Easy' | 'Medium' | 'Hard to Break';
+export const WAVE_ORDER: readonly WaveKind[] = ['normal', 'mid', 'final'];
+export const WAVE_DIFFICULTY: Readonly<Record<WaveKind, WaveDifficulty>> = {
+  normal: 'Easy',
+  mid: 'Medium',
+  final: 'Hard to Break',
+};
+
+/** Critical / Final Boss stage: Stage 1 and every multiple of 5. */
+export const isBossStage = (stage: number): boolean => stage === 1 || stage % 5 === 0;
+
+export interface WaveSpawn {
+  readonly monsterId: MonsterId;
+  readonly lane: LaneIndex;
+  /** Offset from the start of the wave. */
+  readonly atMs: number;
+  readonly isBoss?: boolean;
+}
+
+export interface WaveDef {
+  readonly kind: WaveKind;
+  readonly spawns: readonly WaveSpawn[];
+}
+
+export interface StageDef {
+  readonly stage: number;
+  readonly isBoss: boolean;
+  /** stage / 5 for milestone stages, 0 otherwise (Stage 1 uses its own intro tuning). */
+  readonly bossTier: number;
+  readonly waves: readonly WaveDef[];
+}
+
+// ---------------------------------------------------------------------------
+// Battle configuration
+// ---------------------------------------------------------------------------
+
+export interface BattleConfig {
+  readonly seed: number;
+  /** Fixed simulation step. */
+  readonly tickMs: number;
+  readonly playerFortHp: number;
+  readonly enemyFortHp: number;
+  readonly startingPoints: number;
+  /** Points stop accumulating at this cap. */
+  readonly pointCap: number;
+  readonly generatorUpgradeCosts: GeneratorUpgradeCosts;
+  /** Max active units per side per lane. */
+  readonly unitCapPerLane: number;
+  /** Max active units per side across all lanes. */
+  readonly unitCapTotal: number;
+  /** Damage varies by ±this fraction, rolled from the seeded RNG. */
+  readonly damageVariance: number;
+}
+
+// ---------------------------------------------------------------------------
+// Battle state (headless simulation output; read-only for UI/rendering)
+// ---------------------------------------------------------------------------
+
+export type UnitUid = number;
+
+export interface UnitState {
+  readonly uid: UnitUid;
+  readonly defId: MonsterId;
+  readonly side: Side;
+  readonly lane: LaneIndex;
+  readonly layer: Layer;
+  position: LanePosition;
+  hp: number;
+  /** Simulation time when the unit may attack again. */
+  nextAttackAtMs: number;
+  /** What the unit did on the last tick, for rendering. */
+  activity: 'advancing' | 'attacking' | 'blocked';
+  targetUid: UnitUid | null;
+}
+
+export interface FortState {
+  hp: number;
+  readonly maxHp: number;
+}
+
+export interface EconomyState {
+  points: number;
+  generatorLevel: GeneratorLevel;
+}
+
+export type BattleOutcome = 'ongoing' | 'victory' | 'defeat';
+
+export interface BattleState {
+  readonly config: BattleConfig;
+  tick: number;
+  timeMs: number;
+  /** Internal RNG state; advance only through src/core/replay/rng.ts. */
+  rngState: number;
+  nextUid: UnitUid;
+  units: UnitState[];
+  forts: Record<Side, FortState>;
+  economy: EconomyState;
+  /** Simulation time when each card can be summoned again. */
+  cardReadyAtMs: Record<MonsterId, number>;
+  outcome: BattleOutcome;
+}
+
+// ---------------------------------------------------------------------------
+// Player actions (input) and battle events (output)
+// ---------------------------------------------------------------------------
+
+export type BattleAction =
+  | { readonly type: 'summon'; readonly monsterId: MonsterId; readonly lane: LaneIndex }
+  | { readonly type: 'upgradeGenerator' };
+
+export type RejectReason =
+  | 'battle-over'
+  | 'unknown-monster'
+  | 'not-enough-points'
+  | 'card-cooldown'
+  | 'lane-cap'
+  | 'total-cap'
+  | 'generator-max';
+
+export type BattleEvent =
+  | { readonly type: 'unitSpawned'; readonly uid: UnitUid; readonly side: Side; readonly defId: MonsterId; readonly lane: LaneIndex }
+  | { readonly type: 'actionRejected'; readonly action: BattleAction; readonly reason: RejectReason }
+  | { readonly type: 'attack'; readonly attacker: UnitUid; readonly target: UnitUid; readonly damage: number }
+  | { readonly type: 'unitDied'; readonly uid: UnitUid; readonly side: Side; readonly lane: LaneIndex }
+  | { readonly type: 'fortDamaged'; readonly side: Side; readonly lane: LaneIndex; readonly damage: number; readonly hpLeft: number; readonly by: UnitUid }
+  | { readonly type: 'generatorUpgraded'; readonly level: GeneratorLevel; readonly rate: number }
+  | { readonly type: 'outcome'; readonly outcome: Exclude<BattleOutcome, 'ongoing'> };
+
+// ---------------------------------------------------------------------------
+// Replay
+// ---------------------------------------------------------------------------
+
+export interface ReplayEntry {
+  /** Tick on which the action is applied (before movement/combat). */
+  readonly tick: number;
+  readonly action: BattleAction;
+}
+
+export interface ReplayLog {
+  readonly version: 1;
+  readonly config: BattleConfig;
+  readonly entries: readonly ReplayEntry[];
+}
