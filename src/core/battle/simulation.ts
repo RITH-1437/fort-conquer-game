@@ -8,7 +8,9 @@
  * Tick order:
  *   1. generator income
  *   2. queued actions (summon / upgrade)
- *   3. each unit, in uid order: attack, or move (walk units can be blocked)
+ *   3. each unit, in uid order: attack, or move (walk units can be blocked).
+ *      Targeting rule: walk units hit only walk (ground) units; fly units hit
+ *      both walk and fly units. This holds whatever the catalog says.
  *   4. units arriving at a fort line deal their breach hit and stay there,
  *      sieging the fort (attacking it) until killed; dead units are removed
  *   5. outcome check, then tick/time advance
@@ -23,7 +25,9 @@ import {
   type BattleState,
   type GeneratorLevel,
   type LaneIndex,
+  type Layer,
   type MonsterCatalog,
+  type MonsterDef,
   type MonsterId,
   type RejectReason,
   type Side,
@@ -141,6 +145,13 @@ export const applyAction = (
   }
 };
 
+/**
+ * Layers a monster can attack. Walk units can never hit fly units; fly units
+ * can hit both. Enforced here so roster data cannot break the rule.
+ */
+export const effectiveTargets = (def: MonsterDef): readonly Layer[] =>
+  def.movement === 'walk' ? ['ground'] : ['ground', 'air'];
+
 /** Distance from `from` to `to` along `from`'s direction of travel (negative = behind). */
 const aheadDistance = (from: UnitState, to: UnitState): number =>
   (to.position - from.position) * direction(from.side);
@@ -168,7 +179,7 @@ const updateUnit = (
   let target: UnitState | null = null;
   let targetDistance = Infinity;
   for (const enemy of enemiesInLane) {
-    if (!def.attack.targets.includes(enemy.layer)) continue;
+    if (!effectiveTargets(def).includes(enemy.layer)) continue;
     const d = aheadDistance(unit, enemy);
     if (d < -BLOCK_DISTANCE || d > def.attack.range) continue;
     if (d < targetDistance || (d === targetDistance && target !== null && enemy.uid < target.uid)) {

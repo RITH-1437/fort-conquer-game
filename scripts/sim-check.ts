@@ -29,13 +29,15 @@ const unit = (over: Partial<MonsterDef> & Pick<MonsterDef, 'id' | 'movement'>): 
 const catalog: MonsterCatalog = {
   dog: unit({ id: 'dog', movement: 'walk', cost: 2 }),
   lion: unit({ id: 'lion', movement: 'walk', cost: 6, durability: 300, attack: { damage: 30, range: 0.03, intervalMs: 800, targets: ['ground'] } }),
-  // Can only hit air, so an enemy wall blocks it without a fight.
-  skyHunter: unit({ id: 'skyHunter', movement: 'walk', attack: { damage: 10, range: 0.03, intervalMs: 500, targets: ['air'] } }),
+  // Walker with zero reach: it can never land a hit, so an enemy wall blocks it without a fight.
+  skyHunter: unit({ id: 'skyHunter', movement: 'walk', attack: { damage: 10, range: 0, intervalMs: 500, targets: ['ground'] } }),
+  // Walker whose data wrongly claims it can hit air: the core rule must still stop it.
+  badWalker: unit({ id: 'badWalker', movement: 'walk', durability: 5000, speed: 0, attack: { damage: 50, range: 0.2, intervalMs: 200, targets: ['air', 'ground'] } }),
   // Flies and only hits air: must pass over ground units untouched.
   falcon: unit({ id: 'falcon', movement: 'fly', speed: 0.25, attack: { damage: 10, range: 0.05, intervalMs: 400, targets: ['air'] } }),
   wall: unit({ id: 'wall', movement: 'walk', speed: 0, durability: 10_000, attack: { damage: 0, range: 0, intervalMs: 1000, targets: [] } }),
   // Stationary defender near the player fort that kills anything that walks into reach: lets wave tests clear every enemy.
-  tower: unit({ id: 'tower', movement: 'walk', speed: 0, durability: 1e9, cost: 0, summonCooldownMs: 0, breachDamage: 0, attack: { damage: 1e6, range: 0.3, intervalMs: 100, targets: ['ground', 'air'] } }),
+  tower: unit({ id: 'tower', movement: 'fly', speed: 0, durability: 1e9, cost: 0, summonCooldownMs: 0, breachDamage: 0, attack: { damage: 1e6, range: 0.3, intervalMs: 100, targets: ['ground', 'air'] } }),
 };
 
 const config: BattleConfig = { ...DEFAULT_BATTLE_CONFIG, seed: 42 };
@@ -98,8 +100,24 @@ const rejections = (events: BattleEvent[]) =>
   for (let i = 0; i < ticksFor(10_000); i++) all.push(...s.step());
   const walker = s.state.units.find((u) => u.defId === 'skyHunter');
   check('walk unit is blocked by enemy ground unit', walker?.activity === 'blocked', `pos=${walker?.position.toFixed(3)}`);
-  const falconBreach = all.some((e) => e.type === 'fortDamaged' && e.side === 'enemy');
-  check('fly unit bypasses ground blocker and breaches', falconBreach, `enemyFort=${s.state.forts.enemy.hp}`);
+  const falcon = s.state.units.find((u) => u.defId === 'falcon');
+  const falconHitWall = all.some((e) => e.type === 'attack' && e.attacker === falcon?.uid);
+  check('fly unit is not body-blocked and attacks the walk unit below it', falconHitWall && falcon?.activity !== 'blocked', `pos=${falcon?.position.toFixed(3)}`);
+}
+
+// 5b. Targeting rule: walk units cannot attack fly units; fly units can attack walk units.
+{
+  const s = createBattleSession({ ...config, startingPoints: 99 }, catalog);
+  spawnUnit(s.state, catalog, 'player', 'badWalker', 4, []);
+  s.state.units[0]!.position = 0.6;
+  spawnUnit(s.state, catalog, 'enemy', 'falcon', 4, []);
+  const all: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(8_000); i++) all.push(...s.step());
+  const walker = s.state.units.find((u) => u.defId === 'badWalker');
+  const walkerHitFly = all.some((e) => e.type === 'attack' && e.attacker === walker?.uid);
+  const flyHitWalker = all.some((e) => e.type === 'attack' && e.target === walker?.uid);
+  check('walk unit never attacks a fly unit (even if its data says it can)', walker !== undefined && !walkerHitFly);
+  check('fly unit attacks a walk unit', flyHitWalker);
 }
 
 // 6. Combat: opposing walk units fight and one dies.

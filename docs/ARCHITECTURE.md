@@ -81,14 +81,14 @@ Need a new field? Add a request to [`docs/cc/contract-requests.md`](cc/contract-
 - **Lanes & positions:** 5 horizontal lanes. Position runs from `0` (player fort line) to `1` (enemy fort line).
 - **Shared Fort HP:** One HP pool per side across all lanes. A unit reaching the opposing fort line deals its `breachDamage` (× its `power`) once, then **stays and sieges**: it keeps attacking the fort with its normal attack (damage and interval) until it is killed. Enemy units in range still come first, and a sieging walk unit blocks enemy walkers. `UnitState.atFort` marks sieging units; `fortDamaged.hit` is `'breach'` for the first hit and `'siege'` for each later one.
 - **Win / loss:** Victory when Enemy Fort HP reaches 0 **or** all 3 waves of a stage (including any boss) are cleared. Defeat when Player Fort HP reaches 0.
-- **walk vs. fly:** `walk` units occupy the ground layer and are body-blocked by enemy ground units. `fly` units occupy the air layer and pass over ground units. A unit attacks the nearest enemy ahead within range **on a layer its attack can target**.
+- **walk vs. fly:** `walk` units occupy the ground layer and are body-blocked by enemy ground units. `fly` units occupy the air layer and pass over ground units. A unit attacks the nearest enemy ahead within range. **Targeting rule (enforced in core, `effectiveTargets`): walk units can attack only walk units; fly units can attack both walk and fly units.** `attack.targets` in the roster must agree, and the validator should check it.
 - **Summoning:** Requires enough battle points, a ready card (per-card `summonCooldownMs`), and room under the per-lane and total unit caps.
 - **Point generator:** Level 1 = 2/s, Level 2 = 3/s, Level 3 = 5/s. Upgrade costs and point cap come from `BattleConfig`.
 - **Summon costs:** Scale with durability, combat style and skill. Baseline: Dog 2, Tiger 5, Lion 6.
 - **Waves:** 3 per lane — normal (Easy), mid (Medium), final (Hard to Break), built by `buildStageDef(stage, enemyPool)` and run by `createStageSession`. See `docs/cc/02_wave_stages_and_boss_rules.md`.
 - **Boss stages:** `stage === 1 || stage % 5 === 0`. Stage 1 uses a moderate Warden; milestone bosses scale by tier = `stage / 5` (HP, damage, attack speed, escorts).
 - **Monster Store:** Grouped by `MonsterType`. *(Codex Task 04, OC Task 06)*
-- **Monster Lab:** 3 monsters, order-independent, mapped to Head (skill/magic), Body (durability & walk/fly frame) and Hand & Foot (combat style & cadence); ingredients are consumed. *(Codex Task 03, OC Task 06)*
+- **Monster Lab:** 3 monsters of the **same movement type** (all walk or all fly; repeats allowed), order-independent, mapped to Head (skill/magic), Body (durability & walk/fly frame) and Hand & Foot (combat style & cadence); ingredients are consumed. *(Codex Task 03, OC Task 06)*
 
 ## 7. Simulation Loop & Determinism
 

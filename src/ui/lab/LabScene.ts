@@ -5,7 +5,9 @@ import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { elementColor } from '@data/monsters/elements.ts';
+import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { playFusionReveal } from '@rendering/vfx/index.ts';
+import { addPortrait } from '@ui/common/portrait.ts';
 import { monsterStats } from '@ui/lab/monsterStats.ts';
 import {
   MAX_HYBRID_TIER,
@@ -56,6 +58,15 @@ export class LabScene extends Phaser.Scene {
 
   constructor() {
     super('lab');
+  }
+
+  preload(): void {
+    preloadMonsterSprites(this);
+  }
+
+  /** A monster picture added to the redrawn layer. */
+  private portrait(x: number, y: number, id: MonsterId, maxW: number, maxH: number, alpha = 1): void {
+    this.dynamic.add(addPortrait(this, x, y, id, this.def(id), maxW, maxH).setAlpha(alpha));
   }
 
   create(): void {
@@ -246,15 +257,8 @@ export class LabScene extends Phaser.Scene {
       this.dynamic.add(card);
       this.dynamic.add(this.add.rectangle(x + 87, y + 6, 174, 10, hex(elementColor(m.element)), have > 0 ? 0.9 : 0.3));
 
-      const color = hex(elementColor(m.element));
-      const shape =
-        m.movement === 'fly'
-          ? this.add.triangle(x + 22, y + 30, 0, 18, 12, 0, 24, 18, color)
-          : this.add.circle(x + 22, y + 30, 10, color);
-      shape.setAlpha(have > 0 ? 1 : 0.3);
-      this.dynamic.add(shape);
-
-      this.text(x + 40, y + 21, m.name, have > 0 ? C.text : C.muted, 14, true);
+      this.portrait(x + 87, y + 38, m.id, 150, 46, have > 0 ? 1 : 0.35);
+      this.text(x + 87, y + 62, m.name, have > 0 ? C.text : C.muted, 13, true).setOrigin(0.5, 0);
       const st = monsterStats(m);
       const rows: readonly [string, string | number, string, string | number][] = [
         ['HP', st.durability, 'DMG', st.damage],
@@ -262,14 +266,14 @@ export class LabScene extends Phaser.Scene {
         ['FORT', st.fortDamage, 'RNG', st.range],
       ];
       rows.forEach(([a, av, b, bv], k) => {
-        const ry = y + 48 + k * 20;
-        this.text(x + 12, ry, a, C.muted, 12);
-        this.text(x + 82, ry, String(av), C.text, 13, true).setOrigin(1, 0);
-        this.text(x + 96, ry, b, C.muted, 12);
-        this.text(x + 162, ry, String(bv), C.text, 13, true).setOrigin(1, 0);
+        const ry = y + 80 + k * 16;
+        this.text(x + 12, ry, a, C.muted, 11);
+        this.text(x + 82, ry, String(av), C.text, 12, true).setOrigin(1, 0);
+        this.text(x + 96, ry, b, C.muted, 11);
+        this.text(x + 162, ry, String(bv), C.text, 12, true).setOrigin(1, 0);
       });
-      this.text(x + 12, y + 118, `cost ${st.cost}`, C.gold, 13, true);
-      this.text(x + 162, y + 116, `× ${have}`, have > 0 ? C.good : C.bad, 16, true).setOrigin(1, 0);
+      this.text(x + 12, y + 130, `cost ${st.cost}`, C.gold, 12, true);
+      this.text(x + 162, y + 128, `× ${have}`, have > 0 ? C.good : C.bad, 14, true).setOrigin(1, 0);
 
       card.setInteractive({ useHandCursor: have > 0 });
       card.on('pointerover', () => this.showTip(m, 440, y - 10));
@@ -292,12 +296,8 @@ export class LabScene extends Phaser.Scene {
       const slot = this.add.rectangle(x, y, 100, 100, C.slot).setStrokeStyle(2, hex(partColor));
       this.dynamic.add(slot);
       if (id) {
-        const def = this.def(id);
-        const color = def ? hex(elementColor(def.element)) : 0xffffff;
-        this.dynamic.add(
-          def?.movement === 'fly' ? this.add.triangle(x, y - 8, 0, 22, 15, 0, 30, 22, color) : this.add.circle(x, y - 8, 14, color),
-        );
-        this.text(x, y + 22, this.nameOf(id).split(' ').pop() ?? id, C.text, 13, true).setOrigin(0.5, 0);
+        this.portrait(x, y - 10, id, 90, 58);
+        this.text(x, y + 26, this.nameOf(id).split(' ').pop() ?? id, C.text, 13, true).setOrigin(0.5, 0);
         if (part) this.text(x, y - 66, part.toUpperCase(), partColor, 13, true).setOrigin(0.5, 0);
         slot.setInteractive({ useHandCursor: true });
         slot.on('pointerdown', () => this.removePick(i));
@@ -323,16 +323,11 @@ export class LabScene extends Phaser.Scene {
       const tierLabel =
         tier === 0 ? 'NEW HYBRID' : tier >= MAX_HYBRID_TIER ? `★${tier} · MAX TIER` : `UPGRADE ★${tier} → ★${tier + 1}`;
 
-      this.text(640, y, result?.name ?? recipe.result, C.gold, 24, true).setOrigin(0.5, 0);
-      this.text(640, y + 34, tierLabel, tier === 0 ? C.good : C.text, 15, true).setOrigin(0.5, 0);
-      y += 70;
-
-      for (const part of ['head', 'body', 'limbs'] as const) {
-        const label = { head: 'Head (skill)', body: 'Body (frame)', limbs: 'Hand & Foot (cadence)' }[part];
-        this.text(480, y, label, C[part], 14, true);
-        this.text(800, y, this.nameOf(recipe.anatomy[part]), C.text, 14).setOrigin(1, 0);
-        y += 24;
-      }
+      // The new monster these three make (slots above show which gives HEAD / BODY / LIMBS).
+      this.portrait(640, y + 42, recipe.result, 230, 88, tier === 0 ? 0.92 : 1);
+      this.text(640, y + 92, result?.name ?? recipe.result, C.gold, 22, true).setOrigin(0.5, 0);
+      this.text(640, y + 120, tierLabel, tier === 0 ? C.good : C.text, 14, true).setOrigin(0.5, 0);
+      y += 140;
 
       if (result) {
         // Stats at the current tier; upgrades show "now → next" for the stats a ★ raises.
@@ -345,7 +340,6 @@ export class LabScene extends Phaser.Scene {
           const b = Math.round(base * next[k]);
           return arrow ? `${a} → ${b}` : String(tier === 0 ? b : a);
         };
-        y += 8;
         this.text(480, y, `${result.movement.toUpperCase()} · cost ${st.cost} · ${result.skill?.name ?? 'no skill'}`, C.muted, 13);
         y += 22;
         const rows: readonly [string, string, string, string][] = [
@@ -405,6 +399,7 @@ export class LabScene extends Phaser.Scene {
     c.add(this.add.rectangle(0, 0, W, 6, hex(color)).setOrigin(0));
     const t = (tx: number, ty: number, v: string, col: string, size: number, bold = false) =>
       this.add.text(tx, ty, v, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: bold ? 'bold' : 'normal', color: col });
+    c.add(addPortrait(this, W - 54, 34, def.id, def, 84, 52));
     c.add(t(16, 16, def.name + (tier > 1 ? ` ★${tier}` : ''), C.text, 18, true));
     c.add(t(16, 44, `${def.type} · ${def.role} · ${def.movement.toUpperCase()} · ${def.element}`, color, 13));
     rows.forEach(([k, v], i) => {
@@ -457,15 +452,20 @@ export class LabScene extends Phaser.Scene {
         true,
       ).setOrigin(1, 0);
 
+      // Ingredient + ingredient + ingredient = hybrid, as pictures.
       recipe.ingredients.forEach((id, j) => {
+        const cx = x + 46 + j * 62;
         const have = ownedCount(this.profile, id);
-        this.text(x + 20 + j * 116, y + 46, this.nameOf(id).split(' ').pop() ?? id, C.text, 14);
-        this.text(x + 20 + j * 116, y + 66, `have ${have}`, have > 0 ? C.good : C.bad, 13);
+        this.portrait(cx, y + 50, id, 56, 34);
+        this.text(cx, y + 70, `${this.nameOf(id).split(' ').pop() ?? id} ${have}`, have > 0 ? C.good : C.bad, 11).setOrigin(0.5, 0);
+        if (j < 2) this.text(cx + 31, y + 42, '+', C.muted, 14, true).setOrigin(0.5, 0);
       });
+      this.text(x + 222, y + 42, '=', C.gold, 18, true).setOrigin(0.5, 0);
+      this.portrait(x + 296, y + 68, recipe.result, 118, 66, tier === 0 ? 0.85 : 1);
       this.text(x + 20, y + 92, ready
           ? 'Ready — click to load'
           : fuseBlock(this.profile, recipe) === 'mixed-movement'
-            ? 'Locked: mixes walk + fly (recipe being updated)'
+            ? 'Locked: mixes walk + fly'
             : tier >= MAX_HYBRID_TIER
               ? 'Max tier reached'
               : 'Need more beasts',

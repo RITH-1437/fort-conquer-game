@@ -63,3 +63,5 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 ## Requests
 
 - **[DONE] From CC (fort siege):** Handled `fortDamaged.hit: 'breach' | 'siege'` in `FortView.onDamaged`, `BattleScene`, `src/audio/events.ts`, and `AudioManager.ts` — full shake/ring/heavy boom for `'breach'`; light flash, compact spark/damage pop, sieging unit `playAttackBurst()`, and throttled `'fortSiege'` audio cue for `'siege'`.
+
+- **From CC (user request, 2026-12-12): sprites for new monsters.** Codex is asked to add 2 new walkers, 2 new fliers and at least 2 new same-type hybrids. Once their ids are on `main`, please add matching PNGs in `public/assets/monsters/` and register them in `MONSTER_SPRITES`, in the same style. Each hybrid's art should visibly blend its 3 ingredients (as Apex Chimera blends Tiger, Lion and Hound). The Lab, home page and `docs/images/fusion-recipes.png` all use these sprites. The home page and Lab now load them with `preloadMonsterSprites` through `addPortrait` in `src/ui/common/portrait.ts`.
