@@ -1,0 +1,158 @@
+/**
+ * Headless checks for the core battle simulation (Task 01).
+ * Run: npm run check:sim   (Node ≥ 22.18 runs .ts files natively)
+ *
+ * Uses a small fixture catalog so it does not depend on Codex's roster data.
+ */
+import { DEFAULT_BATTLE_CONFIG } from '../src/core/battle/config.ts';
+import { createBattleSession } from '../src/core/battle/session.ts';
+import { spawnUnit } from '../src/core/battle/simulation.ts';
+import { hashBattleState, runReplay } from '../src/core/replay/replay.ts';
+import type { BattleConfig, BattleEvent, MonsterCatalog, MonsterDef } from '../src/core/types.ts';
+
+const unit = (over: Partial<MonsterDef> & Pick<MonsterDef, 'id' | 'movement'>): MonsterDef => ({
+  name: over.id,
+  type: 'Beast',
+  role: 'Fixture',
+  durability: 100,
+  speed: 0.1,
+  attack: { damage: 10, range: 0.03, intervalMs: 500, targets: ['ground'] },
+  breachDamage: 50,
+  cost: 2,
+  summonCooldownMs: 1000,
+  element: 'physical',
+  ...over,
+});
+
+const catalog: MonsterCatalog = {
+  dog: unit({ id: 'dog', movement: 'walk', cost: 2 }),
+  lion: unit({ id: 'lion', movement: 'walk', cost: 6, durability: 300, attack: { damage: 30, range: 0.03, intervalMs: 800, targets: ['ground'] } }),
+  // Can only hit air, so an enemy wall blocks it without a fight.
+  skyHunter: unit({ id: 'skyHunter', movement: 'walk', attack: { damage: 10, range: 0.03, intervalMs: 500, targets: ['air'] } }),
+  // Flies and only hits air: must pass over ground units untouched.
+  falcon: unit({ id: 'falcon', movement: 'fly', speed: 0.25, attack: { damage: 10, range: 0.05, intervalMs: 400, targets: ['air'] } }),
+  wall: unit({ id: 'wall', movement: 'walk', speed: 0, durability: 10_000, attack: { damage: 0, range: 0, intervalMs: 1000, targets: [] } }),
+};
+
+const config: BattleConfig = { ...DEFAULT_BATTLE_CONFIG, seed: 42 };
+const ticksFor = (ms: number) => Math.round(ms / config.tickMs);
+
+let failures = 0;
+const check = (name: string, ok: boolean, detail = ''): void => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+  if (!ok) failures++;
+};
+const rejections = (events: BattleEvent[]) =>
+  events.flatMap((e) => (e.type === 'actionRejected' ? [e.reason] : []));
+
+// 1. Generator income: 2/s at level 1, exact whole points.
+{
+  const s = createBattleSession(config, catalog);
+  for (let i = 0; i < ticksFor(1000); i++) s.step();
+  check('generator L1 earns 2 points/sec', s.state.economy.points === config.startingPoints + 2, `points=${s.state.economy.points}`);
+}
+
+// 2. Upgrades 2/s → 3/s → 5/s, and max level is rejected.
+{
+  const s = createBattleSession({ ...config, startingPoints: 50 }, catalog);
+  s.queue({ type: 'upgradeGenerator' });
+  s.queue({ type: 'upgradeGenerator' });
+  s.queue({ type: 'upgradeGenerator' });
+  const events = s.step();
+  const levels = events.flatMap((e) => (e.type === 'generatorUpgraded' ? [e.rate] : []));
+  check('generator upgrades to 3/s then 5/s', levels.join(',') === '3,5', `rates=${levels.join(',')}`);
+  check('upgrade past level 3 is rejected', rejections(events).includes('generator-max'));
+}
+
+// 3. Summon checks: points and per-card cooldown.
+{
+  const s = createBattleSession({ ...config, startingPoints: 4 }, catalog);
+  s.queue({ type: 'summon', monsterId: 'lion', lane: 0 });
+  s.queue({ type: 'summon', monsterId: 'dog', lane: 0 });
+  s.queue({ type: 'summon', monsterId: 'dog', lane: 1 });
+  const reasons = rejections(s.step());
+  check('summon rejected without enough points', reasons[0] === 'not-enough-points');
+  check('second Dog rejected by card cooldown', reasons[1] === 'card-cooldown');
+  check('first Dog summoned', s.state.units.length === 1);
+}
+
+// 4. Lane cap.
+{
+  const s = createBattleSession({ ...config, startingPoints: 99, unitCapPerLane: 2 }, { ...catalog, dog: { ...catalog.dog!, summonCooldownMs: 0 } });
+  for (let i = 0; i < 3; i++) s.queue({ type: 'summon', monsterId: 'dog', lane: 2 });
+  check('lane cap rejects the 3rd unit', rejections(s.step()).includes('lane-cap'));
+}
+
+// 5. walk unit is blocked by an enemy ground unit; fly unit passes over it.
+{
+  const s = createBattleSession({ ...config, startingPoints: 99 }, catalog);
+  spawnUnit(s.state, catalog, 'enemy', 'wall', 3, []);
+  s.state.units[0]!.position = 0.5;
+  s.queue({ type: 'summon', monsterId: 'skyHunter', lane: 3 });
+  s.queue({ type: 'summon', monsterId: 'falcon', lane: 3 });
+  const all: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(10_000); i++) all.push(...s.step());
+  const walker = s.state.units.find((u) => u.defId === 'skyHunter');
+  check('walk unit is blocked by enemy ground unit', walker?.activity === 'blocked', `pos=${walker?.position.toFixed(3)}`);
+  const falconBreach = all.some((e) => e.type === 'fortDamaged' && e.side === 'enemy');
+  check('fly unit bypasses ground blocker and breaches', falconBreach, `enemyFort=${s.state.forts.enemy.hp}`);
+}
+
+// 6. Combat: opposing walk units fight and one dies.
+{
+  const s = createBattleSession({ ...config, startingPoints: 99 }, catalog);
+  spawnUnit(s.state, catalog, 'enemy', 'dog', 1, []);
+  s.queue({ type: 'summon', monsterId: 'lion', lane: 1 });
+  const all: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(20_000); i++) all.push(...s.step());
+  const died = all.find((e) => e.type === 'unitDied');
+  check('Lion defeats an enemy Dog in melee', died?.type === 'unitDied' && died.side === 'enemy');
+}
+
+// 7. Shared Fort HP across lanes → victory.
+{
+  const fast = { ...catalog, falcon: { ...catalog.falcon!, breachDamage: 400, summonCooldownMs: 0, cost: 0 } };
+  const s = createBattleSession({ ...config, startingPoints: 0 }, fast);
+  for (const lane of [0, 2, 4] as const) s.queue({ type: 'summon', monsterId: 'falcon', lane });
+  const all: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(10_000); i++) all.push(...s.step());
+  const lanesHit = new Set(all.flatMap((e) => (e.type === 'fortDamaged' ? [e.lane] : [])));
+  check('breaches from 3 lanes drain one shared Enemy Fort HP', lanesHit.size === 3 && s.state.forts.enemy.hp === 0);
+  check('enemy fort at 0 → victory', s.state.outcome === 'victory');
+}
+
+// 8. Determinism: same inputs → same hash; replay log reproduces the run.
+{
+  const script = (tick: number) =>
+    tick % 37 === 0
+      ? ({ type: 'summon', monsterId: tick % 2 ? 'dog' : 'lion', lane: (tick % 5) as 0 | 1 | 2 | 3 | 4 } as const)
+      : null;
+  const enemyWaves = (state: typeof s1.state, events: BattleEvent[]) => {
+    if (state.tick % 60 === 0) spawnUnit(state, catalog, 'enemy', 'dog', (state.tick / 60) % 5 as 0 | 1 | 2 | 3 | 4, events);
+  };
+  const run = () => {
+    const s = createBattleSession({ ...config, startingPoints: 20 }, catalog, enemyWaves);
+    for (let t = 0; t < 1200; t++) {
+      const a = script(t);
+      if (a) s.queue(a);
+      s.step();
+    }
+    return s;
+  };
+  const s1 = run();
+  const s2 = run();
+  const h1 = hashBattleState(s1.state);
+  check('two identical runs produce the same state hash', h1 === hashBattleState(s2.state), h1);
+  const replayed = runReplay(s1.replayLog, catalog, 1200, enemyWaves);
+  check('replay log reproduces the run exactly', hashBattleState(replayed.state) === h1);
+  const other = createBattleSession({ ...config, seed: 7, startingPoints: 20 }, catalog, enemyWaves);
+  for (let t = 0; t < 1200; t++) {
+    const a = script(t);
+    if (a) other.queue(a);
+    other.step();
+  }
+  check('a different seed changes the outcome', hashBattleState(other.state) !== h1);
+}
+
+console.log(failures === 0 ? '\nAll simulation checks passed.' : `\n${failures} check(s) failed.`);
+if (failures > 0) throw new Error(`${failures} simulation check(s) failed`);

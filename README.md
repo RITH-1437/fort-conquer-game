@@ -14,7 +14,7 @@ A 5-lane strategy game about capturing and defending forts, built with TypeScrip
 | --- | -------- |
 | [intro.md](docs/intro.md) | Overview of the project, architecture and mechanics |
 | [proposal.md](docs/proposal.md) | Game proposal, timeline and parallel agent schedule |
-| [architecture.md](docs/architecture.md) | Stack, git/worktree rules, folder skeleton |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, agent rules, module boundaries, contracts |
 | [config.md](docs/config.md) | Starter `package.json`, `tsconfig.json`, `vite.config.ts` notes |
 | [mvp.md](docs/mvp.md) | MVP scope and definition of done |
 | [checklist.md](docs/checklist.md) | Kickoff summary and checklist |
@@ -30,4 +30,11 @@ Agent prompts: [task index](tasks/task.md) · [Block 1](tasks/1_block.md) · [Bl
 
 ## Status
 
-Planning complete; game code not started yet.
+Block 1 in progress: starter config, shared contracts and the headless core simulation are in place.
+
+```sh
+npm install
+npm run dev         # http://localhost:5173
+npm run typecheck
+npm run check:sim   # headless simulation checks
+```

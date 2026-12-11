@@ -1,0 +1,21 @@
+import type { BattleConfig } from '../types.ts';
+
+/**
+ * Starting balance values. Tuning lives here until Codex's store/economy
+ * data (Task 04) takes over the upgrade costs.
+ */
+export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
+  seed: 1,
+  tickMs: 50,
+  playerFortHp: 1000,
+  enemyFortHp: 1000,
+  startingPoints: 4,
+  pointCap: 99,
+  generatorUpgradeCosts: { 2: 8, 3: 16 },
+  unitCapPerLane: 6,
+  unitCapTotal: 20,
+  damageVariance: 0.1,
+};
+
+/** Distance at which an enemy ground unit physically blocks a walk unit. */
+export const BLOCK_DISTANCE = 0.025;

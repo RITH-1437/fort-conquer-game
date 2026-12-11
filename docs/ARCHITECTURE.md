@@ -1,0 +1,101 @@
+# Fort Conquer Rebuild — Architecture
+
+The source of truth for how the code is organized and how the four agents work together. Owner: **CC**. Propose changes through CC.
+
+## 1. Stack
+
+- TypeScript 7 + Phaser 3 (`^3.90.0`) + Vite 8. Node ≥ 22.18.
+- Scripts: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run check:sim`.
+
+## 2. Branches, Worktrees & Pushing
+
+| Agent | Worktree      | Branch       | Owns                                       |
+| ----- | ------------- | ------------ | ------------------------------------------ |
+| CC    | `../fc-cc`    | `cc-work`    | `src/core/`, shared contracts, integration |
+| Codex | `../fc-codex` | `codex-work` | `src/data/`, `scripts/` validators         |
+| OC    | `../fc-oc`    | `oc-work`    | `src/ui/`                                  |
+| AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`             |
+
+- **`main` is protected.** Nobody pushes to it, admins included. Work lands only through pull requests; review conversations must be resolved before merging. Force-pushes and deleting `main` are blocked.
+- **Own-branch push rule:** Each agent commits and pushes only to its own branch (CC may also use `cc-integration` in Block 4). Never push to another agent's branch.
+- **Dependency-first rule:** Each task spec (`docs/<agent>/NN_taskName.md`) lists *Depends on*. If a prerequisite is incomplete, finish it first.
+- **`[OPEN]` handoffs:** Owners work their own folder first. A helper agent may pick up an `[OPEN]` task from another folder, finishing its prerequisites first, and pushes the work to the **helper's own** branch.
+- **Task status tags:** `[ACTIVE]` (in progress), `[OPEN]` (ready for anyone once prerequisites are done), `[DONE]`.
+- **Task naming:** Global numbering across agents: `docs/cc/01_…`, `docs/cc/02_…`, `docs/codex/03_…`, … `docs/agy/08_…`.
+
+## 3. Folder Layout
+
+```text
+docs/{cc,codex,oc,agy}          task specs per agent
+skills/{cc,codex,oc,agy}        agent skill files (SKILL.md)
+scripts/                        headless checks and validators
+src/core/battle                 simulation, session, battle config        (CC)
+src/core/economy                point generator                           (CC)
+src/core/waves                  waves & boss stages                       (CC, Task 02)
+src/core/replay                 seeded RNG, replay log, state hash        (CC)
+src/core/types.ts               shared contracts                          (CC)
+src/data/{monsters,fusion,store,stages}                                   (Codex)
+src/ui/{hud,deck,store,lab,stages}                                        (OC)
+src/rendering/{scenes,entities,motion,vfx}                                (AGY)
+src/audio                                                                 (AGY)
+```
+
+## 4. Module Boundaries
+
+```mermaid
+flowchart LR
+    data["@data<br/>roster, fusion, store, stages"] --> core["@core<br/>types, simulation, economy, waves, replay"]
+    core --> ui["@ui<br/>HUD, deck, store, lab, stage select"]
+    core --> rendering["@rendering<br/>scenes, entities, motion, VFX"]
+    rendering --> audio["@audio<br/>event hooks"]
+    ui --> core
+```
+
+- **`@core` is headless.** No Phaser, no DOM, no `Math.random`, no wall-clock time. It must run in plain Node (`npm run check:sim`).
+- **`@core` never imports `@data`, `@ui` or `@rendering`.** Data reaches the simulation as a `MonsterCatalog` argument.
+- **`@ui` and `@rendering` read state and send actions.** They never mutate `BattleState` directly; they call `session.queue(action)` and react to `BattleEvent`s.
+- **Imports:** Use the aliases (`@core/types.ts`) across modules. Inside `src/core`, use relative imports with the `.ts` extension so Node can run it natively.
+- **Erasable TypeScript only** (`erasableSyntaxOnly`): no `enum`, `namespace` or constructor parameter properties. Use string unions and `as const` objects.
+
+## 5. Shared Contracts (`src/core/types.ts`)
+
+| Type | Purpose |
+| ---- | ------- |
+| `LaneIndex`, `LANES`, `LANE_COUNT` | 5 lanes, `0..4` |
+| `MonsterDef`, `MonsterCatalog` | Roster entries: movement, durability, attack, breach damage, cost, summon cooldown, skill |
+| `FusionRecipe`, `AnatomyPart` | 3-monster Lab recipes with Head / Body / Limbs contributions |
+| `GENERATOR_RATES`, `GeneratorLevel` | 2/s → 3/s → 5/s |
+| `WaveKind`, `WAVE_DIFFICULTY`, `StageDef`, `isBossStage` | Waves and boss stages |
+| `BattleConfig`, `BattleState`, `UnitState` | Simulation input and state |
+| `BattleAction` | Player input: `summon`, `upgradeGenerator` |
+| `BattleEvent` | Simulation output for UI, rendering and audio |
+| `ReplayLog` | Seed + config + actions per tick |
+
+Need a new field? Add an `[OPEN]` note to `docs/cc/` describing it; CC updates the contract.
+
+## 6. Game Rules (implemented in `@core`)
+
+- **Lanes & positions:** 5 horizontal lanes. Position runs from `0` (player fort line) to `1` (enemy fort line).
+- **Shared Fort HP:** One HP pool per side across all lanes. A unit reaching the opposing fort line deals its `breachDamage` and despawns. Player Fort HP 0 → defeat; Enemy Fort HP 0 → victory.
+- **walk vs. fly:** `walk` units occupy the ground layer and are body-blocked by enemy ground units. `fly` units occupy the air layer and pass over ground units. A unit attacks the nearest enemy ahead within range **on a layer its attack can target**.
+- **Summoning:** Requires enough battle points, a ready card (per-card `summonCooldownMs`), and room under the per-lane and total unit caps.
+- **Point generator:** Level 1 = 2/s, Level 2 = 3/s, Level 3 = 5/s. Upgrade costs and point cap come from `BattleConfig`.
+- **Summon costs:** Scale with durability, combat style and skill. Baseline: Dog 2, Tiger 5, Lion 6.
+- **Waves:** 3 per lane — normal (Easy), mid (Medium), final (Hard to Break). *(Task 02)*
+- **Boss stages:** `stage === 1 || stage % 5 === 0`; milestone tier = `stage / 5`. *(Task 02)*
+- **Monster Store:** Grouped by `MonsterType`. *(Codex Task 04, OC Task 06)*
+- **Monster Lab:** 3 monsters, order-independent, mapped to Head (skill/magic), Body (durability & walk/fly frame) and Hand & Foot (combat style & cadence); ingredients are consumed. *(Codex Task 03, OC Task 06)*
+
+## 7. Simulation Loop & Determinism
+
+- Fixed tick (`tickMs`, default 50 ms). Each tick: income → player actions → each unit attacks or moves (in `uid` order) → breaches → remove dead → outcome check.
+- `createBattleSession(config, catalog, beforeTick?)` is the entry point. Call `advance(elapsedMs)` once per frame; it runs whole ticks and returns events.
+- All randomness goes through `src/core/replay/rng.ts`, seeded from `config.seed`.
+- Every queued action is recorded with its tick in `session.replayLog`. `runReplay(log, catalog, ticks, beforeTick)` rebuilds the battle; `hashBattleState` proves two runs match.
+- Enemy spawns from the wave system run in `beforeTick` and must be derived from state only, so replays stay exact.
+
+## 8. Visual & Motion Conventions
+
+- Phase 1 visuals are vector/geometric shapes; walk and fly units must be distinguishable at a glance.
+- Standard motion presets live in `src/rendering/motion/`: `popUp`, `drop`, `reveal`.
+- Audio is wired as event hooks in `src/audio/`, driven by `BattleEvent`s.

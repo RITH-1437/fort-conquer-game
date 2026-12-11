@@ -11,6 +11,7 @@
   | `build`     | `tsc --noEmit && vite build`   |
   | `preview`   | `vite preview`                 |
   | `typecheck` | `tsc --noEmit`                 |
+  | `check:sim` | `node scripts/sim-check.ts`    |
 
 - Dependencies: `phaser` (`^3.90.0`).
 - Dev dependencies: `typescript` (`^7.0.2`), `vite` (`^8.4.2`).
@@ -19,7 +20,9 @@
 
 - **Target & module:** `"target": "ES2023"`, `"module": "ESNext"`, `"lib": ["ES2023", "DOM", "DOM.Iterable"]`, `"moduleResolution": "bundler"`, `"isolatedModules": true`, `"noEmit": true`.
 - **Strict checks (multi-agent contract safety):** `"strict": true`, `"noUnusedLocals": true`, `"noUnusedParameters": true`, `"noFallthroughCasesInSwitch": true`, `"forceConsistentCasingInFileNames": true`.
-- **Path aliases** (with `"baseUrl": "."`):
+- **Headless-core options:** `"allowImportingTsExtensions": true`, `"erasableSyntaxOnly": true`, `"verbatimModuleSyntax": true`, so `src/core` and `scripts/` run in Node without a build step.
+- **`"skipLibCheck": true`:** Phaser 3's bundled types reference `ActiveXObject`, which newer DOM libs dropped.
+- **Path aliases** (relative `paths`, no `baseUrl`, which TypeScript 6+ deprecates):
 
   | Alias          | Path              |
   | -------------- | ----------------- |
@@ -29,7 +32,7 @@
   | `@rendering/*` | `src/rendering/*` |
   | `@audio/*`     | `src/audio/*`     |
 
-- **Include:** `["src"]`.
+- **Include:** `["src", "scripts"]`.
 
 ## 3. `vite.config.ts`
 
