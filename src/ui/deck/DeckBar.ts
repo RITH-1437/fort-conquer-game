@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import type { BattleSession } from '@core/battle/session.ts';
 import { generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
 import type { GeneratorLevel, LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
-import { addTierCardBorder, elementHex, strengthTierOf, type TierCardBorder } from '@rendering/constants.ts';
 import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
+import { addMonsterCard, type MonsterCard } from '@ui/common/monsterCard.ts';
 
 export interface DeckBarOptions {
   readonly session: BattleSession;
@@ -11,17 +11,16 @@ export interface DeckBarOptions {
   readonly deck: readonly MonsterId[];
   readonly getSelectedLane: () => LaneIndex;
   readonly dockY?: number;
+  /** Lane under a screen point, or null (enables drag-to-lane). */
+  readonly laneAt?: (x: number, y: number) => LaneIndex | null;
+  /** Called while a dragged card hovers a lane (e.g. to highlight it). */
+  readonly onDragOverLane?: (lane: LaneIndex) => void;
 }
 
 interface DeckCardView {
   readonly monsterId: MonsterId;
   readonly width: number;
-  readonly bg: Phaser.GameObjects.Rectangle;
-  readonly tierFrame: TierCardBorder;
-  readonly accentBar: Phaser.GameObjects.Rectangle;
-  readonly portrait: Phaser.GameObjects.Image | null;
-  readonly nameText: Phaser.GameObjects.Text;
-  readonly metaText: Phaser.GameObjects.Text;
+  readonly card: MonsterCard;
   readonly cooldownMask: Phaser.GameObjects.Rectangle;
   readonly cooldownText: Phaser.GameObjects.Text;
 }
@@ -42,6 +41,10 @@ export class DeckBar {
   private readonly catalog: MonsterCatalog;
   private readonly deck: readonly MonsterId[];
   private readonly getSelectedLane: () => LaneIndex;
+  private readonly laneAt?: (x: number, y: number) => LaneIndex | null;
+  private readonly onDragOverLane?: (lane: LaneIndex) => void;
+  /** Picture that follows the pointer while a card is dragged. */
+  private ghost: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform | null = null;
   private readonly root: Phaser.GameObjects.Container;
   private readonly cards: DeckCardView[] = [];
   private readonly upgradeBg: Phaser.GameObjects.Rectangle;
@@ -56,6 +59,8 @@ export class DeckBar {
     this.catalog = options.catalog;
     this.deck = options.deck;
     this.getSelectedLane = options.getSelectedLane;
+    this.laneAt = options.laneAt;
+    this.onDragOverLane = options.onDragOverLane;
 
     const { width } = scene.scale;
     const dockY = options.dockY ?? 673;
@@ -109,59 +114,8 @@ export class DeckBar {
       if (!def) return;
 
       const cx = startX + idx * (cardW + gap);
-      const isFly = def.movement === 'fly';
-      const elemHex = elementHex(def.element);
-      const tier = strengthTierOf(def);
-      const tierFrame = addTierCardBorder(scene, cx, dockY, cardW, cardH, tier);
-
-      const bg = scene.add
-        .rectangle(cx, dockY, cardW, cardH, isFly ? 0x17233d : 0x16262f, 0.98)
-        .setInteractive({ useHandCursor: true });
-
-      const accentBar = scene.add
-        .rectangle(cx, dockY - cardH / 2 + 3, cardW - 2, 4, elemHex, 0.92);
-
-      bg.on('pointerdown', () => {
-        this.session.queue({
-          type: 'summon',
-          monsterId,
-          lane: this.getSelectedLane(),
-        });
-      });
-
-      const texKey = monsterTextureKey(monsterId);
-      let portrait: Phaser.GameObjects.Image | null = null;
-      if (scene.textures.exists(texKey)) {
-        portrait = scene.add.image(cx - cardW / 2 + 24, dockY + 2, texKey);
-        const pScale = Math.min(38 / Math.max(1, portrait.width), 38 / Math.max(1, portrait.height));
-        portrait.setScale(pScale);
-      }
-
-      const textX = portrait ? cx + 16 : cx;
-      const hotkey = CARD_KEYS[idx] ? `[${CARD_KEYS[idx]}] ` : '';
-      // Long names keep their last word; a hybrid tier suffix (" ★2") stays attached.
-      const tierMatch = / ★\d+$/.exec(def.name);
-      const base = tierMatch ? def.name.slice(0, tierMatch.index) : def.name;
-      const shortBase = def.name.length > 13 && portrait ? base.split(' ').pop() ?? base : base;
-      const shortName = tierMatch ? `${shortBase}${tierMatch[0]}` : shortBase;
-      const nameText = scene.add
-        .text(textX, dockY - 8, `${hotkey}${shortName}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '10px',
-          fontStyle: 'bold',
-          color: '#f8fafc',
-        })
-        .setOrigin(0.5);
-
-      const layerTag = isFly ? 'FLY' : 'WALK';
-      const metaText = scene.add
-        .text(textX, dockY + 12, `${def.cost} pts • ${layerTag}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '10px',
-          fontStyle: 'bold',
-          color: tierFrame.style.css,
-        })
-        .setOrigin(0.5);
+      const card = addMonsterCard(scene, cx, dockY, cardW, cardH, def, { hotkey: CARD_KEYS[idx] });
+      this.bindCardInput(card, monsterId);
 
       // Cooldown curtain sweeping left-to-right as cooldown finishes.
       const cooldownMask = scene.add
@@ -180,23 +134,8 @@ export class DeckBar {
         .setOrigin(0.5)
         .setVisible(false);
 
-      const cardItems: Phaser.GameObjects.GameObject[] = [tierFrame.outerGlow, bg, accentBar];
-      if (portrait) cardItems.push(portrait);
-      cardItems.push(nameText, metaText, cooldownMask, cooldownText, tierFrame.border);
-      this.root.add(cardItems);
-
-      this.cards.push({
-        monsterId,
-        width: cardW,
-        bg,
-        tierFrame,
-        accentBar,
-        portrait,
-        nameText,
-        metaText,
-        cooldownMask,
-        cooldownText,
-      });
+      this.root.add([card.container, cooldownMask, cooldownText]);
+      this.cards.push({ monsterId, width: cardW, card, cooldownMask, cooldownText });
     });
 
     // 3. Selected lane indicator + keyboard legend (right).
@@ -215,7 +154,7 @@ export class DeckBar {
       .setOrigin(0.5);
 
     const hintText = scene.add
-      .text(rightX, dockY + 12, '1–5 Lane  •  Q–Y Summon\n[U] Gen  •  [Space] Retry', {
+      .text(rightX, dockY + 12, '1–5 Lane • Q–Y or drag card\n[U] Gen  •  [Space] Retry', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '10px',
         color: '#94a3b8',
@@ -227,6 +166,53 @@ export class DeckBar {
 
     this.bindKeyboard();
     this.sync();
+  }
+
+  /**
+   * Click a card to summon into the selected lane, or drag it onto a lane to
+   * summon there. Input only goes through `session.queue`.
+   */
+  private bindCardInput(card: MonsterCard, monsterId: MonsterId): void {
+    const scene = this.scene;
+    const summon = (lane: LaneIndex): void => this.session.queue({ type: 'summon', monsterId, lane });
+    let dragged = false;
+
+    card.bg.setInteractive({ useHandCursor: true, draggable: this.laneAt !== undefined });
+    // A small move threshold keeps plain clicks as clicks.
+    scene.input.dragDistanceThreshold = Math.max(scene.input.dragDistanceThreshold, 8);
+
+    card.bg.on('pointerdown', () => {
+      dragged = false;
+    });
+    card.bg.on('pointerup', () => {
+      if (!dragged) summon(this.getSelectedLane());
+    });
+    if (!this.laneAt) return;
+
+    card.bg.on('dragstart', (pointer: Phaser.Input.Pointer) => {
+      dragged = true;
+      this.ghost?.destroy();
+      const key = monsterTextureKey(monsterId);
+      const ghost = scene.textures.exists(key)
+        ? scene.add.image(pointer.x, pointer.y, key)
+        : scene.add.circle(pointer.x, pointer.y, 18, 0xe2e8f0);
+      if (ghost instanceof Phaser.GameObjects.Image) {
+        ghost.setScale(Math.min(64 / Math.max(1, ghost.width), 64 / Math.max(1, ghost.height)));
+      }
+      ghost.setAlpha(0.85).setDepth(400);
+      this.ghost = ghost;
+    });
+    card.bg.on('drag', (pointer: Phaser.Input.Pointer) => {
+      this.ghost?.setPosition(pointer.x, pointer.y);
+      const lane = this.laneAt?.(pointer.x, pointer.y) ?? null;
+      if (lane !== null) this.onDragOverLane?.(lane);
+    });
+    card.bg.on('dragend', (pointer: Phaser.Input.Pointer) => {
+      this.ghost?.destroy();
+      this.ghost = null;
+      const lane = this.laneAt?.(pointer.x, pointer.y) ?? null;
+      if (lane !== null) summon(lane);
+    });
   }
 
   private bindKeyboard(): void {
@@ -301,13 +287,7 @@ export class DeckBar {
         card.cooldownText.setVisible(false);
       }
 
-      const visualAlpha = ready ? 1 : 0.48;
-      card.bg.setAlpha(visualAlpha);
-      card.accentBar.setAlpha(ready ? 0.95 : 0.45);
-      card.portrait?.setAlpha(ready ? 1 : 0.5);
-      card.nameText.setAlpha(ready ? 1 : 0.65);
-      card.metaText.setAlpha(ready ? 1 : 0.65);
-      card.tierFrame.setReady(ready);
+      card.card.setReady(ready);
     }
 
     // Update selected lane badge.
@@ -322,6 +302,7 @@ export class DeckBar {
       }
     }
     this.keyHandlers.length = 0;
+    this.ghost?.destroy();
     this.root.destroy(true);
   }
 }

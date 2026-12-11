@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { BattleSession } from '@core/battle/session.ts';
 import type { BattleEvent, LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
+import { LANE_COUNT } from '@core/types.ts';
 import { DeckBar, LanePicker, type LanePickerLayout } from '@ui/deck/index.ts';
 import type { PauseSceneData } from '@ui/pause/PauseScene.ts';
 import { BattleHud } from './BattleHud.ts';
@@ -29,6 +30,13 @@ export interface BattleUiHost {
  * Coordinates the complete Task 05 Battle UI (`BattleHud` + `LanePicker` + `DeckBar`)
  * on top of `BattleScene`.
  */
+/** Lane index under a screen point inside the lane area, or null outside it. */
+const laneAtPoint = (b: LanePickerLayout, x: number, y: number): LaneIndex | null => {
+  if (x < b.leftX || x > b.rightX || y < b.topY || y > b.bottomY) return null;
+  const lane = Math.floor(((y - b.topY) / (b.bottomY - b.topY)) * LANE_COUNT);
+  return Math.max(0, Math.min(LANE_COUNT - 1, lane)) as LaneIndex;
+};
+
 export class BattleHudController {
   private readonly host: BattleUiHost;
   private readonly hud: BattleHud;
@@ -58,6 +66,11 @@ export class BattleHudController {
       catalog: host.getCatalog(),
       deck: host.getDeck(),
       getSelectedLane: () => this.lanePicker.getSelectedLane(),
+      // Drag a card onto the battlefield: the lane under the pointer gets the summon.
+      laneAt: (x, y) => laneAtPoint(host.getLaneBounds(), x, y),
+      onDragOverLane: (lane) => {
+        if (lane !== this.lanePicker.getSelectedLane()) this.lanePicker.selectLane(lane);
+      },
     });
 
     const kb = host.scene.input.keyboard;

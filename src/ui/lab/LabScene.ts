@@ -8,6 +8,7 @@ import { elementColor } from '@data/monsters/elements.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { playFusionReveal } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
+import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { monsterStats } from '@ui/lab/monsterStats.ts';
 import {
   MAX_HYBRID_TIER,
@@ -251,19 +252,15 @@ export class LabScene extends Phaser.Scene {
       const x = 46 + col * 190;
       const y = 140 + row * 108;
       const have = this.available(m.id);
-      const color = hex(elementColor(m.element));
 
-      const card = this.add.rectangle(x + 87, y + 50, 174, 100, C.slot).setStrokeStyle(2, color, have > 0 ? 0.9 : 0.25);
-      this.dynamic.add(card);
-      this.dynamic.add(this.add.rectangle(x + 87, y + 3, 174, 6, color, have > 0 ? 0.9 : 0.3));
-      this.portrait(x + 42, y + 50, m.id, 74, 54, have > 0 ? 1 : 0.35);
-
-      const st = monsterStats(m);
-      this.text(x + 86, y + 12, this.nameOf(m.id).split(' ').pop() ?? m.id, have > 0 ? C.text : C.muted, 13, true);
-      this.text(x + 86, y + 32, `HP ${st.durability} · DMG ${st.damage}`, C.text, 11);
-      this.text(x + 86, y + 48, `${m.movement.toUpperCase()} ${st.speed} · ${st.attackSpeed}/s`, C.muted, 11);
-      this.text(x + 86, y + 66, `cost ${st.cost}`, C.gold, 11, true);
-      this.text(x + 164, y + 74, `× ${have}`, have > 0 ? C.good : C.bad, 14, true).setOrigin(1, 0);
+      // Shared card design (battle deck, Store, Lab); the count is the footer.
+      const view = addMonsterCard(this, x + 87, y + 50, 174, 100, m, {
+        footer: `× ${have} in Lab`,
+        footerColor: have > 0 ? C.good : C.bad,
+      });
+      view.setReady(have > 0);
+      this.dynamic.add(view.container);
+      const card = view.bg;
 
       card.setInteractive({ useHandCursor: have > 0 });
       card.on('pointerover', () => this.showTip(m, 440, y - 10));

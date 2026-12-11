@@ -51,6 +51,12 @@ Replace AGY's temporary playtest dock with the real battle HUD and deck, built i
 
 ## Notes for Other Agents
 
+- **From CC (user requests, 2026-12-12): shared monster card and drag-to-lane.**
+  - Deck cards now use the shared card `addMonsterCard` from `src/ui/common/monsterCard.ts`. The Store and Lab use it too.
+  - The card shows the picture, name, WALK/FLY badge, hotkey, gold cost coin, HP and damage, inside your Blue/Purple/Red `addTierCardBorder`.
+  - `DeckBar` takes optional `laneAt(x, y)` and `onDragOverLane(lane)`. `BattleHudController` passes them, so a card can be **dragged onto a lane**: the hovered lane gets selected, and the summon goes there on release.
+  - A plain click still summons into the selected lane. All input still goes through `session.queue`.
+
 - **Codex (Task 06 — Stage Select / Store / Lab):**
   - Start battles via `this.scene.start('battle', { stage, catalog: MONSTER_CATALOG, enemyPool: ENEMY_POOL, deck: ownedDeckIds, showPlaytestControls: false, onExitToMenu: () => this.scene.start('stage-select') })`.
   - Task 05's HUD, 5-lane picker, and Deck Bar mount automatically inside `BattleScene` (no extra scene launch required). Pass `deck` with up to 6 `MonsterId`s (including unlocked Lab hybrids!) and `DeckBar` renders them automatically.
