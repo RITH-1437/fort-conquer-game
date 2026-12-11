@@ -3,6 +3,7 @@ import type { BattleSession } from '@core/battle/session.ts';
 import { generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
 import type { LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
 import { elementColor } from '@data/monsters/elements.ts';
+import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
 
 export interface DeckBarOptions {
   readonly session: BattleSession;
@@ -18,6 +19,7 @@ interface DeckCardView {
   readonly bg: Phaser.GameObjects.Rectangle;
   readonly border: Phaser.GameObjects.Rectangle;
   readonly accentBar: Phaser.GameObjects.Rectangle;
+  readonly portrait: Phaser.GameObjects.Image | null;
   readonly nameText: Phaser.GameObjects.Text;
   readonly metaText: Phaser.GameObjects.Text;
   readonly cooldownMask: Phaser.GameObjects.Rectangle;
@@ -130,11 +132,21 @@ export class DeckBar {
         });
       });
 
+      const texKey = monsterTextureKey(monsterId);
+      let portrait: Phaser.GameObjects.Image | null = null;
+      if (scene.textures.exists(texKey)) {
+        portrait = scene.add.image(cx - cardW / 2 + 24, dockY + 2, texKey);
+        const pScale = Math.min(38 / Math.max(1, portrait.width), 38 / Math.max(1, portrait.height));
+        portrait.setScale(pScale);
+      }
+
+      const textX = portrait ? cx + 16 : cx;
       const hotkey = CARD_KEYS[idx] ? `[${CARD_KEYS[idx]}] ` : '';
+      const shortName = def.name.length > 13 && portrait ? def.name.split(' ').pop() ?? def.name : def.name;
       const nameText = scene.add
-        .text(cx, dockY - 8, `${hotkey}${def.name}`, {
+        .text(textX, dockY - 8, `${hotkey}${shortName}`, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '11px',
+          fontSize: '10px',
           fontStyle: 'bold',
           color: '#f8fafc',
         })
@@ -142,9 +154,9 @@ export class DeckBar {
 
       const layerTag = isFly ? 'FLY' : 'WALK';
       const metaText = scene.add
-        .text(cx, dockY + 12, `${def.cost} pts  •  ${layerTag}`, {
+        .text(textX, dockY + 12, `${def.cost} pts • ${layerTag}`, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '11px',
+          fontSize: '10px',
           fontStyle: 'bold',
           color: isFly ? '#7dd3fc' : '#6ee7b7',
         })
@@ -167,7 +179,10 @@ export class DeckBar {
         .setOrigin(0.5)
         .setVisible(false);
 
-      this.root.add([bg, accentBar, nameText, metaText, cooldownMask, cooldownText, border]);
+      const cardItems: Phaser.GameObjects.GameObject[] = [bg, accentBar];
+      if (portrait) cardItems.push(portrait);
+      cardItems.push(nameText, metaText, cooldownMask, cooldownText, border);
+      this.root.add(cardItems);
 
       this.cards.push({
         monsterId,
@@ -175,6 +190,7 @@ export class DeckBar {
         bg,
         border,
         accentBar,
+        portrait,
         nameText,
         metaText,
         cooldownMask,
@@ -288,6 +304,7 @@ export class DeckBar {
       const visualAlpha = ready ? 1 : 0.48;
       card.bg.setAlpha(visualAlpha);
       card.accentBar.setAlpha(ready ? 0.95 : 0.45);
+      card.portrait?.setAlpha(ready ? 1 : 0.5);
       card.nameText.setAlpha(ready ? 1 : 0.65);
       card.metaText.setAlpha(ready ? 1 : 0.65);
       card.border.setStrokeStyle(ready ? 2 : 1, ready ? card.strokeHex : 0x475569, ready ? 1 : 0.6);

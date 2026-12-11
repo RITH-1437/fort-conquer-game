@@ -65,11 +65,67 @@ export const monsterAnimKey = (id: MonsterId, activity: UnitActivity): string =>
  *   }
  */
 export const MONSTER_SPRITES: MonsterSpriteRegistry = {
+  // Base roster (6)
+  dog: {
+    kind: 'image',
+    path: '/assets/monsters/dog.png',
+    displayHeight: 40,
+    offsetY: -2,
+  },
+  tiger: {
+    kind: 'image',
+    path: '/assets/monsters/tiger.png',
+    displayHeight: 52,
+    offsetY: -7,
+  },
+  lion: {
+    kind: 'image',
+    path: '/assets/monsters/lion.png',
+    displayHeight: 62,
+    offsetY: -12,
+  },
+  falcon: {
+    kind: 'image',
+    path: '/assets/monsters/falcon.png',
+    displayHeight: 54,
+    offsetY: -2,
+  },
+  angel: {
+    kind: 'image',
+    path: '/assets/monsters/angel.png',
+    displayHeight: 64,
+    offsetY: -4,
+  },
   dragon: {
     kind: 'image',
     path: '/assets/monsters/dragon.png',
     displayHeight: 74,
     offsetY: -4,
+  },
+  // Monster Lab hybrids (4)
+  apexChimera: {
+    kind: 'image',
+    path: '/assets/monsters/apexChimera.png',
+    displayHeight: 66,
+    offsetY: -14,
+  },
+  seraphicDragon: {
+    kind: 'image',
+    path: '/assets/monsters/seraphicDragon.png',
+    displayHeight: 82,
+    offsetY: -6,
+  },
+  galeWarden: {
+    kind: 'image',
+    path: '/assets/monsters/galeWarden.png',
+    displayHeight: 68,
+    offsetY: -4,
+  },
+  ironGale: {
+    kind: 'image',
+    path: '/assets/monsters/ironGale.png',
+    displayHeight: 58,
+    offsetY: -10,
   },
 };
 
