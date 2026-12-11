@@ -6,13 +6,15 @@
  * check headless; only loadProfile / saveProfile touch storage.
  *
  * Monster Lab loop:
+ * - A fusion uses 3 beasts of one type: all walk or all fly. The same
+ *   beast may be used more than once if the recipe says so.
  * - Fusing a recipe's 3 ingredients consumes them.
  * - The first fusion unlocks the hybrid at tier 1; fusing the same recipe
  *   again upgrades it (+1 tier, up to MAX_HYBRID_TIER).
  * - Higher tiers make the hybrid stronger in battle (tieredCatalog).
  * - Winning stages earns more beasts to keep fusing.
  */
-import type { FusionRecipe, MonsterCatalog, MonsterDef, MonsterId } from '../../core/types.ts';
+import type { FusionRecipe, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
 import { BASE_MONSTERS } from '../../data/monsters/base.ts';
 
 export const PROFILE_VERSION = 1;
@@ -50,10 +52,20 @@ export const ownedCount = (p: PlayerProfile, id: MonsterId): number => p.beasts[
 
 export const hybridTier = (p: PlayerProfile, id: MonsterId): number => p.hybrids[id] ?? 0;
 
-export type FuseBlock = 'missing-ingredients' | 'max-tier';
+export type FuseBlock = 'mixed-movement' | 'missing-ingredients' | 'max-tier';
+
+const MOVEMENT_OF: Readonly<Record<MonsterId, Movement>> = Object.fromEntries(BASE_MONSTERS.map((m) => [m.id, m.movement]));
+
+/** Movement of a base beast (undefined for unknown ids). */
+export const movementOf = (id: MonsterId): Movement | undefined => MOVEMENT_OF[id];
+
+/** True when the beasts are not all the same type (walk + fly mixed). */
+export const mixesMovement = (ids: readonly MonsterId[]): boolean =>
+  new Set(ids.map((id) => movementOf(id))).size > 1;
 
 /** Why a recipe can't be fused right now, or null when it can. */
 export const fuseBlock = (p: PlayerProfile, recipe: FusionRecipe): FuseBlock | null => {
+  if (mixesMovement(recipe.ingredients)) return 'mixed-movement';
   if (hybridTier(p, recipe.result) >= MAX_HYBRID_TIER) return 'max-tier';
   const need = new Map<MonsterId, number>();
   for (const id of recipe.ingredients) need.set(id, (need.get(id) ?? 0) + 1);

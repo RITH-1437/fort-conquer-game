@@ -37,5 +37,18 @@ let r = P.recordBattle(P.newProfile(), 1, true);
 ok('win Stage 1 (boss): +2 each, stagesCleared 1', r.stagesCleared === 1 && P.ownedCount(r, 'dog') === 5 && P.nextStage(r) === 2);
 r = P.recordBattle(r, 2, false);
 ok('defeat: small reward, no progress', r.stagesCleared === 1 && P.ownedCount(r, 'dog') === 6);
+// Same-type rule: walk + walk + walk or fly + fly + fly only; repeats allowed.
+ok('walk + walk + walk is one type', !P.mixesMovement(['tiger', 'lion', 'dog']));
+ok('fly + fly + fly is one type', !P.mixesMovement(['dragon', 'falcon', 'angel']));
+ok('walk + fly is mixed', P.mixesMovement(['falcon', 'angel', 'dog']));
+const mixed: FusionRecipe = { ...apex, ingredients: ['tiger', 'falcon', 'dog'] };
+ok('mixed walk + fly recipe is blocked', P.fuseBlock(P.newProfile(), mixed) === 'mixed-movement');
+ok('blocked mixed fuse changes nothing', P.fuse(P.newProfile(), mixed).beasts.falcon === 3);
+const repeat: FusionRecipe = { ...apex, result: 'ironGale', ingredients: ['tiger', 'tiger', 'dog'] };
+const afterRepeat = P.fuse(P.newProfile(), repeat);
+ok('repeat recipe (Tiger + Tiger + Hound) fuses and uses 2 Tigers', P.hybridTier(afterRepeat, 'ironGale') === 1 && P.ownedCount(afterRepeat, 'tiger') === 1 && P.ownedCount(afterRepeat, 'dog') === 2);
+const oneTiger = P.addBeasts(P.newProfile(), { tiger: -2 });
+ok('repeat recipe needs 2 of the beast', P.fuseBlock(oneTiger, repeat) === 'missing-ingredients');
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);

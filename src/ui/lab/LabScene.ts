@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { FusionRecipe, MonsterDef, MonsterId } from '@core/types.ts';
-import { previewFusion, type IngredientTriple } from '@data/fusion/matcher.ts';
+import { matchRecipe, type IngredientTriple } from '@data/fusion/matcher.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
@@ -13,6 +13,8 @@ import {
   fuseBlock,
   hybridTier,
   loadProfile,
+  mixesMovement,
+  movementOf,
   ownedCount,
   saveProfile,
   scaleForTier,
@@ -158,6 +160,9 @@ export class LabScene extends Phaser.Scene {
       this.message = 'All 3 slots are full. Click a slot to remove a beast.';
     } else if (this.available(id) <= 0) {
       this.message = `No ${this.nameOf(id)} left. Win battles to earn more.`;
+    } else if (this.picks.length > 0 && movementOf(id) !== movementOf(this.picks[0]!)) {
+      const type = (movementOf(this.picks[0]!) ?? 'walk').toUpperCase();
+      this.message = `${type} fusion: pick ${type} beasts only. Clear to switch.`;
     } else {
       this.picks.push(id);
       this.message = '';
@@ -181,7 +186,8 @@ export class LabScene extends Phaser.Scene {
 
   private currentRecipe(): FusionRecipe | null {
     if (this.picks.length !== 3) return null;
-    return previewFusion(FUSION_RECIPES, this.picks as unknown as IngredientTriple).recipe;
+    // Same beast may repeat; matching ignores order.
+    return matchRecipe(FUSION_RECIPES, this.picks as unknown as IngredientTriple);
   }
 
   private doFuse(): void {
@@ -274,7 +280,7 @@ export class LabScene extends Phaser.Scene {
 
   private drawFusion(): void {
     const recipe = this.currentRecipe();
-    const preview = this.picks.length === 3 ? previewFusion(FUSION_RECIPES, this.picks as unknown as IngredientTriple) : null;
+    const full = this.picks.length === 3;
 
     // Slots.
     for (let i = 0; i < 3; i++) {
@@ -299,7 +305,14 @@ export class LabScene extends Phaser.Scene {
         this.text(x, y - 10, `SLOT ${i + 1}`, C.muted, 14).setOrigin(0.5, 0);
       }
     }
-    this.text(640, 262, 'Click a slot to remove · order does not matter', C.muted, 12).setOrigin(0.5, 0);
+    const kind = this.picks.length > 0 ? (movementOf(this.picks[0]!) ?? 'walk').toUpperCase() : null;
+    this.text(
+      640,
+      262,
+      kind ? `${kind} fusion · same type only · click a slot to remove` : 'All WALK or all FLY · order does not matter · repeats OK',
+      kind ? C.gold : C.muted,
+      12,
+    ).setOrigin(0.5, 0);
 
     // Preview.
     let y = 300;
@@ -354,9 +367,10 @@ export class LabScene extends Phaser.Scene {
       this.button(600, 610, 200, 52, label, 0x15803d, () => this.doFuse(), enabled, this.dynamic);
       if (block === 'missing-ingredients') this.message ||= 'You do not own enough of these beasts.';
       if (block === 'max-tier') this.message ||= 'This hybrid is already at max tier.';
-    } else if (preview?.reason === 'duplicate-picks') {
-      this.text(640, y + 40, 'Each recipe needs 3 different beasts.', C.bad, 16).setOrigin(0.5, 0);
-    } else if (preview?.reason === 'no-recipe') {
+      if (block === 'mixed-movement') this.message ||= 'This recipe mixes WALK and FLY beasts, which is not allowed.';
+    } else if (full && mixesMovement(this.picks)) {
+      this.text(640, y + 40, 'Fusion needs 3 beasts of the same type:\nall WALK or all FLY.', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
+    } else if (full) {
       this.text(640, y + 40, 'These 3 beasts do not fuse.\nTry a recipe from the book →', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
     }
 
@@ -448,7 +462,16 @@ export class LabScene extends Phaser.Scene {
         this.text(x + 20 + j * 116, y + 46, this.nameOf(id).split(' ').pop() ?? id, C.text, 14);
         this.text(x + 20 + j * 116, y + 66, `have ${have}`, have > 0 ? C.good : C.bad, 13);
       });
-      this.text(x + 20, y + 92, ready ? 'Ready — click to load' : tier >= MAX_HYBRID_TIER ? 'Max tier reached' : 'Need more beasts', ready ? C.good : C.muted, 12);
+      this.text(x + 20, y + 92, ready
+          ? 'Ready — click to load'
+          : fuseBlock(this.profile, recipe) === 'mixed-movement'
+            ? 'Locked: mixes walk + fly (recipe being updated)'
+            : tier >= MAX_HYBRID_TIER
+              ? 'Max tier reached'
+              : 'Need more beasts',
+        ready ? C.good : fuseBlock(this.profile, recipe) === 'mixed-movement' ? C.bad : C.muted,
+        12,
+      );
     });
 
     const totalOwned = BASE_MONSTERS.reduce((n, m) => n + ownedCount(this.profile, m.id), 0);
