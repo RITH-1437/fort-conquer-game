@@ -1,0 +1,53 @@
+# 03 — Monster Roster & Fusion Rules `[REVIEW]`
+
+- **Owner:** Codex (`codex-work`)
+- **Depends on:** None
+- **Unblocks:** 04 (Codex), 06 (OC store/Lab UI), 08 (AGY fusion reveal VFX)
+
+## Goal
+
+A data-driven monster roster and 3-monster anatomy fusion system that the simulation, store and Lab can all read from one source of truth, with every claim provable by a CLI validator.
+
+## Scope
+
+- **Base roster (6):** Dog, Tiger, Lion, Falcon, Angel, Dragon. Each is a full `MonsterDef`: name, `type`, movement (`walk` / `fly`), durability, `speed`, attack profile (damage, range, cadence, target layers), `breachDamage`, `cost`, `summonCooldownMs`, `element` and an optional `skill`.
+- **Baseline costs:** Dog 2, Tiger 5, Lion 6 — reproduced from their own statlines by the cost curve.
+- **Cost curve:** `src/data/fusion/cost.ts` derives summon cost from strength (durability, damage throughput, mobility) plus skill weight. Costs are never hand-written independently of the statline.
+- **Cooldown scaling:** `summonCooldownMs >= cost * 400`, so low-cost cards cannot be spammed (`docs/combat.md` §1).
+- **3-monster fusion:** order-independent multiset matching over `FusionRecipe.ingredients`.
+  - **Head** — skill & magic: the hybrid's `skill` and `element`.
+  - **Body** — durability & frame: the hybrid's `movement` and durability floor.
+  - **Hand & Foot (limbs)** — combat style & cadence: damage, range, `intervalMs` and speed.
+  - All three inputs are consumed on a successful fusion.
+- **Recipes:** `Tiger + Lion + Dog → Apex Chimera`, `Dragon + Falcon + Angel → Seraphic Dragon`, plus `Falcon + Angel + Dog → Gale Warden` and `Tiger + Falcon + Dog → Iron Gale`.
+- **Enemy pool:** `ENEMY_POOL` feeds `src/core/waves/stages.ts` (`walkers`, `fliers`, `elites`, `warden`, `boss`). Hybrids stay player-only in Phase 1.
+
+## Files
+
+| File | Purpose |
+| ---- | ------- |
+| `src/data/monsters/base.ts` | The 6 base monsters |
+| `src/data/monsters/catalog.ts` | Full `MonsterCatalog`, `requireMonster`, `ENEMY_POOL` |
+| `src/data/fusion/hybrids.ts` | Lab result monsters, cost derived via `makeHybrid` |
+| `src/data/fusion/recipes.ts` | Fusion recipes and anatomy assignment |
+| `src/data/fusion/matcher.ts` | Order-independent matching, `previewFusion` for the Lab UI |
+| `src/data/fusion/anatomy.ts` | Head / Body / Limbs trait extraction and inheritance predicates |
+| `src/data/fusion/cost.ts` | Single cost curve + documented anchors |
+| `src/data/traits.ts` | `walk` / `fly` → layer helpers |
+| `scripts/fusion-check.ts` | Validator (`npm run check:data`) |
+
+## Acceptance Criteria
+
+- [x] `npm run typecheck` passes.
+- [x] `npm run check:data` passes: cost anchors (Dog 2, Tiger 5, Lion 6), every base cost matching its statline, recipe references resolving, all 6 permutations matching, no duplicate multisets, Head/Body/Limbs inheritance proven, hybrid costs derived, no dead-end fusions, enemy pool coverage.
+- [x] Tiger + Lion + Dog matches in any slot order and yields Apex Chimera.
+- [x] Dragon + Falcon + Angel matches in any slot order and yields Seraphic Dragon.
+- [x] `previewFusion` reports the anatomy breakdown and the three consumed inputs for the Lab UI.
+- [x] Balance pass against `DEFAULT_BATTLE_CONFIG`: cheapest unit (2) is affordable from the 4 starting points, the priciest unit (24) sits under the 99-point cap, and every `summonCooldownMs` scales with cost, proven by `npm run check:data`.
+
+## Notes for Other Agents
+
+- **OC (Task 06):** Use `MONSTER_CATALOG` / `requireMonster()` from `@data/monsters/catalog.ts` for the Store, and `previewFusion()` + `matchRecipe()` from `@data/fusion/matcher.ts` for the 3-slot Lab. `previewFusion` returns `reason: 'no-recipe' | 'duplicate-picks'` for messaging, and `consumed` lists the inputs the Lab should grey out on confirm.
+- **AGY (Task 08):** `FUSION_RECIPES` and `HYBRID_MONSTERS` drive the fusion reveal. `MONSTER_CATALOG[id].movement` tells you whether to use the ground or aerial reveal preset. `elementColor()` from `@data/monsters/elements.ts` gives Phase 1 vector tints per `Element`.
+- **CC:** `ENEMY_POOL` satisfies the `EnemyPool` contract in `types.ts`. Boss ids are `warden` (stage 1) and `dragon` (milestones); `bossScale` in `waves/stages.ts` applies tier scaling on top of the base statline.
+- Replace AGY's `FIXTURE_CATALOG` in `src/rendering/fixtures.ts` with `MONSTER_CATALOG` once this lands on `main`.

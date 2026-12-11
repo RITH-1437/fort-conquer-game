@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check:sim": "node scripts/sim-check.ts"
+    "check:sim": "node scripts/sim-check.ts",
+    "check:data": "node scripts/fusion-check.ts"
   },
   "dependencies": {
     "phaser": "^3.90.0"
