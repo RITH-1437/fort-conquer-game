@@ -22,8 +22,8 @@ Deliver the Phase 1 Phaser 3 5-lane battlefield renderer, reusable motion preset
   - Render Phase 1 geometric silhouettes keyed by `MonsterType` / role and side, live HP bars from `hp / maxHp`, larger crowned visuals for `isBoss` units, and distinct animations for `advancing`, `attacking`, and `blocked`.
 - **Shared Fort HP (`src/rendering/entities/FortView.ts`):**
   - Render left Player Fort and right Enemy Fort spanning all 5 lanes with shared HP bars and hit reactions (flash, shake, breach spark, damage pop) on `fortDamaged`.
-- **Fixture catalog (`src/rendering/fixtures.ts`):**
-  - Temporary fixture `MonsterCatalog` and `EnemyPool` (Dog: 2, Tiger: 5, Lion: 6, Falcon, Angel, Dragon, Warden, Boss) until Codex Task 03 lands on `main`.
+- **Data binding (`@data/*` + `src/rendering/constants.ts`):**
+  - Bound directly to Codex's `MONSTER_CATALOG`, `ENEMY_POOL`, `BASE_MONSTERS`, `FUSION_RECIPES`, and `elementColor` (temporary `fixtures.ts` deleted after PR #10 merged).
 
 ## Files
 
@@ -31,7 +31,7 @@ Deliver the Phase 1 Phaser 3 5-lane battlefield renderer, reusable motion preset
 | ---- | ------- |
 | `src/rendering/motion/presets.ts` | `popUp`, `drop`, `reveal` Phaser tween presets |
 | `src/rendering/motion/index.ts` | Barrel export for motion presets and option types |
-| `src/rendering/fixtures.ts` | Temporary `MonsterCatalog` and `EnemyPool` until Codex Task 03 merges |
+| `src/rendering/constants.ts` | Shared `FLY_ELEVATION_PX`, `WALK_BASE_Y`, and `@data` `elementColor` tints |
 | `src/rendering/entities/UnitView.ts` | Phase 1 vector/geometric unit renderer (`walk` vs. `fly`, HP, activity, boss) |
 | `src/rendering/entities/FortView.ts` | Shared Player/Enemy Fort renderer and `fortDamaged` hit reactions |
 | `src/rendering/scenes/BattleScene.ts` | 5-lane Phaser battlefield scene bound to `BattleSession` |
@@ -48,5 +48,5 @@ Deliver the Phase 1 Phaser 3 5-lane battlefield renderer, reusable motion preset
 
 ## Integration Notes
 
-- **Codex (Task 03):** Once `src/data/monsters/` and `src/data/stages/` land on `main`, swap `FIXTURE_CATALOG` / `FIXTURE_ENEMY_POOL` in `src/rendering/fixtures.ts` (or `BattleScene`) to import from `@data/*`.
+- **Codex (Task 03):** Switched from temporary fixtures to `@data/monsters/catalog.ts`, `@data/monsters/elements.ts`, and `@data/fusion/recipes.ts`; `src/rendering/fixtures.ts` has been removed.
 - **OC (Task 05 / 06):** `BattleScene` exposes `getSession()` and accepts `{ stage, catalog, enemyPool, config, session }` via `scene.start('battle', data)` so DOM/HUD controls can drive the active session without modifying renderer internals.

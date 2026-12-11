@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
-import type { AnatomyPart, Element, FusionRecipe, MonsterCatalog, MonsterDef } from '@core/types.ts';
+import type { AnatomyPart, FusionRecipe, MonsterCatalog, MonsterDef } from '@core/types.ts';
+import { elementCss, elementHex } from '@rendering/constants.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 
 export interface FusionRevealOptions {
@@ -11,15 +12,8 @@ export interface FusionRevealOptions {
 }
 
 export interface FusionRevealHandle {
-  readonly dismiss: () => void;
+  readonly dismiss: (immediate?: boolean) => void;
 }
-
-const ELEMENT_HEX: Readonly<Record<Element, number>> = {
-  physical: 0xe2e8f0,
-  fire: 0xf97316,
-  radiant: 0xfacc15,
-  wind: 0x38bdf8,
-};
 
 const PART_META: Readonly<Record<AnatomyPart, { readonly title: string; readonly color: string }>> = {
   head: { title: 'HEAD', color: '#fde047' },
@@ -102,18 +96,23 @@ export const playFusionReveal = (
   const autoDismissMs = options.autoDismissMs ?? 3600;
 
   const resultDef = catalog[recipe.result];
-  const accentHex = resultDef ? ELEMENT_HEX[resultDef.element] : 0xfacc15;
-  const accentCss = `#${accentHex.toString(16).padStart(6, '0')}`;
+  const accentHex = resultDef ? elementHex(resultDef.element) : 0xfacc15;
+  const accentCss = resultDef ? elementCss(resultDef.element) : '#facc15';
 
   const root = scene.add.container(0, 0).setDepth(400);
   let dismissed = false;
   let dismissTimer: Phaser.Time.TimerEvent | null = null;
 
-  const dismiss = (): void => {
+  const dismiss = (immediate = false): void => {
     if (dismissed) return;
     dismissed = true;
     dismissTimer?.remove(false);
     dismissTimer = null;
+    if (immediate) {
+      if (root.active) root.destroy(true);
+      options.onComplete?.();
+      return;
+    }
     scene.tweens.add({
       targets: root,
       alpha: 0,
@@ -130,7 +129,7 @@ export const playFusionReveal = (
   const backdrop = scene.add
     .rectangle(cx, cy, width, height, 0x05080f, 0.78)
     .setInteractive({ useHandCursor: true });
-  backdrop.on('pointerdown', dismiss);
+  backdrop.on('pointerdown', () => dismiss(false));
   root.add(backdrop);
 
   // Geometric alchemy circle behind the convergence.

@@ -55,6 +55,8 @@ export interface ShakeOptions {
   readonly durationMs?: number;
   readonly intensity?: number;
   readonly repeats?: number;
+  /** True resting x-coordinate so rapid consecutive shakes never drift off-center. */
+  readonly originX?: number;
 }
 
 /**
@@ -220,9 +222,10 @@ export const shake = (
   const duration = options.durationMs ?? 45;
   const intensity = options.intensity ?? 7;
   const repeats = options.repeats ?? 3;
-  const originX = target.x;
+  const originX = options.originX ?? target.x;
 
   scene.tweens.killTweensOf(target);
+  target.x = originX;
 
   return scene.tweens.add({
     targets: target,
