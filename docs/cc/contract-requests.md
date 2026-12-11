@@ -94,9 +94,9 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Date:** 2026-12-12
 - **Need:**
   1. Update `src/ui/lab/LabScene.ts` (and `docs/lab.md` / `FusionRecipe` comments in `src/core/types.ts`) so the 3 fusion slots are explicitly ordered by anatomy: **Slot 1 = HEAD (Skill & Element)**, **Slot 2 = BODY (Frame & Durability)**, **Slot 3 = LIMBS (Attack & Speed)** — rather than "pick 3 beasts in any order".
-  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
-- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`).
-- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now already renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits and handles repeated ingredients cleanly.
+  2. When Codex switches `recipeKey(ids)` to ordered matching (`ids.join('+')`), ensure `LabScene.ts` preserves pick order (`[slot1, slot2, slot3]`), lets players pick the same monster twice + 1 different monster of the same movement type (**`A + A + B`, e.g. `Dog + Dog + Tiger`**) whenever they own `>= 2` copies of `A`, lets players click a filled slot to remove/reorder it, and clearly shows that **`Dog + Lion + Tiger`** and **`Lion + Dog + Tiger`** yield different hybrids.
+- **Why:** User requested more beast combinations where slot order changes the fusion result (`Dog + Lion + Tiger !== Lion + Dog + Tiger`) and where 2 same + 1 different beast of the same movement type (`Dog + Dog + Tiger`) can also fuse.
+- **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits, handles repeated ingredients (`Dog + Dog + Tiger`) cleanly without duplicate labels, and accepts optional `tierLevel` (`1..3`) to draw the glowing Blue / Purple / Red strength border on the forged hybrid panel.
 - **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
 
 ## Done
