@@ -71,6 +71,14 @@ const rejections = (events: BattleEvent[]) =>
   check('upgrade past level 3 is rejected', rejections(events).includes('generator-max'));
 }
 
+// 2b. Store upgrade: a battle can start at a higher generator level.
+{
+  const s = createBattleSession({ ...config, startingGeneratorLevel: 2 }, catalog);
+  check('battle starts at the bought generator level', s.state.economy.generatorLevel === 2);
+  for (let i = 0; i < ticksFor(1000); i++) s.step();
+  check('starting Lv2 earns 3 points/sec', s.state.economy.points === config.startingPoints + 3, `points=${s.state.economy.points}`);
+}
+
 // 3. Summon checks: points and per-card cooldown.
 {
   const s = createBattleSession({ ...config, startingPoints: 4 }, catalog);

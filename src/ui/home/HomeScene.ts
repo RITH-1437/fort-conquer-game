@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { LANE_COUNT, isBossStage } from '@core/types.ts';
+import { DEFAULT_BATTLE_CONFIG } from '@core/battle/config.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
-import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import { enemyPoolForStage } from '@data/monsters/unlocks.ts';
 import { HYBRID_MONSTERS } from '@data/fusion/hybrids.ts';
 import { MAX_STAGE, WORLDS, stageLabel, worldOf } from '@core/waves/worlds.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
@@ -10,6 +12,7 @@ import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene
 import { addPortrait } from '@ui/common/portrait.ts';
 import {
   battleDeck,
+  coinReward,
   loadProfile,
   nextStage,
   ownedCount,
@@ -96,6 +99,7 @@ export class HomeScene extends Phaser.Scene {
     const keyboard = this.input.keyboard;
     keyboard?.on('keydown-ENTER', () => this.beginStart());
     keyboard?.on('keydown-L', () => this.openLab());
+    keyboard?.on('keydown-S', () => this.openStore());
   }
 
   update(_time: number, delta: number): void {
@@ -229,11 +233,14 @@ export class HomeScene extends Phaser.Scene {
     const bossTag = isBossStage(stage) ? ' · BOSS' : '';
     const hybrids = Object.values(this.profile.hybrids).filter((t) => t > 0).length;
 
-    this.menuButton(width / 2 - 180, 270, 'START BATTLE', `Stage ${stageLabel(stage)} · ${worldOf(stage).name}${bossTag}`, 0x1d4ed8, 0x2563eb, true, () =>
+    this.menuButton(width / 2 - 340, 270, 'START BATTLE', `Stage ${stageLabel(stage)} · ${worldOf(stage).name}${bossTag}`, 0x1d4ed8, 0x2563eb, true, () =>
       this.beginStart(),
     );
-    this.menuButton(width / 2 + 180, 270, 'MONSTER LAB', `Build & upgrade beasts (${hybrids}/4)  ·  L`, 0x6d28d9, 0x7c3aed, false, () =>
+    this.menuButton(width / 2, 270, 'MONSTER LAB', `Fuse & upgrade (${hybrids}/${HYBRID_MONSTERS.length})  ·  L`, 0x6d28d9, 0x7c3aed, false, () =>
       this.openLab(),
+    );
+    this.menuButton(width / 2 + 340, 270, 'STORE', `${this.profile.coins} coins · beasts & generator  ·  S`, 0xb45309, 0xd97706, false, () =>
+      this.openStore(),
     );
   }
 
@@ -247,7 +254,7 @@ export class HomeScene extends Phaser.Scene {
     this.add.text(
       width / 2 - 330,
       y + 38,
-      `Stages cleared: ${this.profile.stagesCleared}     Beasts owned: ${owned}`,
+      `Stages cleared: ${this.profile.stagesCleared}   Beasts: ${owned}   Coins: ${this.profile.coins}   Generator: Lv ${this.profile.generatorLevel}`,
       { fontFamily: FONT, fontSize: '16px', color: C.text },
     );
 
@@ -261,9 +268,9 @@ export class HomeScene extends Phaser.Scene {
 
     // Hybrid gallery: unlocked ones in full colour with their ★, locked ones dimmed.
     HYBRID_MONSTERS.forEach((h, i) => {
-      const cx = width / 2 + 60 + i * 78;
+      const cx = width / 2 + 40 + i * 52;
       const tier = this.profile.hybrids[h.id] ?? 0;
-      addPortrait(this, cx, y + 40, h.id, h, 72, 46).setAlpha(tier > 0 ? 1 : 0.22);
+      addPortrait(this, cx, y + 40, h.id, h, 50, 38).setAlpha(tier > 0 ? 1 : 0.22);
       this.add
         .text(cx, y + 70, tier > 0 ? `★${tier}` : 'locked', {
           fontFamily: FONT,
@@ -396,6 +403,11 @@ export class HomeScene extends Phaser.Scene {
     this.scene.start('lab');
   }
 
+  private openStore(): void {
+    if (this.starting) return;
+    this.scene.start('store');
+  }
+
   /** Shows a short "get ready" countdown, then starts the next stage. */
   private beginStart(): void {
     if (this.starting) return;
@@ -453,8 +465,11 @@ export class HomeScene extends Phaser.Scene {
     const catalog = tieredCatalog(this.profile, MONSTER_CATALOG);
     const data: BattleSceneData = {
       stage,
+      // Battles start at the generator level bought in the Store.
+      config: { ...DEFAULT_BATTLE_CONFIG, startingGeneratorLevel: this.profile.generatorLevel },
       catalog,
-      enemyPool: ENEMY_POOL,
+      // Only beasts unlocked for enemies by this stage: Stage 1 is weak (Dogs only).
+      enemyPool: enemyPoolForStage(stage),
       deck: battleDeck(this.profile, catalog),
       showPlaytestControls: false,
       onExitToMenu: () => {
@@ -468,8 +483,8 @@ export class HomeScene extends Phaser.Scene {
           const victory = outcome === 'victory';
           saveProfile(recordBattle(loadProfile(), played, victory));
           toast = victory
-            ? `Stage ${stageLabel(played)} cleared! New beasts added to your Lab.`
-            : 'Defeated. You still earned a few beasts. Try the Lab!';
+            ? `Stage ${stageLabel(played)} cleared! +${coinReward(played, true)} coins and new beasts. Visit the Store!`
+            : `Defeated. +${coinReward(played, false)} coins. Try the Store or the Lab!`;
         }
         scenes.stop('battle');
         scenes.start('home', { toast } satisfies HomeSceneData);

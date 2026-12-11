@@ -9,12 +9,12 @@
  * Exits non-zero on any failure so it can gate a build.
  */
 import { ALL_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '../src/data/monsters/catalog.ts';
+import { enemyPoolForStage, STARTER_BEASTS, storeBeastsAt, storeUnlockStage } from '../src/data/monsters/unlocks.ts';
 import { BASE_MONSTERS } from '../src/data/monsters/base.ts';
 import { FUSION_RECIPES } from '../src/data/fusion/recipes.ts';
 import { HYBRID_MONSTERS } from '../src/data/fusion/hybrids.ts';
 import { COST_ANCHORS, costForStats, hybridCost } from '../src/data/fusion/cost.ts';
 import {
-  hasDuplicatePicks,
   indexRecipes,
   matchRecipe,
   previewFusion,
@@ -63,7 +63,7 @@ for (const m of ALL_MONSTERS) {
   check(`${m.id} id unique`, !ids.has(m.id) || m === MONSTER_CATALOG[m.id]);
   ids.add(m.id);
 }
-check('catalog has 6 base monsters', BASE_MONSTERS.length === 6, `${BASE_MONSTERS.length}`);
+check('catalog has 10 base monsters', BASE_MONSTERS.length === 10, `${BASE_MONSTERS.length}`);
 check('catalog is fully indexed', Object.keys(MONSTER_CATALOG).length === ALL_MONSTERS.length);
 
 for (const m of ALL_MONSTERS) {
@@ -76,6 +76,14 @@ for (const m of ALL_MONSTERS) {
   // A unit's layer must appear in its own attack targets, else it can never
   // fight its own layer, which makes fly-vs-fly matchups impossible.
   check(`${m.id} can hit its own layer`, m.attack.targets.includes(LAYERS[m.movement]), m.attack.targets.join(','));
+  // Targeting rule: walk units hit only walk units; fly units hit walk and fly.
+  check(
+    `${m.id} targets follow walk/fly rule`,
+    m.movement === 'walk'
+      ? m.attack.targets.length === 1 && m.attack.targets[0] === 'ground'
+      : m.attack.targets.includes('ground') && m.attack.targets.includes('air'),
+    `${m.movement}: ${m.attack.targets.join(',')}`,
+  );
   check(`${m.id} skill element matches body element`, !m.skill || m.skill.element === m.element);
   // Cooldown must scale with power, per docs/combat.md §1.
   check(`${m.id} cooldown scales with cost`, m.summonCooldownMs >= m.cost * 400, `${m.summonCooldownMs}ms for cost ${m.cost}`);
@@ -95,7 +103,11 @@ for (const r of FUSION_RECIPES) {
   }
   check(`recipe ${r.id} result exists`, MONSTER_CATALOG[r.result] !== undefined);
   check(`recipe ${r.id} result is a Hybrid`, MONSTER_CATALOG[r.result]?.type === 'Hybrid');
-  check(`recipe ${r.id} has 3 distinct inputs`, !hasDuplicatePicks(r.ingredients), r.ingredients.join('+'));
+  // Same-type rule: all walk or all fly (repeats allowed), and the hybrid moves the same way.
+  const moves = new Set(r.ingredients.map((id) => MONSTER_CATALOG[id]?.movement));
+  check(`recipe ${r.id} uses one movement type`, moves.size === 1, r.ingredients.join('+'));
+  check(`recipe ${r.id} hybrid moves like its ingredients`, moves.has(MONSTER_CATALOG[r.result]?.movement));
+  check(`recipe ${r.id} has 3 inputs`, r.ingredients.length === 3);
 }
 
 // 5. Order independence: every permutation matches the same recipe.
@@ -164,8 +176,10 @@ for (const h of HYBRID_MONSTERS) {
   const ok = previewFusion(FUSION_RECIPES, ['lion', 'dog', 'tiger']);
   check('preview consumes exactly the 3 inputs', ok.consumed.length === 3, ok.consumed.join(','));
   check('preview exposes all 3 anatomy parts', ok.anatomy !== null);
-  const dup = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger']);
-  check('preview rejects duplicate picks', dup.reason === 'duplicate-picks');
+  const repeat = previewFusion(FUSION_RECIPES, ['dog', 'tiger', 'tiger']);
+  check('preview accepts repeated beasts (Tiger + Tiger + Dog → Iron Gale)', repeat.recipe?.result === 'ironGale' && repeat.consumed.length === 3);
+  const dupNone = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger']);
+  check('preview reports no-recipe for an unknown repeat combo', dupNone.reason === 'no-recipe');
   const none = previewFusion(FUSION_RECIPES, ['angel', 'dragon', 'lion']);
   check('preview reports no-recipe for unknown combos', none.reason === 'no-recipe');
 }
@@ -179,6 +193,24 @@ for (const h of HYBRID_MONSTERS) {
   for (const id of pool.fliers) check(`pool flier ${id} is fly`, MONSTER_CATALOG[id]?.movement === 'fly');
   check('pool has enough walkers to avoid repeats', pool.walkers.length >= 2, `${pool.walkers.length}`);
   check('pool warden is not the milestone boss', pool.warden !== pool.boss);
+}
+
+// 12b. Unlock schedule: only weak beasts early; enemies one stage behind the Store.
+{
+  for (const m of BASE_MONSTERS) check(`${m.id} has an unlock stage`, Number.isFinite(storeUnlockStage(m.id)));
+  check('a new player owns only the Dog', STARTER_BEASTS.length === 1 && STARTER_BEASTS[0] === 'dog');
+  check('Stage 1 Store offers only weak beasts (cost ≤ 4)', storeBeastsAt(1).every((m) => m.cost <= 4), storeBeastsAt(1).map((m) => m.id).join(','));
+  const s1 = enemyPoolForStage(1);
+  const s1ids = [...s1.walkers, ...s1.fliers, ...s1.elites, s1.warden, s1.boss];
+  check('Stage 1 enemies are only the Dog', s1ids.every((id) => id === 'dog'), s1ids.join(','));
+  for (let stage = 1; stage <= 20; stage++) {
+    const pool = enemyPoolForStage(stage);
+    const firstEnemyFlier = pool.fliers.concat(pool.elites, [pool.boss]).filter((id) => MONSTER_CATALOG[id]?.movement === 'fly');
+    const playerCanOwnFlier = storeBeastsAt(stage - 1).some((m) => m.movement === 'fly');
+    if (firstEnemyFlier.length > 0) check(`stage ${stage}: enemy fliers only after the Store offered a flier`, playerCanOwnFlier);
+  }
+  check('stronger beasts unlock later', storeUnlockStage('dragon') > storeUnlockStage('lion') && storeUnlockStage('lion') > storeUnlockStage('dog'));
+  check('full enemy pool keeps a distinct warden and boss', ENEMY_POOL.warden !== ENEMY_POOL.boss);
 }
 
 // 13. Drawability: every monster can be summoned from a full point pool.

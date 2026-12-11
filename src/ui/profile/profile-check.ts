@@ -13,9 +13,41 @@ const ok = (name: string, cond: boolean, d = ''): void => {
   if (!cond) fails++;
 };
 const apex = FUSION_RECIPES.find((r: FusionRecipe) => r.result === 'apexChimera')!;
-let p = P.newProfile();
-ok('new profile: 3 of each base beast, no hybrids', P.ownedCount(p, 'dog') === 3 && Object.keys(p.hybrids).length === 0);
-ok('can fuse Apex Chimera at start', P.fuseBlock(p, apex) === null);
+// Fresh player: only the Dog, no coins, generator level 1.
+const fresh = P.newProfile();
+ok('new profile owns only the Dog', fresh.unlocked.length === 1 && fresh.unlocked[0] === 'dog' && P.ownedCount(fresh, 'dog') === 3 && P.ownedCount(fresh, 'tiger') === 0);
+ok('new profile: no coins, generator Lv 1, no hybrids', fresh.coins === 0 && fresh.generatorLevel === 1 && Object.keys(fresh.hybrids).length === 0);
+ok('Stage 1 deck is only the Dog', P.battleDeck(fresh, MONSTER_CATALOG).join(',') === 'dog');
+ok('Apex Chimera needs beasts a new player lacks', P.fuseBlock(fresh, apex) === 'missing-ingredients');
+
+// Store: coins buy beasts that are unlocked for the next stage.
+ok('Tiger is locked in the Store at Stage 1', P.beastBlock(fresh, 'tiger') === 'locked');
+ok('Boar needs coins', P.beastBlock(fresh, 'boar') === 'coins');
+let s1 = P.recordBattle(fresh, 1, true);
+ok('win Stage 1: coins, +2 Dogs, stage cleared', s1.coins === P.coinReward(1, true) && s1.coins > 0 && P.ownedCount(s1, 'dog') === 5 && P.nextStage(s1) === 2, `coins ${s1.coins}`);
+const boarPrice = P.beastPrice(s1, 'boar');
+s1 = P.buyBeast(s1, 'boar');
+ok('buying Boar adds it to the deck and spends coins', P.isUnlocked(s1, 'boar') && P.ownedCount(s1, 'boar') === 1 && s1.coins === P.coinReward(1, true) - boarPrice);
+ok('deck now Dog + Boar', P.battleDeck(s1, MONSTER_CATALOG).join(',') === 'dog,boar');
+ok('owned beast: extra copy costs half', P.beastPrice(s1, 'boar') === Math.ceil(boarPrice / 2));
+const broke = { ...s1, coins: 0 };
+ok('buy without coins changes nothing', P.buyBeast(broke, 'boar') === broke);
+const lost = P.recordBattle(s1, 2, false);
+ok('defeat: a few coins, +1 cheapest beast, no progress', lost.stagesCleared === 1 && lost.coins === s1.coins + 4 && P.ownedCount(lost, 'dog') === 6);
+
+// Generator upgrades bought with coins.
+const rich = { ...fresh, coins: 500 };
+ok('generator Lv1 → Lv2 costs coins', P.generatorPrice(rich) === P.GENERATOR_COIN_PRICES[2]);
+const g2 = P.buyGenerator(rich);
+ok('buying generator raises level and rate', g2.generatorLevel === 2 && P.generatorRateOf(g2) === 3 && g2.coins === 500 - P.GENERATOR_COIN_PRICES[2]);
+const g3 = P.buyGenerator(g2);
+ok('generator caps at Lv3', g3.generatorLevel === 3 && P.generatorBlock(g3) === 'max' && P.buyGenerator(g3) === g3);
+ok('generator needs coins', P.generatorBlock(fresh) === 'coins');
+
+// Lab fusion with a full collection.
+const all = ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon', 'boar', 'gorilla', 'bat', 'phoenix'];
+let p = P.addBeasts({ ...fresh, unlocked: all }, { tiger: 3, lion: 3, dog: 0 });
+ok('can fuse Apex Chimera with ingredients', P.fuseBlock(p, apex) === null);
 p = P.fuse(p, apex);
 ok('first fusion unlocks tier 1 and consumes ingredients', P.hybridTier(p, 'apexChimera') === 1 && P.ownedCount(p, 'tiger') === 2 && P.ownedCount(p, 'dog') === 2);
 p = P.fuse(p, apex);
@@ -24,30 +56,27 @@ p = P.fuse(p, apex); p = P.fuse(p, apex);
 ok('runs out of ingredients and blocks', P.fuseBlock(p, apex) === 'missing-ingredients' && P.hybridTier(p, 'apexChimera') === 3, `tier=${P.hybridTier(p,'apexChimera')}`);
 const blocked = P.fuse(p, apex);
 ok('blocked fuse changes nothing', blocked === p);
-let q = P.addBeasts(P.newProfile(), { tiger: 20, lion: 20, dog: 20 });
+let q = P.addBeasts({ ...fresh, unlocked: all }, { tiger: 20, lion: 20, dog: 20 });
 for (let i = 0; i < 10; i++) q = P.fuse(q, apex);
 ok('tier caps at 5', P.hybridTier(q, 'apexChimera') === 5 && P.fuseBlock(q, apex) === 'max-tier');
 const cat = P.tieredCatalog(q, MONSTER_CATALOG);
 ok('★5 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 1.8) && cat.apexChimera!.name.endsWith('★5'));
 ok('base beasts untouched by tiers', cat.dog === MONSTER_CATALOG.dog);
 const deck = P.battleDeck(q, cat);
-ok('deck has 6 cards incl. unlocked hybrid', deck.length === 6 && deck.includes('apexChimera'), deck.join(','));
-ok('fresh deck is 6 base beasts', P.battleDeck(P.newProfile(), MONSTER_CATALOG).length === 6);
-let r = P.recordBattle(P.newProfile(), 1, true);
-ok('win Stage 1 (boss): +2 each, stagesCleared 1', r.stagesCleared === 1 && P.ownedCount(r, 'dog') === 5 && P.nextStage(r) === 2);
-r = P.recordBattle(r, 2, false);
-ok('defeat: small reward, no progress', r.stagesCleared === 1 && P.ownedCount(r, 'dog') === 6);
+ok('full deck: 6 cards incl. hybrid, keeps cheapest + strongest', deck.length === 6 && deck.includes('apexChimera') && deck[0] === 'dog' && deck.includes('dragon'), deck.join(','));
+
 // Same-type rule: walk + walk + walk or fly + fly + fly only; repeats allowed.
 ok('walk + walk + walk is one type', !P.mixesMovement(['tiger', 'lion', 'dog']));
 ok('fly + fly + fly is one type', !P.mixesMovement(['dragon', 'falcon', 'angel']));
 ok('walk + fly is mixed', P.mixesMovement(['falcon', 'angel', 'dog']));
 const mixed: FusionRecipe = { ...apex, ingredients: ['tiger', 'falcon', 'dog'] };
-ok('mixed walk + fly recipe is blocked', P.fuseBlock(P.newProfile(), mixed) === 'mixed-movement');
-ok('blocked mixed fuse changes nothing', P.fuse(P.newProfile(), mixed).beasts.falcon === 3);
+const stocked = P.addBeasts(fresh, { tiger: 3, falcon: 3 });
+ok('mixed walk + fly recipe is blocked', P.fuseBlock(stocked, mixed) === 'mixed-movement');
+ok('blocked mixed fuse changes nothing', P.fuse(stocked, mixed) === stocked);
 const repeat: FusionRecipe = { ...apex, result: 'ironGale', ingredients: ['tiger', 'tiger', 'dog'] };
-const afterRepeat = P.fuse(P.newProfile(), repeat);
+const afterRepeat = P.fuse(stocked, repeat);
 ok('repeat recipe (Tiger + Tiger + Hound) fuses and uses 2 Tigers', P.hybridTier(afterRepeat, 'ironGale') === 1 && P.ownedCount(afterRepeat, 'tiger') === 1 && P.ownedCount(afterRepeat, 'dog') === 2);
-const oneTiger = P.addBeasts(P.newProfile(), { tiger: -2 });
+const oneTiger = P.addBeasts(stocked, { tiger: -2 });
 ok('repeat recipe needs 2 of the beast', P.fuseBlock(oneTiger, repeat) === 'missing-ingredients');
 
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');

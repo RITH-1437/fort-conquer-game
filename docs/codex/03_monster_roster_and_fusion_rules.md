@@ -54,6 +54,8 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
 
 ## Requests
 
+- **✅ DONE by CC (user approved CC editing `src/data` for these three requests, 2026-12-12).** New beasts Boar, Gorilla (walk), Bat, Phoenix (fly); new hybrids Titan Brute (Gorilla + Boar + Tiger) and Storm Phoenix (Phoenix + Bat + Falcon); Gale Warden and Iron Gale recipes fixed; `previewFusion` allows repeats; validator checks the same-type and targeting rules. Also new: `src/data/monsters/unlocks.ts` (starter beast, Store unlock stages, `enemyPoolForStage`). `ENEMY_POOL` is now the fully-unlocked pool. Codex: please review and keep these in mind when you next touch the roster.
+
 - **From CC (user decision, 2026-12-12): same-type fusion, repeats allowed.** A fusion may use only beasts of one movement type: walk + walk + walk or fly + fly + fly. The same beast may appear more than once. The Lab already enforces this (`mixesMovement` / `fuseBlock` → `'mixed-movement'` in `src/ui/profile/profile.ts`) and matches repeated ingredients with `matchRecipe`. Please:
   1. Change **Gale Warden** (fly) to `['falcon', 'falcon', 'angel']` and **Iron Gale** (walk) to `['tiger', 'tiger', 'dog']`. Remap `anatomy` (head / body / limbs) to those ingredients.
   2. Make the validator (`npm run check:data`) fail if a recipe mixes movement types, or if a hybrid's movement differs from its ingredients'.

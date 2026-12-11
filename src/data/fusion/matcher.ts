@@ -51,9 +51,7 @@ export const previewFusion = (
   recipes: readonly FusionRecipe[],
   ids: IngredientTriple,
 ): FusionPreview => {
-  if (hasDuplicatePicks(ids)) {
-    return { recipe: null, anatomy: null, consumed: [], reason: 'duplicate-picks' };
-  }
+  // Repeated beasts are allowed (e.g. Tiger + Tiger + Dog); only unknown combos fail.
   const recipe = matchRecipe(recipes, ids);
   if (!recipe) return { recipe: null, anatomy: null, consumed: [], reason: 'no-recipe' };
 
