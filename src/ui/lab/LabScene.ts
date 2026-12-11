@@ -6,7 +6,7 @@ import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { elementColor } from '@data/monsters/elements.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
-import { playFusionReveal } from '@rendering/vfx/index.ts';
+import { playFusionReveal, showErrorPopupCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { monsterStats } from '@ui/lab/monsterStats.ts';
@@ -169,12 +169,15 @@ export class LabScene extends Phaser.Scene {
   private addPick(id: MonsterId): void {
     if (this.busy) return;
     if (this.picks.length >= 3) {
-      this.message = 'All 3 slots are full. Click a slot to remove a beast.';
+      showErrorPopupCard(this, 'All 3 slots are full', 'Click a slot to remove a beast.', { tag: 'LAB' });
+      return;
     } else if (this.available(id) <= 0) {
-      this.message = `No ${this.nameOf(id)} left. Win battles to earn more.`;
+      showErrorPopupCard(this, `No ${this.nameOf(id)} left`, 'Win battles or buy one in the Store.', { tag: 'LAB' });
+      return;
     } else if (this.picks.length > 0 && movementOf(id) !== movementOf(this.picks[0]!)) {
       const type = (movementOf(this.picks[0]!) ?? 'walk').toUpperCase();
-      this.message = `${type} fusion: pick ${type} beasts only. Clear to switch.`;
+      showErrorPopupCard(this, `${type} fusion only`, `Pick ${type} beasts only. Press CLEAR to switch.`, { tag: 'SAME TYPE RULE' });
+      return;
     } else {
       this.picks.push(id);
       this.message = '';
@@ -265,7 +268,8 @@ export class LabScene extends Phaser.Scene {
       card.setInteractive({ useHandCursor: have > 0 });
       card.on('pointerover', () => this.showTip(m, 440, y - 10));
       card.on('pointerout', () => this.hideTip());
-      if (have > 0) card.on('pointerdown', () => this.addPick(m.id));
+      // With none left, addPick explains why in a popup.
+      card.on('pointerdown', () => this.addPick(m.id));
     });
   }
 

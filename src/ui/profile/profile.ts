@@ -31,8 +31,6 @@ export const PROFILE_VERSION = 2;
 export const MAX_HYBRID_TIER = 5;
 /** Battle deck size (keys Q W E R T Y). */
 export const DECK_SIZE = 6;
-/** Hybrids that join the battle deck, strongest tier first. */
-export const MAX_HYBRIDS_IN_DECK = 2;
 
 const STORAGE_KEY = 'fort-conquer.profile';
 /** Copies of each starter beast a new player gets for the Lab. */
@@ -47,8 +45,9 @@ export const MAX_FORT_LEVEL = FORT_HP_BY_LEVEL.length;
 export const FORT_COIN_PRICES: readonly number[] = [20, 35, 50, 70, 90, 120, 150, 190, 240];
 /**
  * Storage level = fort level (user decision). Beasts each storage level holds
- * (user-specified): Lv1 3, Lv2 5, Lv3 7 … Lv10 25. Storage counts the beast
- * copies kept for the Lab; hybrids don't take space.
+ * (user-specified): Lv1 3, Lv2 5, Lv3 7 … Lv10 25. Storage counts every beast
+ * you own: each base beast copy and each hybrid takes 1 slot, so fusing 3
+ * beasts into 1 hybrid frees 2 slots.
  */
 export const STORAGE_BY_LEVEL: readonly number[] = [3, 5, 7, 10, 12, 15, 18, 20, 22, 25];
 
@@ -142,9 +141,10 @@ export const storageCapacity = (p: PlayerProfile): number => storageFor(storageL
 /** Storage capacity at a storage (= fort) level. */
 export const storageFor = (level: number): number => STORAGE_BY_LEVEL[clampFortLevel(level) - 1]!;
 
-/** Beast copies currently held (Lab ingredients). */
+/** Beasts currently held: base beast copies plus one slot per hybrid. */
 export const totalOwnedBeasts = (p: PlayerProfile): number =>
-  Object.values(p.beasts).reduce((n, c) => n + Math.max(0, c), 0);
+  Object.values(p.beasts).reduce((n, c) => n + Math.max(0, c), 0) +
+  Object.values(p.hybrids).filter((t) => t > 0).length;
 
 /** Free storage slots (0 when full or over the cap). */
 export const storageRoom = (p: PlayerProfile): number => Math.max(0, storageCapacity(p) - totalOwnedBeasts(p));
@@ -198,17 +198,16 @@ export const beastPrice = (p: PlayerProfile, id: MonsterId): number =>
 
 /**
  * Why a beast can't be bought now, or null. Beasts appear in the Store at their
- * unlock stage. A new beast can always be bought (it joins the deck); an extra
- * Lab copy needs free storage.
+ * unlock stage, and every purchase needs a free storage slot.
  */
 export const beastBlock = (p: PlayerProfile, id: MonsterId): StoreBlock | null => {
   if (storeUnlockStage(id) > nextStage(p)) return 'locked';
-  if (isUnlocked(p, id) && storageRoom(p) === 0) return 'storage-full';
+  if (storageRoom(p) === 0) return 'storage-full';
   if (p.coins < beastPrice(p, id)) return 'coins';
   return null;
 };
 
-/** Buys a beast: the first purchase adds it to your deck; it also adds a Lab copy if storage has room. */
+/** Buys one beast into storage (it joins the battle deck while you own it). */
 export const buyBeast = (p: PlayerProfile, id: MonsterId): PlayerProfile => {
   if (beastBlock(p, id)) return p;
   return {
@@ -291,19 +290,23 @@ export const tieredCatalog = (p: PlayerProfile, catalog: MonsterCatalog): Monste
 };
 
 /**
- * Battle deck: up to 2 unlocked hybrids (highest tier first), then the beasts
- * you own. If you own more than fit, the cheapest stays and the rest are the
- * strongest.
+ * Battle deck (user rule): only what is in storage right now. Each hybrid you
+ * own and each base beast with at least 1 copy is one card. Fusing 3 beasts
+ * into 1 hybrid therefore leaves 1 card. Hybrids come first (highest tier
+ * first); if more base beasts than slots remain, the cheapest stays and the
+ * rest are the strongest.
  */
 export const battleDeck = (p: PlayerProfile, catalog: MonsterCatalog): MonsterId[] => {
   const hybrids = Object.entries(p.hybrids)
     .filter(([id, tier]) => tier > 0 && catalog[id])
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, MAX_HYBRIDS_IN_DECK)
+    .slice(0, DECK_SIZE)
     .map(([id]) => id);
-  const owned = unlockedBeasts(p).map((m) => m.id);
+  const owned = BASE_MONSTERS.filter((m) => ownedCount(p, m.id) > 0)
+    .sort((a, b) => a.cost - b.cost)
+    .map((m) => m.id);
   const slots = DECK_SIZE - hybrids.length;
-  const base = owned.length <= slots ? owned : [owned[0]!, ...owned.slice(owned.length - (slots - 1))];
+  const base = slots <= 0 ? [] : owned.length <= slots ? owned : [owned[0]!, ...owned.slice(owned.length - (slots - 1))];
   return [...base, ...hybrids];
 };
 

@@ -79,6 +79,8 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Note for CC:** AGY's `playFusionReveal` (`src/rendering/vfx/FusionRevealVfx.ts`) now renders ordered `#1 HEAD + #2 BODY + #3 LIMBS` slot cards with monster portraits, handles repeated ingredients (`Dog + Dog + Tiger`) cleanly without duplicate labels, and accepts optional `tierLevel` (`1..3`) to draw the glowing Blue / Purple / Red strength border on the forged hybrid panel.
 - **Blocking?** no (AGY's reveal VFX already handles both legacy and ordered recipes).
 
+## Done
+
 ### Wire StoreScene / LabScene error & not-enough-coins alerts into AGY's PopupCard display
 - **From:** AGY (relayed from User request)
 - **Date:** 2026-12-12
@@ -89,8 +91,7 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
   - `showSuccessPopupCard(this, tag, title, detail)` (optional for upgrades/purchases)
 - **Why:** User requested refactoring error, insufficient-coin, and failed-action messages into a proper popup card display. AGY has already created `src/rendering/vfx/PopupCard.ts` and refactored `BattleHud.ts` + `StorePurchaseVfx.ts` onto it.
 - **Blocking?** no.
-
-## Done
+- **CC reply (Done):** Wired into StoreScene (storage full, not enough coins, generator and fort upgrades) and LabScene (slots full, none left, same-type rule). The invisible-popup bug in `PopupCard.ts` is fixed, see `docs/agy/08`.
 
 ### Store beast stock & storage capacity upgrade (Lv 1 = 3 beasts)
 - **From:** AGY (relayed from User request)

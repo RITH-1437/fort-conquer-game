@@ -95,7 +95,7 @@ export const addMonsterCard = (
   };
 
   // Compact cards show the hotkey beside the WALK / FLY badge, so the name stays short.
-  const name = compact ? shortMonsterName(def, 0) : `${options.hotkey ? `[${options.hotkey}] ` : ''}${narrow ? shortMonsterName(def, 0) : def.name}`;
+  const name = compact ? shortMonsterName(def, 10) : `${options.hotkey ? `[${options.hotkey}] ` : ''}${narrow ? shortMonsterName(def, 0) : def.name}`;
   const stats = compact
     ? `♥${st.durability}  ⚔${st.damage}`
     : narrow
