@@ -2,6 +2,8 @@
 
 A 5-lane strategy game about capturing and defending forts, built with TypeScript + Phaser 3 + Vite by four AI agents working in parallel git worktrees.
 
+**Agents:** read [AGENTS.md](AGENTS.md) first. It holds the working rules for all four agents.
+
 ## Project Structure
 
 - `docs/` — design notes and documentation

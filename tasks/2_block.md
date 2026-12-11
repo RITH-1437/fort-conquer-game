@@ -2,6 +2,8 @@
 
 Block 2: combat waves, economy and core UI.
 
+All agents follow [`AGENTS.md`](../AGENTS.md): ownership, git rules, Definition of Done, and how to request changes.
+
 ## Where Things Stand
 
 - **Done and on `main`:** CC's Task 01 core simulation and Task 02 waves/boss stages, plus `src/core/types.ts`, `docs/ARCHITECTURE.md`, and `npm run check:sim` (30 checks).
@@ -54,7 +56,7 @@ You are Codex, working inside `../fc-codex` on branch `codex-work` for the Fort 
 
 - Commit and push ONLY to `codex-work`. Never push to `main` (it is protected) or another agent's branch. Changes reach `main` through a pull request.
 - Check *Depends on* before starting any task; finish incomplete prerequisites first.
-- Never edit `src/core/`. If you need a contract change, add an `[OPEN]` note to `docs/cc/` and tell CC.
+- Never edit `src/core/`. If you need a contract change, add a request to `docs/cc/contract-requests.md`.
 
 ### Codex Block 2 deliverables
 
