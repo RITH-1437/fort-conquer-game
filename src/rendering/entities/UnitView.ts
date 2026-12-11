@@ -2,6 +2,13 @@ import Phaser from 'phaser';
 import type { MonsterDef, MonsterType, Side, UnitState } from '@core/types.ts';
 import { elementHex, FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
+import {
+  MONSTER_SPRITES,
+  monsterAnimKey,
+  monsterTextureKey,
+  type MonsterSpriteSpec,
+  type UnitActivity,
+} from './monsterSprites.ts';
 
 const BOSS_SCALE = 1.48;
 
@@ -49,7 +56,11 @@ export class UnitView {
   private readonly altitudeTether: Phaser.GameObjects.Graphics | null;
   private readonly bodyContainer: Phaser.GameObjects.Container;
   private readonly bossAura: Phaser.GameObjects.Arc | null;
-  private readonly bodyGraphics: Phaser.GameObjects.Graphics;
+  private readonly bodyGraphics: Phaser.GameObjects.Graphics | null;
+  private readonly bodySprite: Phaser.GameObjects.Sprite | null;
+  private readonly spriteSpec: MonsterSpriteSpec | null;
+  private readonly spriteBaseScale: number;
+  private readonly defId: string;
   private readonly hitOverlay: Phaser.GameObjects.Graphics;
   private readonly blockedIndicator: Phaser.GameObjects.Graphics;
   private readonly attackFlare: Phaser.GameObjects.Graphics;
@@ -62,6 +73,7 @@ export class UnitView {
   private readonly baseScale: number;
   private readonly bodyBaseY: number;
   private animTime = 0;
+  private currentActivity: UnitActivity | null = null;
   private lastHp: number;
   private destroyed = false;
 
@@ -74,6 +86,7 @@ export class UnitView {
   ) {
     this.scene = scene;
     this.uid = unit.uid;
+    this.defId = unit.defId;
     this.isFly = unit.layer === 'air';
     this.isBoss = unit.isBoss;
     this.side = unit.side;
@@ -92,6 +105,7 @@ export class UnitView {
     const shadowW = (this.isFly ? 28 : 34) * this.baseScale;
     const shadowH = (this.isFly ? 8 : 10) * this.baseScale;
     this.shadow = scene.add.ellipse(0, 0, shadowW, shadowH, 0x05080f, this.isFly ? 0.32 : 0.55);
+    this.shadow.setStrokeStyle(1.5, palette.primary, this.isFly ? 0.45 : 0.65);
     this.root.add(this.shadow);
 
     // Subtle vertical altitude cue for fly units so elevation reads immediately.
@@ -119,13 +133,31 @@ export class UnitView {
       this.bossAura = null;
     }
 
-    // Geometric silhouette graphics (per-id iconic shape with MonsterType fallback).
-    this.bodyGraphics = scene.add.graphics();
-    this.drawSilhouette(this.bodyGraphics, unit.defId, def?.type ?? 'Beast', palette, elementAccent);
-    this.bodyGraphics.setScale(facing, 1);
-    this.bodyContainer.add(this.bodyGraphics);
+    // Custom sprite (if registered & loaded) or geometric Phase 1 silhouette fallback.
+    const spec = MONSTER_SPRITES[unit.defId] ?? null;
+    const texKey = monsterTextureKey(unit.defId);
+    const hasCustomTexture = spec !== null && scene.textures.exists(texKey);
 
-    // Brief white flash overlay for incoming damage.
+    if (hasCustomTexture && spec) {
+      this.spriteSpec = spec;
+      this.bodyGraphics = null;
+      const sprite = scene.add.sprite(0, spec.offsetY ?? 0, texKey);
+      this.spriteBaseScale = spec.displayHeight / Math.max(1, sprite.height);
+      sprite.setScale(facing * this.spriteBaseScale, this.spriteBaseScale);
+      this.bodySprite = sprite;
+      this.bodyContainer.add(sprite);
+      this.syncSpriteAnimation(unit.activity);
+    } else {
+      this.spriteSpec = null;
+      this.bodySprite = null;
+      this.spriteBaseScale = 1;
+      this.bodyGraphics = scene.add.graphics();
+      this.drawSilhouette(this.bodyGraphics, unit.defId, def?.type ?? 'Beast', palette, elementAccent);
+      this.bodyGraphics.setScale(facing, 1);
+      this.bodyContainer.add(this.bodyGraphics);
+    }
+
+    // Brief white flash overlay for incoming damage (used on geometric silhouettes).
     this.hitOverlay = scene.add.graphics();
     this.hitOverlay.fillStyle(0xffffff, 0.85);
     this.hitOverlay.fillCircle(0, 0, 17);
@@ -133,9 +165,10 @@ export class UnitView {
     this.bodyContainer.add(this.hitOverlay);
 
     // Attack flare chevron (shown briefly when attacking).
+    const flareOffsetX = this.spriteSpec ? Math.round(this.spriteSpec.displayHeight * 0.36) : 14;
     this.attackFlare = scene.add.graphics();
     this.attackFlare.fillStyle(elementAccent, 0.9);
-    this.attackFlare.fillTriangle(14, -7, 29, 0, 14, 7);
+    this.attackFlare.fillTriangle(flareOffsetX, -8, flareOffsetX + 16, 0, flareOffsetX, 8);
     this.attackFlare.setScale(facing, 1);
     this.attackFlare.setAlpha(0);
     this.bodyContainer.add(this.attackFlare);
@@ -143,16 +176,20 @@ export class UnitView {
     // Blocked clash shield indicator (shown when walk unit is body-blocked).
     this.blockedIndicator = scene.add.graphics();
     this.blockedIndicator.lineStyle(2, 0xfbbf24, 0.95);
-    this.blockedIndicator.lineBetween(16, -9, 16, 9);
-    this.blockedIndicator.lineBetween(19, -6, 19, 6);
+    this.blockedIndicator.lineBetween(flareOffsetX + 2, -9, flareOffsetX + 2, 9);
+    this.blockedIndicator.lineBetween(flareOffsetX + 5, -6, flareOffsetX + 5, 6);
     this.blockedIndicator.setScale(facing, 1);
     this.blockedIndicator.setVisible(false);
     this.bodyContainer.add(this.blockedIndicator);
 
-    // Short role/name tag on bosses (or compact cost/type accent).
+    const visualTopY = this.spriteSpec
+      ? -Math.round(this.spriteSpec.displayHeight / 2) + (this.spriteSpec.offsetY ?? 0)
+      : -18;
+
+    // Short role/name tag on bosses.
     if (this.isBoss) {
       const bossTag = scene.add
-        .text(0, -34, 'BOSS', {
+        .text(0, visualTopY - 18, 'BOSS', {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '9px',
           fontStyle: 'bold',
@@ -164,9 +201,9 @@ export class UnitView {
       this.bodyContainer.add(bossTag);
     }
 
-    // 3. HP bar anchored above the unit body.
+    // 3. HP bar anchored cleanly above the unit body or custom sprite.
     this.hpBarWidth = this.isBoss ? 56 : 36;
-    const hpBarY = this.isBoss ? -25 : -22;
+    const hpBarY = visualTopY - (this.isBoss ? 7 : 5);
     const hpBarHeight = this.isBoss ? 6 : 4;
 
     this.hpBg = scene.add
@@ -520,6 +557,16 @@ export class UnitView {
     });
   }
 
+  private syncSpriteAnimation(activity: UnitActivity): void {
+    if (!this.bodySprite || !this.spriteSpec || this.spriteSpec.kind !== 'spritesheet') return;
+    if (this.currentActivity === activity) return;
+    this.currentActivity = activity;
+    const key = monsterAnimKey(this.defId, activity);
+    if (this.scene.anims.exists(key)) {
+      this.bodySprite.play(key, true);
+    }
+  }
+
   private syncHp(unit: UnitState): void {
     if (unit.hp === this.lastHp) return;
     this.lastHp = unit.hp;
@@ -540,6 +587,7 @@ export class UnitView {
     this.root.y = laneFloorY;
 
     this.syncHp(unit);
+    this.syncSpriteAnimation(unit.activity);
 
     // Activity-driven procedural motion (never alters simulation coordinates).
     const facing = this.side === 'player' ? 1 : -1;
@@ -563,6 +611,23 @@ export class UnitView {
       this.blockedIndicator.setVisible(!this.isFly);
       offsetX = Math.sin(this.animTime * 28 + this.uid) * 1.4;
       offsetY = this.isFly ? Math.sin(this.animTime * 4) * 3 : 0;
+    }
+
+    // Procedural wing-beat / squash-stretch / banking tilt for single-image custom sprites.
+    if (this.bodySprite && this.spriteSpec?.kind === 'image') {
+      const s = this.spriteBaseScale;
+      if (unit.activity === 'advancing') {
+        const beat = Math.sin(this.animTime * (this.isFly ? 7.2 : 9.5) + this.uid);
+        this.bodySprite.setScale(facing * s * (1 - beat * 0.04), s * (1 + beat * 0.06));
+        this.bodySprite.rotation = facing * (this.isFly ? 0.04 + beat * 0.045 : beat * 0.035);
+      } else if (unit.activity === 'attacking') {
+        const strike = Math.max(0, Math.sin(this.animTime * 13 + this.uid));
+        this.bodySprite.setScale(facing * s * (1 + strike * 0.1), s * (1 - strike * 0.05));
+        this.bodySprite.rotation = facing * (0.14 * strike);
+      } else {
+        this.bodySprite.setScale(facing * s * 0.96, s * 1.03);
+        this.bodySprite.rotation = -facing * 0.05;
+      }
     }
 
     // Only apply procedural bob after entrance tween finishes settling near baseScale.
@@ -599,14 +664,23 @@ export class UnitView {
   /** Brief hit flash + floating damage pop when this unit takes damage. */
   playHit(damage: number): void {
     if (this.destroyed) return;
-    this.hitOverlay.setAlpha(0.8);
-    this.scene.tweens.killTweensOf(this.hitOverlay);
-    this.scene.tweens.add({
-      targets: this.hitOverlay,
-      alpha: 0,
-      duration: 140,
-      ease: 'Quad.easeOut',
-    });
+    if (this.bodySprite) {
+      this.bodySprite.setTintFill(0xffffff);
+      this.scene.time.delayedCall(110, () => {
+        if (!this.destroyed && this.bodySprite?.active) {
+          this.bodySprite.clearTint();
+        }
+      });
+    } else {
+      this.hitOverlay.setAlpha(0.8);
+      this.scene.tweens.killTweensOf(this.hitOverlay);
+      this.scene.tweens.add({
+        targets: this.hitOverlay,
+        alpha: 0,
+        duration: 140,
+        ease: 'Quad.easeOut',
+      });
+    }
 
     const popText = this.scene.add
       .text(this.root.x, this.root.y + this.bodyBaseY - 18, `-${damage}`, {

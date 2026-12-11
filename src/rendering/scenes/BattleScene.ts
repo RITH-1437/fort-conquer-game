@@ -21,7 +21,12 @@ import { buildStageDef } from '@core/waves/stages.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { BASE_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
-import { FortView, UnitView } from '@rendering/entities/index.ts';
+import {
+  FortView,
+  preloadMonsterSprites,
+  registerMonsterSpriteAnims,
+  UnitView,
+} from '@rendering/entities/index.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -191,7 +196,12 @@ export class BattleScene extends Phaser.Scene {
     return handle;
   }
 
+  preload(): void {
+    preloadMonsterSprites(this);
+  }
+
   create(): void {
+    registerMonsterSpriteAnims(this);
     this.vfx = new BattleVfx(this);
     this.input.once('pointerdown', () => this.audio.unlock());
     this.input.keyboard?.once('keydown', () => this.audio.unlock());
