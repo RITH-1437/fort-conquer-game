@@ -13,6 +13,16 @@ import { popUp } from '@rendering/motion/index.ts';
 import { showChangelogCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import {
+  getCloudState,
+  initCloudSync,
+  showCloudAccountModal,
+  showSaveConflictModal,
+  signInWithGoogle,
+  subscribeCloudState,
+  subscribeProfileApplied,
+  type CloudSyncState,
+} from '@ui/cloud/index.ts';
+import {
   battleDeck,
   coinReward,
   fortHpOf,
@@ -71,6 +81,8 @@ export class HomeScene extends Phaser.Scene {
   private starting = false;
   private modalOpen = false;
   private resetArmed = false;
+  private cloudBg: Phaser.GameObjects.Rectangle | null = null;
+  private cloudText: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('home');
@@ -83,11 +95,14 @@ export class HomeScene extends Phaser.Scene {
 
   create(data?: HomeSceneData): void {
     HomeScene.detachWatcher?.();
+    initCloudSync();
     this.profile = loadProfile();
     this.starting = false;
     this.modalOpen = false;
     this.resetArmed = false;
     this.drifters = [];
+    this.cloudBg = null;
+    this.cloudText = null;
     this.cameras.main.fadeIn(320, 11, 16, 24);
 
     this.drawBackdrop();
@@ -98,6 +113,27 @@ export class HomeScene extends Phaser.Scene {
     this.drawActions();
     this.drawFooter();
     if (data?.toast) this.showToast(data.toast);
+
+    const applyCloudUi = (cloud: CloudSyncState): void => {
+      this.refreshCloudPill(cloud);
+      if (cloud.conflict && !this.modalOpen && !this.starting) {
+        this.openConflictModal(cloud);
+      }
+    };
+    const unsubCloud = subscribeCloudState(applyCloudUi);
+    const unsubApplied = subscribeProfileApplied((source) => {
+      if (this.starting) return;
+      const toast =
+        source === 'cloud'
+          ? 'Google Cloud save loaded!'
+          : 'Local progress saved to Google Cloud!';
+      this.scene.restart({ toast } satisfies HomeSceneData);
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubCloud();
+      unsubApplied();
+    });
+    applyCloudUi(getCloudState());
 
     const keyboard = this.input.keyboard;
     keyboard?.on('keydown-ENTER', () => {
@@ -202,9 +238,96 @@ export class HomeScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Compact right utility pills: ? GUIDE & UPDATES.
+    // Compact right utility pills: Google Cloud Save, ? GUIDE & UPDATES.
+    this.drawCloudPill(width - 376, 36, 188, 34);
     this.pillButton(width - 210, 36, 118, 34, '? GUIDE', 0x162235, () => this.openGuide());
     this.pillButton(width - 82, 36, 114, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
+  }
+
+  private drawCloudPill(x: number, y: number, w: number, h: number): void {
+    const bg = this.add
+      .rectangle(x, y, w, h, 0x162235, 0.92)
+      .setStrokeStyle(1, 0x3b4d68)
+      .setInteractive({ useHandCursor: true });
+    const txt = this.add
+      .text(x, y, 'G  GOOGLE SIGN IN', { fontFamily: FONT, fontSize: '12px', fontStyle: 'bold', color: '#e2e8f0' })
+      .setOrigin(0.5);
+    bg.on('pointerover', () => bg.setAlpha(1).setStrokeStyle(1, C.gold));
+    bg.on('pointerout', () => {
+      bg.setAlpha(0.92);
+      this.refreshCloudPill(getCloudState());
+    });
+    bg.on('pointerdown', () => this.handleCloudButtonClick());
+    this.cloudBg = bg;
+    this.cloudText = txt;
+  }
+
+  private refreshCloudPill(cloud: CloudSyncState): void {
+    if (!this.cloudBg?.active || !this.cloudText?.active) return;
+
+    if (!cloud.configured) {
+      this.cloudBg.setFillStyle(0x162235, 0.78).setStrokeStyle(1, 0x334155);
+      this.cloudText.setText('CLOUD SAVE · SETUP').setColor('#94a3b8');
+      return;
+    }
+    if (cloud.status === 'conflict') {
+      this.cloudBg.setFillStyle(0x78350f, 0.95).setStrokeStyle(1.5, C.gold);
+      this.cloudText.setText('!  CHOOSE SAVE').setColor('#fef08a');
+      return;
+    }
+    if (cloud.status === 'syncing') {
+      this.cloudBg.setFillStyle(0x0c4a6e, 0.92).setStrokeStyle(1, 0x38bdf8);
+      this.cloudText.setText('●  SYNCING...').setColor('#bae6fd');
+      return;
+    }
+    if (cloud.status === 'error') {
+      this.cloudBg.setFillStyle(0x7f1d1d, 0.92).setStrokeStyle(1, 0xf87171);
+      this.cloudText.setText('!  SYNC ERROR').setColor('#fecaca');
+      return;
+    }
+    if (cloud.account) {
+      const shortName = cloud.account.name.length > 14 ? `${cloud.account.name.slice(0, 13)}…` : cloud.account.name;
+      this.cloudBg.setFillStyle(0x064e3b, 0.92).setStrokeStyle(1, 0x34d399);
+      this.cloudText.setText(`●  ${shortName}`).setColor('#d1fae5');
+      return;
+    }
+    this.cloudBg.setFillStyle(0x1d4ed8, 0.92).setStrokeStyle(1, 0x60a5fa);
+    this.cloudText.setText('G  GOOGLE SIGN IN').setColor('#ffffff');
+  }
+
+  private handleCloudButtonClick(): void {
+    if (this.starting || this.modalOpen) return;
+    const cloud = getCloudState();
+    if (cloud.conflict) {
+      this.openConflictModal(cloud);
+      return;
+    }
+    if (!cloud.configured || cloud.account) {
+      this.openCloudAccountModal(cloud);
+      return;
+    }
+    void signInWithGoogle();
+  }
+
+  private openCloudAccountModal(cloud: CloudSyncState): void {
+    if (this.starting || this.modalOpen) return;
+    this.modalOpen = true;
+    showCloudAccountModal(
+      this,
+      cloud,
+      () => {
+        this.modalOpen = false;
+      },
+      (msg) => this.showToast(msg),
+    );
+  }
+
+  private openConflictModal(cloud: CloudSyncState): void {
+    if (this.starting || this.modalOpen || !cloud.conflict) return;
+    this.modalOpen = true;
+    showSaveConflictModal(this, cloud.conflict, () => {
+      this.modalOpen = false;
+    });
   }
 
   private pillButton(x: number, y: number, w: number, h: number, label: string, fill: number, onClick: () => void): void {

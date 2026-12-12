@@ -157,5 +157,40 @@ ok('repeat recipe (Tiger + Tiger + Hound) fuses and uses 2 Tigers', P.hybridTier
 const oneTiger = P.addBeasts(stocked, { tiger: -2 });
 ok('repeat recipe needs 2 of the beast', P.fuseBlock(oneTiger, repeat) === 'missing-ingredients');
 
+// Cloud sync helpers: normalizeProfile, profilesEqual, isDefaultProfile, sync listener.
+ok('fresh profile is detected as default', P.isDefaultProfile(fresh) && !P.isDefaultProfile(s1));
+ok('profilesEqual ignores zero-count entries and unlocked order', P.profilesEqual(
+  { ...fresh, beasts: { dog: 1, boar: 0 }, unlocked: ['dog', 'boar'] },
+  { ...fresh, beasts: { dog: 1 }, unlocked: ['boar', 'dog'] },
+));
+const normalized = P.normalizeProfile({
+  ...s1,
+  stagesCleared: 999,
+  coins: -10,
+  fortLevel: 99,
+  generatorLevel: 99,
+  hybrids: { apexChimera: 9, bad: 0 },
+});
+ok(
+  'normalizeProfile clamps out-of-range values safely',
+  normalized !== null &&
+    normalized.stagesCleared === 100 &&
+    normalized.coins === 0 &&
+    normalized.fortLevel === P.MAX_FORT_LEVEL &&
+    normalized.generatorLevel === 10 &&
+    normalized.hybrids.apexChimera === P.MAX_HYBRID_TIER &&
+    normalized.hybrids.bad === undefined,
+);
+ok('normalizeProfile rejects invalid payloads', P.normalizeProfile(null) === null && P.normalizeProfile({}) === null);
+
+let syncedCount = 0;
+P.setProfileSyncListener(() => {
+  syncedCount++;
+});
+P.saveProfile(fresh);
+P.saveProfile(fresh, { skipSync: true });
+P.setProfileSyncListener(null);
+ok('saveProfile triggers sync listener unless skipSync is true', syncedCount === 1);
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);

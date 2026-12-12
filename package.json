@@ -13,6 +13,7 @@
     "check:profile": "node src/ui/profile/profile-check.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
