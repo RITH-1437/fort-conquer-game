@@ -98,7 +98,11 @@ export class StoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
-    this.button(222, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
+    this.button(222, 36, 114, 40, 'STORAGE', 0x0c4a6e, () => {
+      this.message = `Storage: ${storageCapacity(this.profile)} beasts across ${this.profile.fortLevel} fort levels. Max at Lv10: 25 beasts. Fort Lv${this.profile.fortLevel} has ${fortHpOf(this.profile).toLocaleString('en-US')} HP.`;
+      this.refresh();
+    });
+    this.button(344, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
       if (this.changelogOpen) return;
       this.changelogOpen = true;
       showChangelogCard(this, () => {
