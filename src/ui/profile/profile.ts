@@ -30,6 +30,25 @@ import { storePriceFor } from '../../data/store/store.ts';
 export const PROFILE_VERSION = 3;
 /** Hybrids upgrade up to 3 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red MAX). */
 export const MAX_HYBRID_TIER = 3;
+/** Base beasts can star-evolve up to ★3 (A+A+A → A★2, A★2+A+A or A★2+A★2+A★2 → A★3). */
+export const MAX_BEAST_STAR = 3;
+export type BeastStar = 1 | 2 | 3;
+
+const EVOLVED_KEY_RE = /^(.+)__s([23])$/;
+
+/** Splits a beast key (`dog`, `dog__s2`, `dog__s3`) into its base monster id and star tier. */
+export const parseBeastKey = (id: MonsterId): { readonly baseId: MonsterId; readonly star: BeastStar } => {
+  const match = EVOLVED_KEY_RE.exec(id);
+  if (!match) return { baseId: id, star: 1 };
+  return { baseId: match[1]!, star: Number(match[2]) as 2 | 3 };
+};
+
+/** Builds the canonical key for a base beast at star tier 1, 2, or 3. */
+export const beastKey = (baseId: MonsterId, star: BeastStar): MonsterId =>
+  star === 1 ? baseId : `${baseId}__s${star}`;
+
+/** True when the id refers to an evolved ★2 or ★3 base beast. */
+export const isEvolvedBeastId = (id: MonsterId): boolean => parseBeastKey(id).star > 1;
 /** Battle deck size (keys Q W E R T Y). */
 export const DECK_SIZE = 6;
 
@@ -101,8 +120,10 @@ export const MAX_HERO_LEVEL = HERO_RANKS.length;
 
 export interface PlayerProfile {
   readonly version: typeof PROFILE_VERSION;
-  /** Owned base beasts available as Lab ingredients. */
+  /** Owned ★1 base beasts available as Lab ingredients. */
   readonly beasts: Readonly<Record<MonsterId, number>>;
+  /** Owned evolved ★2/★3 base beasts (`<baseId>__s2`, `<baseId>__s3`), usable in battle and Lab fusion. */
+  readonly evolvedBeasts: Readonly<Record<MonsterId, number>>;
   /** Unlocked hybrids and their tier (1..MAX_HYBRID_TIER). */
   readonly hybrids: Readonly<Record<MonsterId, number>>;
   /** Highest stage won (0 = none). */
@@ -122,6 +143,7 @@ export interface PlayerProfile {
 export const newProfile = (): PlayerProfile => ({
   version: PROFILE_VERSION,
   beasts: Object.fromEntries(STARTER_BEASTS.map((id) => [id, STARTING_COUNT])),
+  evolvedBeasts: {},
   hybrids: {},
   stagesCleared: 0,
   unlocked: [...STARTER_BEASTS],
@@ -134,7 +156,8 @@ export const newProfile = (): PlayerProfile => ({
 /** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
 export const nextStage = (p: PlayerProfile): number => Math.min(MAX_STAGE, p.stagesCleared + 1);
 
-export const ownedCount = (p: PlayerProfile, id: MonsterId): number => p.beasts[id] ?? 0;
+export const ownedCount = (p: PlayerProfile, id: MonsterId): number =>
+  isEvolvedBeastId(id) ? (p.evolvedBeasts[id] ?? 0) : (p.beasts[id] ?? 0);
 
 export const hybridTier = (p: PlayerProfile, id: MonsterId): number => p.hybrids[id] ?? 0;
 
@@ -142,8 +165,8 @@ export type FuseBlock = 'mixed-movement' | 'missing-ingredients' | 'max-tier';
 
 const MOVEMENT_OF: Readonly<Record<MonsterId, Movement>> = Object.fromEntries(BASE_MONSTERS.map((m) => [m.id, m.movement]));
 
-/** Movement of a base beast (undefined for unknown ids). */
-export const movementOf = (id: MonsterId): Movement | undefined => MOVEMENT_OF[id];
+/** Movement of a base or evolved beast (undefined for unknown ids). */
+export const movementOf = (id: MonsterId): Movement | undefined => MOVEMENT_OF[parseBeastKey(id).baseId];
 
 /** Ground beasts that walk upright on two legs (apes, birds-of-prey on foot, etc.). */
 const TWO_FOOT_IDS: ReadonlySet<MonsterId> = new Set(['gorilla']);
@@ -156,10 +179,11 @@ export type Locomotion = 'two_foot' | 'four_foot' | 'fly';
  * they fuse together freely; neither may fuse with a flier.
  */
 export const locomotionOf = (id: MonsterId): Locomotion | undefined => {
-  const m = movementOf(id);
+  const baseId = parseBeastKey(id).baseId;
+  const m = movementOf(baseId);
   if (m === undefined) return undefined;
   if (m === 'fly') return 'fly';
-  return TWO_FOOT_IDS.has(id) ? 'two_foot' : 'four_foot';
+  return TWO_FOOT_IDS.has(baseId) ? 'two_foot' : 'four_foot';
 };
 
 /** True when the beasts are not all the same type (walk + fly mixed). */
@@ -188,6 +212,126 @@ export const fuse = (p: PlayerProfile, recipe: FusionRecipe): PlayerProfile => {
   };
 };
 
+export type LabFusionBlock = FuseBlock | 'no-recipe';
+
+export type LabFusionResolution =
+  | { readonly ok: false; readonly reason: LabFusionBlock }
+  | {
+      readonly ok: true;
+      readonly kind: 'evolve';
+      readonly baseId: MonsterId;
+      readonly resultId: MonsterId;
+      readonly resultStar: 2 | 3;
+      readonly picks: readonly [MonsterId, MonsterId, MonsterId];
+    }
+  | {
+      readonly ok: true;
+      readonly kind: 'hybrid';
+      readonly recipe: FusionRecipe;
+      readonly resultId: MonsterId;
+      readonly tierGain: number;
+      readonly nextTier: number;
+      readonly picks: readonly [MonsterId, MonsterId, MonsterId];
+    };
+
+const canonicalTriple = (ids: readonly [MonsterId, MonsterId, MonsterId]): string => [...ids].sort().join('+');
+
+/**
+ * Resolves any 3-beast Lab fusion:
+ * 1. Same species (A + A + A → A ★2; A ★2 + A + A or A ★2 + A ★2 + A ★2 → A ★3) across all types (2-foot, 4-foot, fly).
+ * 2. Cross-species recipe (A/A★2 + B/B★2 + C/C★2 → Hybrid, with bonus ★ tier when using evolved ★2/★3 beasts).
+ */
+export const resolveLabFusion = (
+  p: PlayerProfile,
+  picks: readonly [MonsterId, MonsterId, MonsterId],
+  recipes: readonly FusionRecipe[],
+  checkOwnership = true,
+): LabFusionResolution => {
+  if (mixesMovement(picks)) return { ok: false, reason: 'mixed-movement' };
+
+  const parsed = picks.map(parseBeastKey);
+  const baseTriple: readonly [MonsterId, MonsterId, MonsterId] = [parsed[0]!.baseId, parsed[1]!.baseId, parsed[2]!.baseId];
+
+  if (checkOwnership) {
+    const need = new Map<MonsterId, number>();
+    for (const id of picks) need.set(id, (need.get(id) ?? 0) + 1);
+    for (const [id, n] of need) {
+      if (ownedCount(p, id) < n) return { ok: false, reason: 'missing-ingredients' };
+    }
+  }
+
+  // Case 1: Same base species → Star Evolution (★1 → ★2 → ★3)
+  if (baseTriple[0] === baseTriple[1] && baseTriple[1] === baseTriple[2]) {
+    if (movementOf(baseTriple[0]) === undefined) return { ok: false, reason: 'no-recipe' };
+    const maxStar = Math.max(parsed[0]!.star, parsed[1]!.star, parsed[2]!.star);
+    if (maxStar >= MAX_BEAST_STAR) return { ok: false, reason: 'max-tier' };
+    const resultStar = Math.min(MAX_BEAST_STAR, maxStar + 1) as 2 | 3;
+    return {
+      ok: true,
+      kind: 'evolve',
+      baseId: baseTriple[0],
+      resultId: beastKey(baseTriple[0], resultStar),
+      resultStar,
+      picks,
+    };
+  }
+
+  // Case 2: Cross-species recipe match (evolved ★2/★3 beasts count as their base species and grant bonus ★ tier!)
+  const key = canonicalTriple(baseTriple);
+  const recipe = recipes.find((r) => canonicalTriple(r.ingredients) === key) ?? null;
+  if (!recipe) return { ok: false, reason: 'no-recipe' };
+
+  const currentTier = hybridTier(p, recipe.result);
+  if (currentTier >= MAX_HYBRID_TIER) return { ok: false, reason: 'max-tier' };
+
+  const starBonus = parsed.reduce((sum, entry) => sum + (entry.star - 1), 0);
+  const rawGain = 1 + (starBonus > 0 ? Math.min(2, starBonus) : 0);
+  const nextTier = Math.min(MAX_HYBRID_TIER, currentTier + rawGain);
+  return {
+    ok: true,
+    kind: 'hybrid',
+    recipe,
+    resultId: recipe.result,
+    tierGain: nextTier - currentTier,
+    nextTier,
+    picks,
+  };
+};
+
+/** Applies a resolved 3-beast Lab fusion (star evolution or cross-species hybrid with star bonus). */
+export const applyLabFusion = (
+  p: PlayerProfile,
+  picks: readonly [MonsterId, MonsterId, MonsterId],
+  recipes: readonly FusionRecipe[],
+): PlayerProfile => {
+  const res = resolveLabFusion(p, picks, recipes, true);
+  if (!res.ok) return p;
+
+  const beasts = { ...p.beasts };
+  const evolvedBeasts = { ...p.evolvedBeasts };
+  for (const id of picks) {
+    if (isEvolvedBeastId(id)) {
+      const left = (evolvedBeasts[id] ?? 0) - 1;
+      if (left > 0) evolvedBeasts[id] = left;
+      else delete evolvedBeasts[id];
+    } else {
+      beasts[id] = Math.max(0, (beasts[id] ?? 0) - 1);
+    }
+  }
+
+  if (res.kind === 'evolve') {
+    evolvedBeasts[res.resultId] = (evolvedBeasts[res.resultId] ?? 0) + 1;
+    return { ...p, beasts, evolvedBeasts };
+  }
+
+  return {
+    ...p,
+    beasts,
+    evolvedBeasts,
+    hybrids: { ...p.hybrids, [res.recipe.result]: res.nextTier },
+  };
+};
+
 export const addBeasts = (p: PlayerProfile, gains: Readonly<Record<MonsterId, number>>): PlayerProfile => {
   const beasts = { ...p.beasts };
   for (const [id, n] of Object.entries(gains)) beasts[id] = (beasts[id] ?? 0) + n;
@@ -209,9 +353,10 @@ export const storageCapacity = (p: PlayerProfile): number => storageFor(storageL
 /** Storage capacity at a storage (= fort) level. */
 export const storageFor = (level: number): number => STORAGE_BY_LEVEL[clampFortLevel(level) - 1]!;
 
-/** Beasts currently held: base beast copies plus one slot per hybrid. */
+/** Beasts currently held: ★1 base copies, ★2/★3 evolved copies, plus one slot per hybrid. */
 export const totalOwnedBeasts = (p: PlayerProfile): number =>
   Object.values(p.beasts).reduce((n, c) => n + Math.max(0, c), 0) +
+  Object.values(p.evolvedBeasts).reduce((n, c) => n + Math.max(0, c), 0) +
   Object.values(p.hybrids).filter((t) => t > 0).length;
 
 /** Free storage slots (0 when full or over the cap). */
@@ -424,22 +569,38 @@ export const scaleForTier = (def: MonsterDef, tier: number): MonsterDef => {
   };
 };
 
-/** The battle catalog with every unlocked hybrid scaled to its tier. */
+/** Resolves a MonsterDef for any base, hybrid, or evolved ★2/★3 beast id. */
+export const resolveMonsterDef = (id: MonsterId, catalog: MonsterCatalog): MonsterDef | undefined => {
+  const direct = catalog[id];
+  if (direct) return direct;
+  const { baseId, star } = parseBeastKey(id);
+  if (star <= 1) return undefined;
+  const baseDef = catalog[baseId];
+  if (!baseDef) return undefined;
+  return { ...scaleForTier(baseDef, star), id };
+};
+
+/** The battle catalog with every unlocked hybrid and owned evolved ★2/★3 beast scaled to its tier. */
 export const tieredCatalog = (p: PlayerProfile, catalog: MonsterCatalog): MonsterCatalog => {
   const out: Record<MonsterId, MonsterDef> = { ...catalog };
   for (const [id, tier] of Object.entries(p.hybrids)) {
     const def = catalog[id];
     if (def && tier > 0) out[id] = scaleForTier(def, tier);
   }
+  for (const [id, count] of Object.entries(p.evolvedBeasts)) {
+    if (count > 0) {
+      const evolved = resolveMonsterDef(id, catalog);
+      if (evolved) out[id] = evolved;
+    }
+  }
   return out;
 };
 
 /**
  * Battle deck (user rule): only what is in storage right now. Each hybrid you
- * own and each base beast with at least 1 copy is one card. Fusing 3 beasts
- * into 1 hybrid therefore leaves 1 card. Hybrids come first (highest tier
- * first); if more base beasts than slots remain, the cheapest stays and the
- * rest are the strongest.
+ * own and each base beast species (using its highest owned star ★3 → ★2 → ★1)
+ * is one card. Hybrids come first (highest tier first); if more beasts than
+ * slots remain, the cheapest stays and the rest are the strongest.
  */
 export const battleDeck = (p: PlayerProfile, catalog: MonsterCatalog): MonsterId[] => {
   const hybrids = Object.entries(p.hybrids)
@@ -447,9 +608,14 @@ export const battleDeck = (p: PlayerProfile, catalog: MonsterCatalog): MonsterId
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, DECK_SIZE)
     .map(([id]) => id);
-  const owned = BASE_MONSTERS.filter((m) => ownedCount(p, m.id) > 0)
-    .sort((a, b) => a.cost - b.cost)
-    .map((m) => m.id);
+  const owned: MonsterId[] = [];
+  for (const m of [...BASE_MONSTERS].sort((a, b) => a.cost - b.cost)) {
+    const s3 = beastKey(m.id, 3);
+    const s2 = beastKey(m.id, 2);
+    if (ownedCount(p, s3) > 0 && catalog[s3]) owned.push(s3);
+    else if (ownedCount(p, s2) > 0 && catalog[s2]) owned.push(s2);
+    else if (ownedCount(p, m.id) > 0) owned.push(m.id);
+  }
   const slots = DECK_SIZE - hybrids.length;
   const base = slots <= 0 ? [] : owned.length <= slots ? owned : [owned[0]!, ...owned.slice(owned.length - (slots - 1))];
   return [...base, ...hybrids];
@@ -498,6 +664,14 @@ export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
       clampedBeasts[id] = Math.floor(count);
     }
   }
+  const clampedEvolved: Record<MonsterId, number> = {};
+  if (parsed.evolvedBeasts && typeof parsed.evolvedBeasts === 'object') {
+    for (const [id, count] of Object.entries(parsed.evolvedBeasts)) {
+      if (isEvolvedBeastId(id) && typeof count === 'number' && Number.isFinite(count) && count > 0) {
+        clampedEvolved[id] = Math.floor(count);
+      }
+    }
+  }
   const clampedHybrids: Record<MonsterId, number> = {};
   for (const [id, tier] of Object.entries(parsed.hybrids)) {
     if (typeof tier === 'number' && Number.isFinite(tier) && tier > 0) {
@@ -510,6 +684,7 @@ export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
   return {
     version: PROFILE_VERSION,
     beasts: clampedBeasts,
+    evolvedBeasts: clampedEvolved,
     hybrids: clampedHybrids,
     stagesCleared,
     unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? [...parsed.unlocked] : [...STARTER_BEASTS],
@@ -536,6 +711,7 @@ export const profilesEqual = (a: PlayerProfile, b: PlayerProfile): boolean =>
   a.heroLevel === b.heroLevel &&
   [...a.unlocked].sort().join(',') === [...b.unlocked].sort().join(',') &&
   positiveEntriesKey(a.beasts) === positiveEntriesKey(b.beasts) &&
+  positiveEntriesKey(a.evolvedBeasts) === positiveEntriesKey(b.evolvedBeasts) &&
   positiveEntriesKey(a.hybrids) === positiveEntriesKey(b.hybrids);
 
 /** True when the profile has no progress beyond a brand-new Stage 1 starter state. */

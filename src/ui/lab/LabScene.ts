@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { FusionRecipe, MonsterDef, MonsterId } from '@core/types.ts';
-import { matchRecipe, type IngredientTriple } from '@data/fusion/matcher.ts';
+import type { IngredientTriple } from '@data/fusion/matcher.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
@@ -12,17 +12,24 @@ import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
 import { monsterStats } from '@ui/lab/monsterStats.ts';
 import {
+  MAX_BEAST_STAR,
   MAX_HYBRID_TIER,
-  fuse,
+  applyLabFusion,
   fuseBlock,
   hybridTier,
+  isEvolvedBeastId,
   loadProfile,
   mixesMovement,
   movementOf,
   ownedCount,
+  parseBeastKey,
+  resolveLabFusion,
+  resolveMonsterDef,
   saveProfile,
   scaleForTier,
   tierScale,
+  tieredCatalog,
+  type LabFusionResolution,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
 
@@ -88,7 +95,7 @@ export class LabScene extends Phaser.Scene {
       .text(width / 2, 36, 'MONSTER LAB', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: C.text })
       .setOrigin(0.5);
     this.add
-      .text(width / 2, 70, 'Fuse 3 beasts into a hybrid · fuse it again to upgrade ★', {
+      .text(width / 2, 70, 'A+A+A → A★2 · A★2 fuses again with A or B+C (2-foot, 4-foot & fly)', {
         fontFamily: FONT,
         fontSize: '16px',
         color: C.muted,
@@ -164,7 +171,7 @@ export class LabScene extends Phaser.Scene {
   }
 
   private def(id: MonsterId): MonsterDef | undefined {
-    return MONSTER_CATALOG[id];
+    return resolveMonsterDef(id, MONSTER_CATALOG);
   }
 
   private nameOf(id: MonsterId): string {
@@ -192,17 +199,17 @@ export class LabScene extends Phaser.Scene {
       ['limbs', recipe.anatomy.limbs],
     ];
     for (const [part, ingredientId] of entries) {
-      let idx = this.picks.findIndex((id, i) => id === ingredientId && result[i]!.length === 0);
-      if (idx === -1) idx = this.picks.findIndex((id) => id === ingredientId);
+      let idx = this.picks.findIndex((id, i) => parseBeastKey(id).baseId === ingredientId && result[i]!.length === 0);
+      if (idx === -1) idx = this.picks.findIndex((id) => parseBeastKey(id).baseId === ingredientId);
       if (idx >= 0 && idx < 3) result[idx]!.push(part);
     }
     return result.every((parts) => parts.length === 0) ? assignPartsBySlot(recipe) : result;
   }
 
-  /** Human-readable summary of missing beasts for a recipe. */
-  private missingBeastsText(recipe: FusionRecipe): string {
+  /** Human-readable summary of missing beasts for the current 3 picks. */
+  private missingPicksText(): string {
     const need = new Map<MonsterId, number>();
-    for (const id of recipe.ingredients) need.set(id, (need.get(id) ?? 0) + 1);
+    for (const id of this.picks) need.set(id, (need.get(id) ?? 0) + 1);
     const missing: string[] = [];
     for (const [id, count] of need) {
       const short = count - ownedCount(this.profile, id);
@@ -244,10 +251,14 @@ export class LabScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private currentRecipe(): FusionRecipe | null {
+  private currentResolution(checkOwnership = false): LabFusionResolution | null {
     if (this.picks.length !== 3) return null;
-    // Same beast may repeat; matching ignores order.
-    return matchRecipe(FUSION_RECIPES, this.picks as unknown as IngredientTriple);
+    return resolveLabFusion(
+      this.profile,
+      this.picks as unknown as IngredientTriple,
+      FUSION_RECIPES,
+      checkOwnership,
+    );
   }
 
   private doFuse(): void {
@@ -256,54 +267,59 @@ export class LabScene extends Phaser.Scene {
       showErrorPopupCard(this, 'Pick 3 beasts', 'Fill all 3 fusion slots before fusing.', { tag: 'LAB' });
       return;
     }
-    if (mixesMovement(this.picks)) {
-      showErrorPopupCard(this, 'Same type only', 'Fusion needs 3 WALK beasts or 3 FLY beasts. Press CLEAR to switch.', {
-        tag: 'SAME TYPE RULE',
-      });
-      return;
-    }
-    const recipe = this.currentRecipe();
-    if (!recipe) {
-      showErrorPopupCard(this, 'No matching recipe', 'These 3 beasts do not fuse. Pick a combo from the Recipe Book.', {
-        tag: 'LAB',
-      });
-      return;
-    }
-    const block = fuseBlock(this.profile, recipe);
-    if (block === 'missing-ingredients') {
-      const need = this.missingBeastsText(recipe);
-      showErrorPopupCard(this, 'Missing ingredients', `Need ${need}. Win battles or buy them in the Store.`, {
-        tag: 'LAB',
-      });
-      return;
-    }
-    if (block === 'max-tier') {
-      showErrorPopupCard(this, 'Max tier reached', `${this.nameOf(recipe.result)} is already at ★${MAX_HYBRID_TIER} MAX.`, {
-        tag: 'LAB',
-      });
-      return;
-    }
-    if (block === 'mixed-movement') {
-      showErrorPopupCard(this, 'Same type only', 'This recipe mixes WALK and FLY beasts, which is not allowed.', {
-        tag: 'SAME TYPE RULE',
-      });
+    const picks = this.picks as unknown as IngredientTriple;
+    const res = resolveLabFusion(this.profile, picks, FUSION_RECIPES, true);
+    if (!res.ok) {
+      if (res.reason === 'mixed-movement') {
+        showErrorPopupCard(this, 'Same type only', 'Fusion needs 3 WALK beasts or 3 FLY beasts. Press CLEAR to switch.', {
+          tag: 'SAME TYPE RULE',
+        });
+      } else if (res.reason === 'missing-ingredients') {
+        showErrorPopupCard(this, 'Missing ingredients', `Need ${this.missingPicksText()}. Win battles or buy them in the Store.`, {
+          tag: 'LAB',
+        });
+      } else if (res.reason === 'max-tier') {
+        showErrorPopupCard(this, 'Max star reached', `Already at ★${MAX_BEAST_STAR} MAX.`, { tag: 'LAB' });
+      } else {
+        showErrorPopupCard(this, 'No matching recipe', 'Try 3 of the same beast (A+A+A → A★2) or pick a combo from the Recipe Book.', {
+          tag: 'LAB',
+        });
+      }
       return;
     }
 
-    const before = hybridTier(this.profile, recipe.result);
-    this.profile = fuse(this.profile, recipe);
+    const beforeHybrid = res.kind === 'hybrid' ? hybridTier(this.profile, res.recipe.result) : 0;
+    this.profile = applyLabFusion(this.profile, picks, FUSION_RECIPES);
     saveProfile(this.profile);
-    const after = hybridTier(this.profile, recipe.result);
+
+    const revealCatalog = tieredCatalog(this.profile, MONSTER_CATALOG);
+    const revealRecipe: FusionRecipe =
+      res.kind === 'evolve'
+        ? {
+            id: res.resultId,
+            ingredients: picks,
+            result: res.resultId,
+            anatomy: { head: res.baseId, body: res.baseId, limbs: res.baseId },
+          }
+        : {
+            ...res.recipe,
+            ingredients: picks,
+          };
+    const revealTier = (res.kind === 'evolve' ? res.resultStar : res.nextTier) as 1 | 2 | 3;
+
     this.message =
-      before === 0
-        ? `3 beasts fused into ${this.nameOf(recipe.result)}! It joins your battle deck.`
-        : `3 beasts fused: ${this.nameOf(recipe.result)} upgraded to ★${after}!`;
+      res.kind === 'evolve'
+        ? `Star Evolution! ${this.nameOf(res.resultId)} joins your storage & can fuse again!`
+        : beforeHybrid === 0
+          ? `3 beasts fused into ${this.nameOf(res.recipe.result)} ★${res.nextTier}!`
+          : `3 beasts fused: ${this.nameOf(res.recipe.result)} upgraded to ★${res.nextTier}!`;
+
     this.picks = [];
     this.busy = true;
     this.refresh();
 
-    playFusionReveal(this, recipe, MONSTER_CATALOG, {
-      tierLevel: Math.min(3, Math.max(1, after)) as 1 | 2 | 3,
+    playFusionReveal(this, revealRecipe, revealCatalog, {
+      tierLevel: Math.min(3, Math.max(1, revealTier)) as 1 | 2 | 3,
       autoDismissMs: 2600,
       onComplete: () => {
         this.busy = false;
@@ -337,10 +353,14 @@ export class LabScene extends Phaser.Scene {
       .filter(([id, tier]) => tier > 0 && this.def(id))
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([id]) => this.def(id)!);
+    const evolved = Object.entries(this.profile.evolvedBeasts)
+      .filter(([id, count]) => count > 0 && this.def(id))
+      .sort((a, b) => parseBeastKey(b[0]).star - parseBeastKey(a[0]).star || a[0].localeCompare(b[0]))
+      .map(([id]) => this.def(id)!);
     const bases = [...BASE_MONSTERS].sort(
       (a, b) => Number(ownedCount(this.profile, b.id) > 0) - Number(ownedCount(this.profile, a.id) > 0) || a.cost - b.cost,
     );
-    const order: MonsterDef[] = [...hybrids, ...bases];
+    const order: MonsterDef[] = [...hybrids, ...evolved, ...bases];
     const pages = pageCount(order.length, 10);
     this.beastPage = Math.min(this.beastPage, pages - 1);
     addPager(this, 340, 120, this.beastPage, pages, (p) => {
@@ -357,11 +377,13 @@ export class LabScene extends Phaser.Scene {
         return;
       }
       const have = this.available(m.id);
+      const isEvo = isEvolvedBeastId(m.id);
+      const evoStar = parseBeastKey(m.id).star;
 
-      // Shared card design (battle deck, Store, Lab); the count is the footer.
+      // Shared card design (battle deck, Store, Lab); evolved ★2/★3 beasts can be picked as ingredients too!
       const view = addMonsterCard(this, x + 87, y + 50, 174, 100, m, {
-        footer: `× ${have} in Lab`,
-        footerColor: have > 0 ? C.good : C.bad,
+        footer: isEvo ? `★${evoStar} · ×${have} fuseable` : `× ${have} in Lab`,
+        footerColor: have > 0 ? (isEvo ? C.gold : C.good) : C.bad,
       });
       view.setReady(have > 0);
       this.dynamic.add(view.container);
@@ -376,8 +398,10 @@ export class LabScene extends Phaser.Scene {
   }
 
   private drawFusion(): void {
-    const recipe = this.currentRecipe();
+    const previewRes = this.currentResolution(false);
+    const ownRes = this.currentResolution(true);
     const full = this.picks.length === 3;
+    const recipe = previewRes?.ok && previewRes.kind === 'hybrid' ? previewRes.recipe : null;
 
     const slotParts = recipe ? this.assignPickParts(recipe) : null;
 
@@ -390,15 +414,20 @@ export class LabScene extends Phaser.Scene {
       const primaryPart = parts[0];
       const neededUpToSlot = id ? this.picks.slice(0, i + 1).filter((p) => p === id).length : 0;
       const slotMissing = id ? ownedCount(this.profile, id) < neededUpToSlot : false;
-      const partColor = slotMissing ? C.bad : primaryPart ? C[primaryPart] : '#3b4b63';
+      const partColor = slotMissing ? C.bad : primaryPart ? C[primaryPart] : previewRes?.ok && previewRes.kind === 'evolve' ? C.gold : '#3b4b63';
       const slot = this.add.rectangle(x, y, 100, 100, C.slot).setStrokeStyle(2, hex(partColor));
       this.dynamic.add(slot);
       if (id) {
         this.portrait(x, y - 10, id, 90, 58, slotMissing ? 0.5 : 1);
-        this.text(x, y + 26, this.nameOf(id).split(' ').pop() ?? id, slotMissing ? C.bad : C.text, 13, true).setOrigin(0.5, 0);
+        const { baseId, star } = parseBeastKey(id);
+        const baseShort = (MONSTER_CATALOG[baseId]?.name ?? baseId).split(' ').pop() ?? baseId;
+        const slotLabel = star > 1 ? `${baseShort} ★${star}` : baseShort;
+        this.text(x, y + 26, slotLabel, slotMissing ? C.bad : star > 1 ? C.gold : C.text, 12, true).setOrigin(0.5, 0);
         if (parts.length > 0) {
           const label = parts.map((p) => p.toUpperCase()).join('+');
           this.text(x, y - 66, label, primaryPart ? C[primaryPart] : C.muted, 12, true).setOrigin(0.5, 0);
+        } else if (previewRes?.ok && previewRes.kind === 'evolve') {
+          this.text(x, y - 66, `★${star} COPY`, C.gold, 11, true).setOrigin(0.5, 0);
         }
         if (slotMissing) {
           this.text(x, y - 46, 'NEED', C.bad, 10, true).setOrigin(0.5, 0);
@@ -413,36 +442,72 @@ export class LabScene extends Phaser.Scene {
     this.text(
       640,
       262,
-      kind ? `${kind} fusion · same type only · click a slot to remove` : 'All WALK or all FLY · order does not matter · repeats OK',
+      kind ? `${kind} fusion · A+A+A evolves ★ · A★2 fuses again!` : 'A+A+A → A★2 · A★2 + A or B+C → stronger form!',
       kind ? C.gold : C.muted,
       12,
     ).setOrigin(0.5, 0);
 
     // Preview.
     let y = 300;
-    if (recipe) {
-      const result = this.def(recipe.result);
-      const tier = hybridTier(this.profile, recipe.result);
-      const block = fuseBlock(this.profile, recipe);
+    if (previewRes?.ok && previewRes.kind === 'evolve') {
+      const result = this.def(previewRes.resultId);
+      const baseDef = MONSTER_CATALOG[previewRes.baseId];
+      const canFuse = Boolean(ownRes?.ok) && !this.busy;
+      const tierLabel = previewRes.resultStar >= MAX_BEAST_STAR ? 'STAR EVOLUTION · ★3 MAX' : 'STAR EVOLUTION · ★2 (FUSEABLE)';
+
+      this.portrait(640, y + 42, previewRes.resultId, 230, 88, 1);
+      this.text(640, y + 92, result?.name ?? previewRes.resultId, C.gold, 22, true).setOrigin(0.5, 0);
+      this.text(640, y + 120, tierLabel, C.good, 13, true).setOrigin(0.5, 0);
+      y += 140;
+
+      if (result && baseDef) {
+        const stBase = monsterStats(baseDef);
+        const stEvo = monsterStats(result);
+        this.text(480, y, `${result.movement.toUpperCase()} · cost ${stEvo.cost} · can fuse again later!`, C.muted, 13);
+        y += 22;
+        const rows: readonly [string, string, string, string][] = [
+          ['Durability', `${stBase.durability} → ${stEvo.durability}`, 'Damage', `${stBase.damage} → ${stEvo.damage}`],
+          [result.movement === 'fly' ? 'Fly speed' : 'Walk speed', String(stEvo.speed), 'Attack', `${stEvo.attackSpeed}/s`],
+          ['Fort dmg', `${stBase.fortDamage} → ${stEvo.fortDamage}`, 'Range', String(stEvo.range)],
+        ];
+        rows.forEach(([a, av, b, bv]) => {
+          this.text(480, y, a, C.muted, 13);
+          this.text(632, y, av, C.good, 13, true).setOrigin(1, 0);
+          this.text(652, y, b, C.muted, 13);
+          this.text(808, y, bv, C.good, 13, true).setOrigin(1, 0);
+          y += 22;
+        });
+      }
+
+      this.button(600, 610, 200, 52, `EVOLVE ★${previewRes.resultStar}`, canFuse ? 0x6d28d9 : 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
+      if (ownRes && !ownRes.ok && ownRes.reason === 'missing-ingredients') {
+        this.message ||= `Missing: ${this.missingPicksText()}`;
+      }
+    } else if (previewRes?.ok && previewRes.kind === 'hybrid') {
+      const result = this.def(previewRes.recipe.result);
+      const tier = hybridTier(this.profile, previewRes.recipe.result);
+      const canFuse = Boolean(ownRes?.ok) && !this.busy;
+      const bonusNote = previewRes.tierGain > 1 ? ` (+${previewRes.tierGain - 1} ★ BONUS!)` : '';
       const tierLabel =
-        tier === 0 ? 'NEW HYBRID' : tier >= MAX_HYBRID_TIER ? `★${tier} · MAX TIER` : `UPGRADE ★${tier} → ★${tier + 1}`;
+        tier === 0
+          ? `NEW HYBRID · ★${previewRes.nextTier}${bonusNote}`
+          : `UPGRADE ★${tier} → ★${previewRes.nextTier}${bonusNote}`;
 
       // The new monster these three make (slots above show which gives HEAD / BODY / LIMBS).
-      this.portrait(640, y + 42, recipe.result, 230, 88, tier === 0 ? 0.92 : 1);
-      this.text(640, y + 92, result?.name ?? recipe.result, C.gold, 22, true).setOrigin(0.5, 0);
-      this.text(640, y + 120, tierLabel, tier === 0 ? C.good : C.text, 14, true).setOrigin(0.5, 0);
+      this.portrait(640, y + 42, previewRes.recipe.result, 230, 88, tier === 0 ? 0.92 : 1);
+      this.text(640, y + 92, result?.name ?? previewRes.recipe.result, C.gold, 22, true).setOrigin(0.5, 0);
+      this.text(640, y + 120, tierLabel, previewRes.tierGain > 1 ? C.gold : tier === 0 ? C.good : C.text, 14, true).setOrigin(0.5, 0);
       y += 140;
 
       if (result) {
-        // Stats at the current tier; upgrades show "now → next" for the stats a ★ raises.
         const st = monsterStats(result);
         const now = tierScale(Math.max(1, tier));
-        const next = tierScale(Math.min(MAX_HYBRID_TIER, tier + 1));
-        const arrow = tier > 0 && tier < MAX_HYBRID_TIER;
+        const next = tierScale(previewRes.nextTier);
+        const arrow = tier > 0 && previewRes.nextTier > tier;
         const scaled = (base: number, k: 'hp' | 'damage'): string => {
           const a = Math.round(base * now[k]);
           const b = Math.round(base * next[k]);
-          return arrow ? `${a} → ${b}` : String(tier === 0 ? b : a);
+          return arrow ? `${a} → ${b}` : String(b);
         };
         this.text(480, y, `${result.movement.toUpperCase()} · cost ${st.cost} · ${result.skill?.name ?? 'no skill'}`, C.muted, 13);
         y += 22;
@@ -460,18 +525,19 @@ export class LabScene extends Phaser.Scene {
         });
       }
 
-      const canFuse = !block && !this.busy;
       const label = tier === 0 ? 'FUSE' : 'UPGRADE ★';
-      // Keep clickable when blocked so clicking FUSE shows an explanatory PopupCard.
       this.button(600, 610, 200, 52, label, canFuse ? 0x15803d : 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
-      if (block === 'missing-ingredients') this.message ||= `Missing: ${this.missingBeastsText(recipe)}`;
-      if (block === 'max-tier') this.message ||= 'This hybrid is already at max tier.';
-      if (block === 'mixed-movement') this.message ||= 'This recipe mixes WALK and FLY beasts, which is not allowed.';
+      if (ownRes && !ownRes.ok && ownRes.reason === 'missing-ingredients') {
+        this.message ||= `Missing: ${this.missingPicksText()}`;
+      }
+    } else if (full && previewRes && !previewRes.ok && previewRes.reason === 'max-tier') {
+      this.text(640, y + 40, `Already at ★${MAX_HYBRID_TIER} MAX tier.`, C.gold, 16, true).setOrigin(0.5, 0);
+      this.button(600, 610, 200, 52, 'MAX ★', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
     } else if (full && mixesMovement(this.picks)) {
       this.text(640, y + 40, 'Fusion needs 3 beasts of the same type:\nall WALK or all FLY.', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
       this.button(600, 610, 200, 52, 'FUSE', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
     } else if (full) {
-      this.text(640, y + 40, 'These 3 beasts do not fuse.\nTry a recipe from the book →', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
+      this.text(640, y + 40, 'No recipe for these 3 beasts.\nTry A+A+A (★2) or a combo from the book →', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
       this.button(600, 610, 200, 52, 'FUSE', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
     }
 

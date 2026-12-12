@@ -222,5 +222,40 @@ ok(
   mCfg.damage > eCfg.damage && mCfg.intervalMs < eCfg.intervalMs && mCfg.range > eCfg.range,
 );
 
+// Star Evolution & Cross-Fusion: A+A+A → A★2, A★2+A+A → A★3, A★2+B+C → bonus-tier Hybrid (2-foot, 4-foot, fly).
+const dogs = P.addBeasts(fresh, { dog: 5, gorilla: 3, dragon: 3, tiger: 1, lion: 1 });
+const dogEvolved = P.applyLabFusion(dogs, ['dog', 'dog', 'dog'], FUSION_RECIPES);
+ok(
+  '4-foot A+A+A evolves Dog into Dog ★2 and consumes 3 Dogs',
+  P.ownedCount(dogEvolved, 'dog__s2') === 1 && P.ownedCount(dogEvolved, 'dog') === 3,
+);
+const dogStar3 = P.applyLabFusion(dogEvolved, ['dog__s2', 'dog', 'dog'], FUSION_RECIPES);
+ok(
+  'A★2 + A + A evolves Dog ★2 into Dog ★3',
+  P.ownedCount(dogStar3, 'dog__s3') === 1 && P.ownedCount(dogStar3, 'dog__s2') === 0 && P.ownedCount(dogStar3, 'dog') === 1,
+);
+const gorillaS2 = P.applyLabFusion(dogs, ['gorilla', 'gorilla', 'gorilla'], FUSION_RECIPES);
+ok(
+  '2-foot A+A+A evolves Gorilla into Gorilla ★2',
+  P.ownedCount(gorillaS2, 'gorilla__s2') === 1 && P.locomotionOf('gorilla__s2') === 'two_foot',
+);
+const dragonS2 = P.applyLabFusion(dogs, ['dragon', 'dragon', 'dragon'], FUSION_RECIPES);
+ok(
+  'fly A+A+A evolves Dragon into Dragon ★2',
+  P.ownedCount(dragonS2, 'dragon__s2') === 1 && P.locomotionOf('dragon__s2') === 'fly',
+);
+const crossFused = P.applyLabFusion(dogEvolved, ['dog__s2', 'tiger', 'lion'], FUSION_RECIPES);
+ok(
+  'A★2 + B + C fuses into Apex Chimera with bonus ★2 tier immediately',
+  P.hybridTier(crossFused, 'apexChimera') === 2 && P.ownedCount(crossFused, 'dog__s2') === 0,
+);
+const evolvedCat = P.tieredCatalog(dogEvolved, MONSTER_CATALOG);
+ok(
+  'tieredCatalog scales Dog ★2 and battleDeck prioritizes Dog ★2 over Dog ★1',
+  evolvedCat.dog__s2 !== undefined &&
+    evolvedCat.dog__s2.durability > MONSTER_CATALOG.dog!.durability &&
+    P.battleDeck(dogEvolved, evolvedCat).includes('dog__s2'),
+);
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);

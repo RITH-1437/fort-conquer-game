@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { MonsterDef, MonsterId } from '@core/types.ts';
 import { elementColor } from '@data/monsters/elements.ts';
-import { monsterTextureKey } from '@rendering/entities/index.ts';
+import { monsterTextureKey, resolveMonsterSprite } from '@rendering/entities/index.ts';
 
 /**
  * Draws a monster's picture (AGY's sprite in `public/assets/monsters/`),
@@ -19,7 +19,8 @@ export const addPortrait = (
   maxW: number,
   maxH: number,
 ): Phaser.GameObjects.Image | Phaser.GameObjects.Shape => {
-  const key = monsterTextureKey(id);
+  const resolved = resolveMonsterSprite(id);
+  const key = monsterTextureKey(resolved?.spriteId ?? id);
   if (scene.textures.exists(key)) {
     const img = scene.add.image(x, y, key);
     img.setScale(Math.min(maxW / Math.max(1, img.width), maxH / Math.max(1, img.height)));

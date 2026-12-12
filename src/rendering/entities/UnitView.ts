@@ -3,9 +3,9 @@ import type { MonsterDef, MonsterType, Side, UnitState } from '@core/types.ts';
 import { elementHex, FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
 import {
-  MONSTER_SPRITES,
   monsterAnimKey,
   monsterTextureKey,
+  resolveMonsterSprite,
   type MonsterSpriteSpec,
   type UnitActivity,
 } from './monsterSprites.ts';
@@ -153,15 +153,17 @@ export class UnitView {
     }
 
     // Custom sprite (if registered & loaded) or geometric Phase 1 silhouette fallback.
-    const spec = MONSTER_SPRITES[unit.defId] ?? null;
-    const texKey = monsterTextureKey(unit.defId);
+    const resolved = resolveMonsterSprite(unit.defId);
+    const spec = resolved?.spec ?? null;
+    const texKey = resolved ? monsterTextureKey(resolved.spriteId) : monsterTextureKey(unit.defId);
     const hasCustomTexture = spec !== null && scene.textures.exists(texKey);
 
     if (hasCustomTexture && spec) {
       this.spriteSpec = spec;
       this.bodyGraphics = null;
       const sprite = scene.add.sprite(0, spec.offsetY ?? 0, texKey);
-      this.spriteBaseScale = spec.displayHeight / Math.max(1, sprite.height);
+      const starBoost = unit.defId.endsWith('__s3') ? 1.15 : unit.defId.endsWith('__s2') && resolved?.spriteId !== unit.defId ? 1.08 : 1;
+      this.spriteBaseScale = (spec.displayHeight * starBoost) / Math.max(1, sprite.height);
       sprite.setScale(facing * this.spriteBaseScale, this.spriteBaseScale);
       this.bodySprite = sprite;
       this.bodyContainer.add(sprite);
