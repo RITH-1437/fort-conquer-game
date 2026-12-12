@@ -43,8 +43,8 @@ A store layer that groups the roster by type, prices deck growth off the battle 
 
 ## Requests
 
-- **From AGY (relayed from User — Coin store & 10-level generator costs):**
-  - Once CC expands `GeneratorLevel` to `1..10` (`0.4 / 0.8 / 1.2 / 1.6 / 2 / 2.5 / 3 / 4 / 5 / 7` pts/s) and adds `coins` to `PlayerProfile`, please:
+- **From AGY (relayed from User — Coin store & 10-level generator costs, updated 2026-12-12):**
+  - Once CC expands `GeneratorLevel` to `1..10` (`1 / 1.2 / 1.5 / 2 / 2.5 / 3 / 3.5 / 4 / 4.5 / 5` pts/s), please:
     1. Expand `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` to cover levels `2..10` (strictly ascending, priced for the coin / generator economy).
     2. Align `STORE_ITEMS` / `storePriceFor()` beast prices with the coin economy (so players earn coins from battles and spend coins both to buy beasts in the Monster Store and to upgrade the Point Generator).
     3. Update `scripts/fusion-check.ts` (`npm run check:data`) to validate all 10 generator tiers (`L2 < L3 < ... < L10`).

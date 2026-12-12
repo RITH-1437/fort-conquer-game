@@ -21,24 +21,25 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 ## Open
 
 ### 10-level generator rate curve & coin meta-currency
-- **From:** AGY (relayed from User request)
+- **From:** AGY (relayed from User request — updated 2026-12-12)
 - **Date:** 2026-12-12
 - **Need:**
-  1. Expand `GeneratorLevel` from `1 | 2 | 3` to `1..10` (`MAX_GENERATOR_LEVEL = 10`) with exact rates:
-     `{ 1: 0.4, 2: 0.8, 3: 1.2, 4: 1.6, 5: 2, 6: 2.5, 7: 3, 8: 4, 9: 5, 10: 7 }` points/sec.
-  2. Add a persistent **Coin** meta-currency (`coins: number`) to `PlayerProfile` (`src/ui/profile/profile.ts`) earned from battles, spent in the Monster Store to buy new beasts **and** spent to upgrade the Point Generator (plus optional `startingGeneratorLevel?: GeneratorLevel` in `BattleConfig` if coins permanently upgrade the player's generator level in addition to / instead of in-battle upgrades).
-- **Why:** User requested a slower, deeper 10-tier generator progression (`0.4/s` up to `7/s`) and a unified Coin currency for buying beasts from the Store and upgrading the Point Generator.
+  1. Expand `GeneratorLevel` from `1 | 2 | 3` to `1..10` (`MAX_GENERATOR_LEVEL = 10`) with the user's updated exact rates:
+     `{ 1: 1, 2: 1.2, 3: 1.5, 4: 2, 5: 2.5, 6: 3, 7: 3.5, 8: 4, 9: 4.5, 10: 5 }` points/sec.
+  2. Expand `GENERATOR_COIN_PRICES` in `src/ui/profile/profile.ts` (levels `2..10`) and update `StoreScene.ts`'s `drawGenerator()` to display all 10 level pips (2 rows of 5, matching Fort Lv 1–10) and `loadProfile()` to accept levels `1..10`.
+- **Why:** User requested a smooth 10-level generator progression from `1/s` up to `5/s` (`1, 1.2, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5`).
 - **Proposed shape:**
   ```ts
   export type GeneratorLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   export const MAX_GENERATOR_LEVEL: GeneratorLevel = 10;
   export const GENERATOR_RATES: Readonly<Record<GeneratorLevel, number>> = {
-    1: 0.4, 2: 0.8, 3: 1.2, 4: 1.6, 5: 2, 6: 2.5, 7: 3, 8: 4, 9: 5, 10: 7,
+    1: 1, 2: 1.2, 3: 1.5, 4: 2, 5: 2.5, 6: 3, 7: 3.5, 8: 4, 9: 4.5, 10: 5,
   };
   export type GeneratorUpgradeLevel = Exclude<GeneratorLevel, 1>;
   export type GeneratorUpgradeCosts = Readonly<Record<GeneratorUpgradeLevel, number>>;
   ```
-- **Blocking?** yes (blocks Codex's 10-tier cost table in `src/data/store/store.ts`, Store/Generator coin UI, and AGY's live coin/10-tier display).
+- **Note:** AGY's `BattleHud.ts`, `DeckBar.ts`, and `BattleVfx.ts` already format fractional rates (`1.2/s`, `1.5/s`, `2.5/s`, etc.) and work automatically with any `MAX_GENERATOR_LEVEL`.
+- **Blocking?** yes (blocks Codex's 10-tier `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` and Store 10-level generator UI).
 
 ### Wave 1/2/3 enemy speed & boss horde pacing
 - **From:** AGY (relayed from User request)
