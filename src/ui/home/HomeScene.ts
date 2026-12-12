@@ -13,6 +13,18 @@ import { popUp } from '@rendering/motion/index.ts';
 import { showChangelogCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import {
+  createGoogleSignInButton,
+  getCloudState,
+  initCloudSync,
+  showCloudAccountModal,
+  showSaveConflictModal,
+  signInWithGoogle,
+  subscribeCloudState,
+  subscribeProfileApplied,
+  type CloudSyncState,
+  type GoogleSignInButtonHandle,
+} from '@ui/cloud/index.ts';
+import {
   battleDeck,
   coinReward,
   fortHpOf,
@@ -71,6 +83,7 @@ export class HomeScene extends Phaser.Scene {
   private starting = false;
   private modalOpen = false;
   private resetArmed = false;
+  private cloudButton: GoogleSignInButtonHandle | null = null;
 
   constructor() {
     super('home');
@@ -83,11 +96,13 @@ export class HomeScene extends Phaser.Scene {
 
   create(data?: HomeSceneData): void {
     HomeScene.detachWatcher?.();
+    initCloudSync();
     this.profile = loadProfile();
     this.starting = false;
     this.modalOpen = false;
     this.resetArmed = false;
     this.drifters = [];
+    this.cloudButton = null;
     this.cameras.main.fadeIn(320, 11, 16, 24);
 
     this.drawBackdrop();
@@ -98,6 +113,27 @@ export class HomeScene extends Phaser.Scene {
     this.drawActions();
     this.drawFooter();
     if (data?.toast) this.showToast(data.toast);
+
+    const applyCloudUi = (cloud: CloudSyncState): void => {
+      this.refreshCloudPill(cloud);
+      if (cloud.conflict && !this.modalOpen && !this.starting) {
+        this.openConflictModal(cloud);
+      }
+    };
+    const unsubCloud = subscribeCloudState(applyCloudUi);
+    const unsubApplied = subscribeProfileApplied((source) => {
+      if (this.starting) return;
+      const toast =
+        source === 'cloud'
+          ? 'Google Cloud save loaded!'
+          : 'Local progress saved to Google Cloud!';
+      this.scene.restart({ toast } satisfies HomeSceneData);
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubCloud();
+      unsubApplied();
+    });
+    applyCloudUi(getCloudState());
 
     const keyboard = this.input.keyboard;
     keyboard?.on('keydown-ENTER', () => {
@@ -202,9 +238,49 @@ export class HomeScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Compact right utility pills: ? GUIDE & UPDATES.
+    // Compact right utility pills: Google Cloud Save, ? GUIDE & UPDATES.
+    this.cloudButton = createGoogleSignInButton(this, width - 384, 36, 206, 36, () => this.handleCloudButtonClick());
     this.pillButton(width - 210, 36, 118, 34, '? GUIDE', 0x162235, () => this.openGuide());
     this.pillButton(width - 82, 36, 114, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
+  }
+
+  private refreshCloudPill(cloud: CloudSyncState): void {
+    this.cloudButton?.update(cloud);
+  }
+
+  private handleCloudButtonClick(): void {
+    if (this.starting || this.modalOpen) return;
+    const cloud = getCloudState();
+    if (cloud.conflict) {
+      this.openConflictModal(cloud);
+      return;
+    }
+    if (!cloud.configured || cloud.account) {
+      this.openCloudAccountModal(cloud);
+      return;
+    }
+    void signInWithGoogle();
+  }
+
+  private openCloudAccountModal(cloud: CloudSyncState): void {
+    if (this.starting || this.modalOpen) return;
+    this.modalOpen = true;
+    showCloudAccountModal(
+      this,
+      cloud,
+      () => {
+        this.modalOpen = false;
+      },
+      (msg) => this.showToast(msg),
+    );
+  }
+
+  private openConflictModal(cloud: CloudSyncState): void {
+    if (this.starting || this.modalOpen || !cloud.conflict) return;
+    this.modalOpen = true;
+    showSaveConflictModal(this, cloud.conflict, () => {
+      this.modalOpen = false;
+    });
   }
 
   private pillButton(x: number, y: number, w: number, h: number, label: string, fill: number, onClick: () => void): void {

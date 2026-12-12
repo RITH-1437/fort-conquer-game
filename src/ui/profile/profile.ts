@@ -397,40 +397,92 @@ const isProfile = (v: unknown): v is PlayerProfile => {
   );
 };
 
+export type ProfileSyncListener = (profile: PlayerProfile) => void;
+let profileSyncListener: ProfileSyncListener | null = null;
+
+/** Registers a cloud-sync callback fired whenever `saveProfile` persists local changes. */
+export const setProfileSyncListener = (listener: ProfileSyncListener | null): void => {
+  profileSyncListener = listener;
+};
+
+/** Validates and normalizes a raw JSON payload (localStorage or cloud) into a PlayerProfile. */
+export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
+  if (!isProfile(parsed)) return null;
+  // Reset stale v2 saves that inherited pre-Store medium beasts on Stage 1 (stagesCleared === 0).
+  if ((parsed.version as number) === 2 && parsed.stagesCleared === 0 && Array.isArray(parsed.unlocked) && parsed.unlocked.length > 1) {
+    return null;
+  }
+  const clampedBeasts: Record<MonsterId, number> = {};
+  for (const [id, count] of Object.entries(parsed.beasts)) {
+    if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
+      clampedBeasts[id] = Math.floor(count);
+    }
+  }
+  const clampedHybrids: Record<MonsterId, number> = {};
+  for (const [id, tier] of Object.entries(parsed.hybrids)) {
+    if (typeof tier === 'number' && Number.isFinite(tier) && tier > 0) {
+      clampedHybrids[id] = Math.min(MAX_HYBRID_TIER, Math.floor(tier));
+    }
+  }
+  const stagesCleared = Number.isFinite(parsed.stagesCleared)
+    ? Math.max(0, Math.min(MAX_STAGE, Math.floor(parsed.stagesCleared)))
+    : 0;
+  return {
+    version: PROFILE_VERSION,
+    beasts: clampedBeasts,
+    hybrids: clampedHybrids,
+    stagesCleared,
+    unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? [...parsed.unlocked] : [...STARTER_BEASTS],
+    coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : 0,
+    generatorLevel: clampGeneratorLevel(parsed.generatorLevel),
+    fortLevel: clampFortLevel(parsed.fortLevel),
+  };
+};
+
+const positiveEntriesKey = (record: Readonly<Record<string, number>>): string =>
+  Object.entries(record)
+    .filter(([, value]) => value > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(',');
+
+/** True when two profiles represent the exact same game progress. */
+export const profilesEqual = (a: PlayerProfile, b: PlayerProfile): boolean =>
+  a.stagesCleared === b.stagesCleared &&
+  a.coins === b.coins &&
+  a.generatorLevel === b.generatorLevel &&
+  a.fortLevel === b.fortLevel &&
+  [...a.unlocked].sort().join(',') === [...b.unlocked].sort().join(',') &&
+  positiveEntriesKey(a.beasts) === positiveEntriesKey(b.beasts) &&
+  positiveEntriesKey(a.hybrids) === positiveEntriesKey(b.hybrids);
+
+/** True when the profile has no progress beyond a brand-new Stage 1 starter state. */
+export const isDefaultProfile = (p: PlayerProfile): boolean => profilesEqual(p, newProfile());
+
 /** Loads the saved profile, or a fresh Stage-1 Dog-only profile if none exists or stale v1. */
 export const loadProfile = (): PlayerProfile => {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return newProfile();
     const parsed: unknown = JSON.parse(raw);
-    if (!isProfile(parsed)) return newProfile();
-    // Reset stale v2 saves that inherited pre-Store medium beasts on Stage 1 (stagesCleared === 0).
-    if ((parsed.version as number) === 2 && parsed.stagesCleared === 0 && Array.isArray(parsed.unlocked) && parsed.unlocked.length > 1) {
-      return newProfile();
-    }
-    const clampedHybrids: Record<MonsterId, number> = {};
-    for (const [id, tier] of Object.entries(parsed.hybrids)) {
-      if (typeof tier === 'number' && tier > 0) clampedHybrids[id] = Math.min(MAX_HYBRID_TIER, tier);
-    }
-    return {
-      ...parsed,
-      version: PROFILE_VERSION,
-      hybrids: clampedHybrids,
-      unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_BEASTS],
-      coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
-      generatorLevel: clampGeneratorLevel(parsed.generatorLevel),
-      fortLevel: clampFortLevel(parsed.fortLevel),
-    };
+    return normalizeProfile(parsed) ?? newProfile();
   } catch {
     return newProfile();
   }
 };
 
-export const saveProfile = (p: PlayerProfile): void => {
+export interface SaveProfileOptions {
+  readonly skipSync?: boolean;
+}
+
+export const saveProfile = (p: PlayerProfile, options?: SaveProfileOptions): void => {
   try {
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(p));
   } catch {
     // Storage full or blocked (private mode): progress just won't persist.
+  }
+  if (!options?.skipSync) {
+    profileSyncListener?.(p);
   }
 };
 
