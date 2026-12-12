@@ -6,7 +6,7 @@ import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { enemyPoolForStage } from '@data/monsters/unlocks.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import type { BattleScene, BattleSceneData } from '@rendering/scenes/BattleScene.ts';
-import { drawWorldBackground, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
+import { drawWorldBackground, loadWorldBackgroundAsync, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import { showErrorPopupCard } from '@rendering/vfx/index.ts';
 import {
   battleDeck,
@@ -209,6 +209,8 @@ export class StageSelectScene extends Phaser.Scene {
     if (bg) {
       bg.setAlpha(0.45);
       this.dynamic.add(bg);
+    } else {
+      loadWorldBackgroundAsync(this, world, () => this.refresh());
     }
     const frame = this.add.rectangle(x + w / 2, y + h / 2, w, h, 0x0a111c, 0.72).setStrokeStyle(1.5, C.panelLine);
     const clearedInWorld = Math.max(0, Math.min(STAGES_PER_WORLD, this.profile.stagesCleared - world.firstStage + 1));

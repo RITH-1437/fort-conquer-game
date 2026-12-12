@@ -75,6 +75,8 @@ export class BattleHud {
   private readonly root: Phaser.GameObjects.Container;
   private readonly playerFortBar: FortBarParts;
   private readonly enemyFortBar: FortBarParts;
+  private readonly armyPillBg: Phaser.GameObjects.Rectangle;
+  private readonly armyPillText: Phaser.GameObjects.Text;
   private readonly bossBarContainer: Phaser.GameObjects.Container;
   private readonly bossBarFill: Phaser.GameObjects.Rectangle;
   private readonly bossBarName: Phaser.GameObjects.Text;
@@ -117,6 +119,21 @@ export class BattleHud {
     const enemyLabel = `ENEMY FORT · LV ${enemyLevel}`;
     this.playerFortBar = this.createFortBar(152, 42, playerLabel, 0x38bdf8, 0x22c55e, '#7dd3fc');
     this.enemyFortBar = this.createFortBar(width - 224, 42, enemyLabel, 0xf43f5e, 0xfb7185, '#fda4af');
+
+    // Live Army Cap pill directly beneath Player Fort bar so the 20-unit cap never surprises players.
+    this.armyPillBg = scene.add
+      .rectangle(152, 71, 224, 18, 0x0f172a, 0.94)
+      .setStrokeStyle(1, 0x334155, 0.9);
+    this.armyPillText = scene.add
+      .text(152, 71, 'ARMY 0 / 20', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#93c5fd',
+        letterSpacing: 0.6,
+      })
+      .setOrigin(0.5);
+    this.root.add([this.armyPillBg, this.armyPillText]);
 
     // 2. Center stage header + Boss badge + 3-wave progress pills + battle points gauge.
     const stageText = scene.add
@@ -368,6 +385,22 @@ export class BattleHud {
     this.syncFortBar(this.playerFortBar, state.forts.player, true);
     this.syncFortBar(this.enemyFortBar, state.forts.enemy, false);
 
+    // Live Army Cap readout (Bug #3 fix: players can clearly see total army vs cap).
+    let playerUnits = 0;
+    for (const u of state.units) {
+      if (u.side === 'player') playerUnits++;
+    }
+    const armyCap = state.config.unitCapTotal;
+    const armyFull = playerUnits >= armyCap;
+    const armyNear = !armyFull && playerUnits >= Math.max(1, armyCap - 3);
+    this.armyPillText.setText(
+      armyFull ? `ARMY ${playerUnits} / ${armyCap} · CAP FULL!` : `ARMY ${playerUnits} / ${armyCap}  (MAX ${state.config.unitCapPerLane}/LANE)`,
+    );
+    this.armyPillText.setColor(armyFull ? '#fde047' : armyNear ? '#fbbf24' : '#93c5fd');
+    this.armyPillBg
+      .setFillStyle(armyFull ? 0x7f1d1d : 0x0f172a, 0.95)
+      .setStrokeStyle(1, armyFull ? 0xfb7185 : armyNear ? 0xf59e0b : 0x334155, 0.95);
+
     const pts = displayPoints(state);
     const rate = generatorRate(state.economy.generatorLevel);
     const cap = Math.max(1, state.config.pointCap);
@@ -477,8 +510,8 @@ export class BattleHud {
       dismissOnClick: false,
       cue: null, // BattleScene already dispatches BattleEvent audio cues via AudioManager.
       x: this.scene.scale.width / 2,
-      y: 590,
-      holdMs: 1400,
+      y: 582,
+      holdMs: tone === 'warning' || tone === 'error' ? 2600 : 1600,
     });
   }
 

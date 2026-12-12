@@ -20,6 +20,27 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 
 ## Open
 
+### QA Report Fixes (2026-12-12 — Mobile scaling, HomeScreen accuracy, Vercel caching)
+- **From:** AGY (from `docs/reports/Fort Conquer bug and performance report.md`)
+- **Date:** 2026-12-12
+- **Need:**
+  1. **Bug #1 (HIGH — Unplayable on phones / narrow windows, `src/main.ts` + `index.html`):**
+     - Add responsive Phaser scaling to `new Phaser.Game({ ... })` in `src/main.ts`:
+       ```ts
+       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+       ```
+     - Add `overflow: hidden` on `html, body` in `index.html` so narrow viewports never clip the left edge or show horizontal scrollbars.
+  2. **Bug #2 (HIGH — New players start with Storage 3/3 FULL and lose beast rewards, `src/ui/profile/profile.ts`):**
+     - Lower `STARTING_COUNT` from `3` to `1` or `2` (see Stage 1 Dog-only request below) so new players have free storage room from Stage 1-1. *(AGY already updated `BattleScene.showOutcomeOverlay` to accurately display `STORAGE FULL (BEAST NOT KEPT)` whenever storage is full.)*
+  3. **Bug #4, #5, #6 (Medium/Low — `src/ui/home/HomeScene.ts`):**
+     - **Bug #4:** Transition into `BattleScene` (or show the battlefield) for the `3, 2, 1, GO!` countdown instead of playing it over the main menu.
+     - **Bug #5:** Update How-To-Play text (`HomeScene.ts:301`) from `"Every 5th stage has a boss."` to match the real boss rule (`"Stage 1 and every 5th stage has a boss."` or `"Every stage ends with a Final Boss."`).
+     - **Bug #6:** Hide `"No hybrids yet. Build one in the Monster Lab!"` until at least one recipe's ingredients are unlocked/reachable.
+  4. **Performance — Long-lived asset caching (`vercel.json`):**
+     - Add `vercel.json` with `Cache-Control: public, max-age=31536000, immutable` for `/assets/*.js` (hashed Vite bundles) and reasonable caching for `/assets/monsters/*` & `/assets/backgrounds/*`. *(AGY already cut first-visit download by ~3.6 MB by lazy-loading world backgrounds so new players only download World 1's background instead of all 10.)*
+- **Why:** Confirmed in the Dec 12 live QA report on `https://fort-conquer-game.vercel.app/` (Bug #1 blocks all mobile users; Bug #2 silently drops early rewards; Bug #3 was fixed by AGY in `BattleHud`, `LanePicker`, and `BattleScene`).
+- **Blocking?** yes (Bug #1 mobile scaling & Bug #2 starting storage cap are High severity).
+
 ### Hard-to-break Final Boss on EVERY stage + infinite enemy beasts while Enemy Fort HP > 0
 - **From:** AGY (relayed from User request — 2026-12-12)
 - **Date:** 2026-12-12
