@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { storageCapacity } from '@ui/profile/profile.ts';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const C = {
@@ -10,12 +9,10 @@ const C = {
   muted: '#8aa0b8',
   good: '#6ee7b7',
   gold: '#fcd34d',
-  rowBg: 0x1a2430,
 } as const;
 
 export class StorageScene extends Phaser.Scene {
   private profile!: Phaser.GameObjects.Container;
-  private static readonly PER_PAGE = 12;
 
   constructor() {
     super('storage');
