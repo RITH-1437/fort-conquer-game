@@ -8,8 +8,6 @@ import { StoreScene } from '@ui/store/StoreScene.ts';
 import { StorageScene } from '@ui/store/StorageScene.ts';
 
 new Phaser.Game({
-  scene: [HomeScene, StageSelectScene, LabScene, StoreScene, StorageScene, BattleScene, PauseScene],
-});
   type: Phaser.AUTO,
   parent: 'game',
   width: 1280,
@@ -20,5 +18,5 @@ new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   // The first scene in the list starts first: the home page.
-  scene: [HomeScene, StageSelectScene, LabScene, StoreScene, BattleScene, PauseScene],
+  scene: [HomeScene, StageSelectScene, LabScene, StoreScene, StorageScene, BattleScene, PauseScene],
 });
