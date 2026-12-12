@@ -16,7 +16,8 @@ const game = new Phaser.Game({
   backgroundColor: '#11151c',
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    // index.html centres the canvas with flexbox inside the safe area.
+    autoCenter: Phaser.Scale.NO_CENTER,
   },
   input: {
     // Allow multi-touch so a second finger never cancels the first tap.
