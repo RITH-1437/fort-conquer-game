@@ -65,12 +65,18 @@ export const monsterAnimKey = (id: MonsterId, activity: UnitActivity): string =>
  *   }
  */
 export const MONSTER_SPRITES: MonsterSpriteRegistry = {
-  // Base roster (6)
+  // Base roster
   dog: {
     kind: 'image',
     path: '/assets/monsters/dog.png',
     displayHeight: 40,
     offsetY: -2,
+  },
+  boar: {
+    kind: 'image',
+    path: '/assets/monsters/boar.png',
+    displayHeight: 46,
+    offsetY: -4,
   },
   tiger: {
     kind: 'image',
@@ -78,11 +84,47 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     displayHeight: 52,
     offsetY: -7,
   },
+  horse: {
+    kind: 'image',
+    path: '/assets/monsters/horse.png',
+    displayHeight: 56,
+    offsetY: -9,
+  },
+  wolf: {
+    kind: 'image',
+    path: '/assets/monsters/wolf.png',
+    displayHeight: 50,
+    offsetY: -6,
+  },
   lion: {
     kind: 'image',
     path: '/assets/monsters/lion.png',
     displayHeight: 62,
     offsetY: -12,
+  },
+  gorilla: {
+    kind: 'image',
+    path: '/assets/monsters/gorilla.png',
+    displayHeight: 66,
+    offsetY: -14,
+  },
+  unicorn: {
+    kind: 'image',
+    path: '/assets/monsters/unicorn.png',
+    displayHeight: 62,
+    offsetY: -12,
+  },
+  hippo: {
+    kind: 'image',
+    path: '/assets/monsters/hippo.png',
+    displayHeight: 60,
+    offsetY: -10,
+  },
+  bat: {
+    kind: 'image',
+    path: '/assets/monsters/bat.png',
+    displayHeight: 46,
+    offsetY: -2,
   },
   falcon: {
     kind: 'image',
@@ -96,13 +138,19 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     displayHeight: 64,
     offsetY: -4,
   },
+  phoenix: {
+    kind: 'image',
+    path: '/assets/monsters/phoenix.png',
+    displayHeight: 66,
+    offsetY: -4,
+  },
   dragon: {
     kind: 'image',
     path: '/assets/monsters/dragon.png',
     displayHeight: 74,
     offsetY: -4,
   },
-  // Monster Lab hybrids (4)
+  // Monster Lab hybrids
   apexChimera: {
     kind: 'image',
     path: '/assets/monsters/apexChimera.png',
@@ -126,6 +174,18 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     path: '/assets/monsters/ironGale.png',
     displayHeight: 58,
     offsetY: -10,
+  },
+  titanBrute: {
+    kind: 'image',
+    path: '/assets/monsters/titanBrute.png',
+    displayHeight: 74,
+    offsetY: -16,
+  },
+  stormPhoenix: {
+    kind: 'image',
+    path: '/assets/monsters/stormPhoenix.png',
+    displayHeight: 74,
+    offsetY: -5,
   },
 };
 
