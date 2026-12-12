@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Side } from '@core/types.ts';
+import { drawFortIllustration, FORT_CANVAS_H, FORT_CANVAS_W } from './fortArt.ts';
 
 export const MAX_FORT_ART_LEVEL = 10;
 
@@ -9,7 +10,8 @@ export const clampFortArtLevel = (level: number): number =>
 export const playerFortTextureKey = (level: number): string =>
   `fort-player-lv${clampFortArtLevel(level)}`;
 
-export const enemyFortTextureKey = (): string => 'fort-enemy-base';
+export const enemyFortTextureKey = (level = 1): string =>
+  `fort-enemy-lv${clampFortArtLevel(level)}`;
 
 /**
  * Infers fort level 1..10 from maxHp against `FORT_HP_BY_LEVEL` (fallback 1).
@@ -26,43 +28,45 @@ export const inferFortLevelFromHp = (maxHp: number, hpTable: readonly number[]):
 };
 
 /**
- * Optionally preloads local base tower sprites if present under `public/assets/bases/`:
- * - Player fort: `/assets/bases/base<level>.png` (levels 1..10)
- * - Enemy fort:  `/assets/bases/enemy-base.png`
- *
- * Missing files fail silently in Phaser's loader; `resolveFortTextureKey()`
- * returns `null` so `FortView` falls back seamlessly to its 10-level evolving
- * original Fort Conquer vector citadel.
+ * Synchronously generates and caches a crisp 2× procedural 2.5D Town Hall /
+ * Citadel texture in Phaser's TextureManager. Never issues external HTTP
+ * requests, eliminating 404 loading failures on Vercel and slow-network pop-in.
  */
-export const preloadFortSprites = (
-  scene: Phaser.Scene,
-  playerLevel: number,
-  _enemyLevel?: number,
-): void => {
-  const lv = clampFortArtLevel(playerLevel);
-  const pKey = playerFortTextureKey(lv);
-  if (!scene.textures.exists(pKey)) {
-    scene.load.image(pKey, `/assets/bases/base${lv}.png`);
-  }
-
-  const eKey = enemyFortTextureKey();
-  if (!scene.textures.exists(eKey)) {
-    scene.load.image(eKey, '/assets/bases/enemy-base.png');
-  }
-};
-
-/** Returns a usable loaded texture key for the fort, or `null` if no image is loaded. */
-export const resolveFortTextureKey = (
+export const ensureFortTexture = (
   scene: Phaser.Scene,
   side: Side,
   level: number,
 ): string | null => {
-  const key = side === 'player' ? playerFortTextureKey(level) : enemyFortTextureKey();
-  if (!scene.textures.exists(key)) return null;
-  const tex = scene.textures.get(key);
-  // Guard against Phaser's internal __MISSING placeholder texture on 404.
-  if (!tex || tex.key === '__MISSING') return null;
-  const src = tex.getSourceImage() as { readonly width?: number; readonly height?: number } | null;
-  if (!src || !src.width || !src.height) return null;
+  const lv = clampFortArtLevel(level);
+  const key = side === 'player' ? playerFortTextureKey(lv) : enemyFortTextureKey(lv);
+  if (scene.textures.exists(key)) return key;
+
+  const canvasTex = scene.textures.createCanvas(key, FORT_CANVAS_W, FORT_CANVAS_H);
+  if (!canvasTex) return null;
+  const ctx = canvasTex.getContext();
+  if (!ctx) return null;
+
+  drawFortIllustration(ctx, side, lv);
+  canvasTex.refresh();
   return key;
 };
+
+/**
+ * Prepares Player and Enemy Town Hall textures for the active battle levels
+ * (0 ms synchronous generation — zero 404s).
+ */
+export const preloadFortSprites = (
+  scene: Phaser.Scene,
+  playerLevel: number,
+  enemyLevel = 1,
+): void => {
+  ensureFortTexture(scene, 'player', playerLevel);
+  ensureFortTexture(scene, 'enemy', enemyLevel);
+};
+
+/** Returns a guaranteed ready-to-render texture key for the fort level. */
+export const resolveFortTextureKey = (
+  scene: Phaser.Scene,
+  side: Side,
+  level: number,
+): string | null => ensureFortTexture(scene, side, level);

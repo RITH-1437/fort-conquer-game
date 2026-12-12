@@ -130,38 +130,51 @@ export class FortView {
     this.container.add(conduitBg);
     this.container.add(this.energyConduit);
 
-    // Center Tower Emblem: loads `/assets/bases/base<level>.png` or `/assets/bases/enemy-base.png`
-    // if available locally, otherwise draws an evolving 10-level original vector citadel keep.
+    // Center Town Hall Citadel: instantaneously generated 2.5D 10-level artwork
+    // (zero 404s on Vercel, distinct Player Town Hall vs Enemy Dark Citadel).
     const texKey = resolveFortTextureKey(scene, side, this.level);
     const pedestal = scene.add
-      .ellipse(0, 26, layout.width * 0.86, 22, 0x05080f, 0.52)
-      .setStrokeStyle(1.5, trimColor, 0.55);
+      .ellipse(0, 34, layout.width * 0.94, 24, 0x05080f, 0.56)
+      .setStrokeStyle(1.5, trimColor, 0.6);
     this.container.add(pedestal);
 
     if (texKey) {
-      const towerImg = scene.add.image(0, -4, texKey);
-      const maxW = layout.width + 18;
-      const maxH = 128;
+      const towerImg = scene.add.image(0, -10, texKey);
+      const maxW = layout.width + 28;
+      const maxH = 136;
       const scale = Math.min(maxW / Math.max(1, towerImg.width), maxH / Math.max(1, towerImg.height));
       towerImg.setScale(scale);
       if (!isPlayer) {
         towerImg.setFlipX(true);
       }
       this.container.add(towerImg);
+
+      // Subtle living pulse on high-level Town Halls (Lv 6+).
+      if (this.level >= 6) {
+        scene.tweens.add({
+          targets: towerImg,
+          scaleX: scale * 1.025,
+          scaleY: scale * 1.025,
+          duration: 1800,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
     } else {
       const keep = scene.add.graphics();
       this.drawOriginalCitadel(keep, this.level, trimColor, isPlayer);
       this.container.add(keep);
     }
 
-    // Crisp tower level pill badge mounted directly below the citadel keep.
+    // Crisp tower level pill badge mounted cleanly below the Town Hall plinth.
     const badgeBg = scene.add
-      .rectangle(0, 56, 56, 20, 0x090d14, 0.94)
+      .rectangle(0, 66, 62, 22, 0x090d14, 0.96)
       .setStrokeStyle(1.5, trimColor, 0.95);
     const badgeText = scene.add
-      .text(0, 56, `LV ${this.level}`, {
+      .text(0, 66, `LV ${this.level}`, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: isPlayer ? '#e0f2fe' : '#ffe4e6',
       })
