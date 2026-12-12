@@ -5,8 +5,11 @@ import { LabScene } from '@ui/lab/LabScene.ts';
 import { PauseScene } from '@ui/pause/PauseScene.ts';
 import { StageSelectScene } from '@ui/stages/index.ts';
 import { StoreScene } from '@ui/store/StoreScene.ts';
+import { StorageScene } from '@ui/store/StorageScene.ts';
 
 new Phaser.Game({
+  scene: [HomeScene, StageSelectScene, LabScene, StoreScene, StorageScene, BattleScene, PauseScene],
+});
   type: Phaser.AUTO,
   parent: 'game',
   width: 1280,
