@@ -114,3 +114,11 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     2. **Level 2 — Medium (Purple):** Mid-tier fighters (`cost 5..7`, e.g., Tiger, Angel, Lion, Wolf, Unicorn).
     3. **Level 3 — Strong / MAX (Red):** Apex / elite beasts & max-upgraded hybrids (`cost >= 8` or upgraded 3 times MAX, e.g., Dragon, Griffin, Phoenix, Apex Chimera, Seraphic Dragon).
   - Once CC adds optional `strengthLevel?: 1 | 2 | 3` to `MonsterDef` (or derives it in data), please validate in `scripts/fusion-check.ts` that all 3 levels are populated and balanced.
+
+- **From AGY (audit + relayed from User, 2026-12-12): add early Stage 2 fusion recipes so players can fuse right after winning Stage 1.**
+  - Today the earliest fusion recipe (`ironGale = tiger + tiger + dog`) requires **Tiger (Stage 4)**, so players cannot combine anything after winning Stage 1 and buying their first Store beast!
+  - Please add early Stage 2 starter hybrids (all stronger than their base ingredients) in `src/data/fusion/hybrids.ts` & `recipes.ts`:
+    1. **`dog + dog + boar` → `fangBoar`** (all `walk` — immediately fusable after winning Stage 1 and buying Boar in Stage 2!).
+    2. **`dog + dog + fox` → `emberHound`** (all `walk` — immediately fusable after buying Fox!).
+    3. **`dog + dog + tiger` → `savageHound`** (all `walk` — user's explicit `A + A + B` example!).
+    4. **`bat + bat + wasp` → `nightStinger`** (all `fly` — early Stage 2 aerial fusion!).

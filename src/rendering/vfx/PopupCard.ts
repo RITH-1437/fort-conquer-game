@@ -141,16 +141,19 @@ export const showPopupCard = (
 
   const cardW = compact ? 344 : 420;
   const hasDetail = Boolean(config.detail);
-  const cardH = compact ? (hasDetail ? 74 : 58) : hasDetail ? 128 : 104;
+  const baseCardH = compact ? (hasDetail ? 74 : 58) : hasDetail ? 128 : 104;
 
   const root = scene.add.container(cx, cy).setDepth(compact ? 310 : 420);
   let backdropObj: Phaser.GameObjects.Rectangle | null = null;
   let dismissed = false;
   let timer: Phaser.Time.TimerEvent | null = null;
 
+  const onShutdown = (): void => dismiss(true);
+
   const dismiss = (immediate = false): void => {
     if (dismissed) return;
     dismissed = true;
+    scene.events.off('shutdown', onShutdown);
     timer?.remove(false);
     timer = null;
     if (activePopups.get(scene) === handle) {
@@ -178,6 +181,8 @@ export const showPopupCard = (
     });
   };
 
+  scene.events.once('shutdown', onShutdown);
+
   const handle: PopupCardHandle = { dismiss };
   if (replaceActive) {
     activePopups.set(scene, handle);
@@ -191,6 +196,58 @@ export const showPopupCard = (
       backdropObj.setInteractive({ useHandCursor: true });
       backdropObj.on('pointerdown', () => dismiss(false));
     }
+  }
+
+  // Left circular icon emblem.
+  const iconRadius = compact ? 15 : 21;
+  const iconX = -cardW / 2 + (compact ? 28 : 38);
+  const textLeft = iconX + iconRadius + (compact ? 12 : 16);
+  const textMaxW = cardW - (textLeft + cardW / 2) - 18;
+
+  const tagObj = scene.add
+    .text(textLeft, 0, config.tag.toUpperCase(), {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: compact ? '10px' : '11px',
+      fontStyle: 'bold',
+      color: palette.accentCss,
+      letterSpacing: 1.2,
+    })
+    .setOrigin(0, 0);
+
+  const titleObj = scene.add
+    .text(textLeft, 0, config.title, {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: compact ? '14px' : '18px',
+      fontStyle: 'bold',
+      color: palette.titleCss,
+      wordWrap: { width: textMaxW },
+    })
+    .setOrigin(0, 0);
+
+  const detailObj = config.detail
+    ? scene.add
+        .text(textLeft, 0, config.detail, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: compact ? '11px' : '12px',
+          color: '#cbd5e1',
+          wordWrap: { width: textMaxW },
+        })
+        .setOrigin(0, 0)
+    : null;
+
+  // Measure wrapped text height so multi-line errors never overflow the card frame.
+  const gap1 = compact ? 3 : 5;
+  const gap2 = compact ? 4 : 6;
+  const padY = compact ? 12 : 18;
+  const contentH =
+    tagObj.height + gap1 + titleObj.height + (detailObj ? gap2 + detailObj.height : 0);
+  const cardH = Math.max(baseCardH, Math.ceil(contentH + padY * 2));
+
+  const topY = -contentH / 2;
+  tagObj.setY(topY);
+  titleObj.setY(topY + tagObj.height + gap1);
+  if (detailObj) {
+    detailObj.setY(topY + tagObj.height + gap1 + titleObj.height + gap2);
   }
 
   // Outer glow + card body + top accent strip.
@@ -209,9 +266,6 @@ export const showPopupCard = (
     cardBg.on('pointerdown', () => dismiss(false));
   }
 
-  // Left circular icon emblem.
-  const iconRadius = compact ? 15 : 21;
-  const iconX = -cardW / 2 + (compact ? 28 : 38);
   const iconCircle = scene.add
     .circle(iconX, 0, iconRadius, palette.badgeBgHex, 1)
     .setStrokeStyle(2, palette.borderHex, 0.95);
@@ -224,34 +278,6 @@ export const showPopupCard = (
     })
     .setOrigin(0.5);
 
-  // Text column aligned cleanly to the right of the icon emblem.
-  const textLeft = iconX + iconRadius + (compact ? 12 : 16);
-  const textMaxW = cardW - (textLeft + cardW / 2) - 16;
-
-  const tagY = hasDetail ? (compact ? -20 : -36) : compact ? -12 : -22;
-  const titleY = hasDetail ? (compact ? -2 : -10) : compact ? 7 : 6;
-  const detailY = compact ? 17 : 22;
-
-  const tagObj = scene.add
-    .text(textLeft, tagY, config.tag.toUpperCase(), {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: compact ? '10px' : '11px',
-      fontStyle: 'bold',
-      color: palette.accentCss,
-      letterSpacing: 1.2,
-    })
-    .setOrigin(0, 0.5);
-
-  const titleObj = scene.add
-    .text(textLeft, titleY, config.title, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: compact ? '14px' : '18px',
-      fontStyle: 'bold',
-      color: palette.titleCss,
-      wordWrap: { width: textMaxW },
-    })
-    .setOrigin(0, 0.5);
-
   const items: Phaser.GameObjects.GameObject[] = [
     outerGlow,
     cardBg,
@@ -262,15 +288,7 @@ export const showPopupCard = (
     titleObj,
   ];
 
-  if (config.detail) {
-    const detailObj = scene.add
-      .text(textLeft, detailY, config.detail, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: compact ? '11px' : '12px',
-        color: '#cbd5e1',
-        wordWrap: { width: textMaxW },
-      })
-      .setOrigin(0, 0.5);
+  if (detailObj) {
     items.push(detailObj);
   }
 
@@ -296,7 +314,7 @@ export const showPopupCard = (
     toScale: 1,
     liftY: compact ? 8 : 12,
     onComplete: () => {
-      if (palette.shake && root.active) {
+      if (palette.shake && !dismissed && root.active) {
         shake(scene, root, {
           intensity: compact ? 4 : 6,
           durationMs: compact ? 180 : 220,

@@ -47,7 +47,9 @@ const ANATOMY_PARTS: readonly AnatomyPart[] = ['head', 'body', 'limbs'];
  * index (0, 1, 2), preferring positional matches (slot 0 = head, 1 = body,
  * 2 = limbs) so order-sensitive and repeated-ingredient recipes display cleanly.
  */
-const assignPartsBySlot = (recipe: FusionRecipe): [AnatomyPart[], AnatomyPart[], AnatomyPart[]] => {
+export const assignPartsBySlot = (
+  recipe: FusionRecipe,
+): [AnatomyPart[], AnatomyPart[], AnatomyPart[]] => {
   const slots: [AnatomyPart[], AnatomyPart[], AnatomyPart[]] = [[], [], []];
   const remaining: AnatomyPart[] = [];
 
@@ -145,11 +147,20 @@ export const playFusionReveal = (
 
   const root = scene.add.container(0, 0).setDepth(400);
   let dismissed = false;
+  let convergeTimer: Phaser.Time.TimerEvent | null = null;
+  let revealTimer: Phaser.Time.TimerEvent | null = null;
   let dismissTimer: Phaser.Time.TimerEvent | null = null;
+
+  const onShutdown = (): void => dismiss(true);
 
   const dismiss = (immediate = false): void => {
     if (dismissed) return;
     dismissed = true;
+    scene.events.off('shutdown', onShutdown);
+    convergeTimer?.remove(false);
+    convergeTimer = null;
+    revealTimer?.remove(false);
+    revealTimer = null;
     dismissTimer?.remove(false);
     dismissTimer = null;
     if (immediate) {
@@ -168,6 +179,8 @@ export const playFusionReveal = (
       },
     });
   };
+
+  scene.events.once('shutdown', onShutdown);
 
   // Interactive dimmed modal backdrop.
   const backdrop = scene.add
@@ -277,7 +290,7 @@ export const playFusionReveal = (
   });
 
   // 2. Converge the 3 ingredient nodes into the center fusion core.
-  scene.time.delayedCall(620, () => {
+  convergeTimer = scene.time.delayedCall(620, () => {
     if (dismissed || !root.active) return;
     options.audio?.play('fusionStart', {
       element: resultDef?.element,
@@ -317,7 +330,7 @@ export const playFusionReveal = (
   });
 
   // 3. Flash + concentric shockwaves + hybrid `reveal`.
-  scene.time.delayedCall(1080, () => {
+  revealTimer = scene.time.delayedCall(1080, () => {
     if (dismissed || !root.active) return;
     options.audio?.play('fusionReveal', {
       element: resultDef?.element,
