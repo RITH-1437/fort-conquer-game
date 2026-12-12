@@ -41,6 +41,9 @@ const C = {
   boss: '#fb7185',
 } as const;
 
+const enemyFortHpForLevel = (level: number): number =>
+  Math.round(2000 * Math.pow(1.5, Math.max(0, level - 1)));
+
 export interface StageSelectSceneData {
   readonly toast?: string;
   readonly worldIndex?: number;
@@ -233,8 +236,9 @@ export class StageSelectScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: C.gold,
       });
+    const enemyHp = enemyFortHpForLevel(world.index);
     const sub = this.add
-      .text(x + 22, y + 40, `Stages ${world.firstStage}–${world.lastStage}  ·  Enemy Fort LV ${world.index}  ·  Cleared ${clearedInWorld}/${STAGES_PER_WORLD}`, {
+      .text(x + 22, y + 40, `Stages ${world.firstStage}–${world.lastStage}  ·  Enemy Base LV ${world.index} (${enemyHp.toLocaleString('en-US')} HP)  ·  Cleared ${clearedInWorld}/${STAGES_PER_WORLD}`, {
         fontFamily: FONT,
         fontSize: '13px',
         color: C.text,
@@ -405,8 +409,8 @@ export class StageSelectScene extends Phaser.Scene {
         ...DEFAULT_BATTLE_CONFIG,
         startingGeneratorLevel: this.profile.generatorLevel,
         playerFortHp: fortHpOf(this.profile),
-        // Enemy Town Hall starts at 2000 HP in World 1 and scales +1000 per world.
-        enemyFortHp: 1000 + world.index * 1000,
+        // Enemy Base starts at 2000 HP at Lv 1 and always scales ×1.5 per Enemy Base level (World 1..10).
+        enemyFortHp: enemyFortHpForLevel(world.index),
       },
       catalog,
       enemyPool: enemyPoolForStage(stage),
