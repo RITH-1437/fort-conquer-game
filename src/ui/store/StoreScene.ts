@@ -3,7 +3,13 @@ import type { MonsterDef } from '@core/types.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { storeUnlockStage } from '@data/monsters/unlocks.ts';
 import { stageLabel } from '@core/waves/worlds.ts';
-import { ensureFortTexture, preloadMonsterSprites } from '@rendering/entities/index.ts';
+import {
+  ensureFortTexture,
+  hasHeroRankSprite,
+  heroRankTextureKey,
+  preloadHeroSprites,
+  preloadMonsterSprites,
+} from '@rendering/entities/index.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
 import {
@@ -20,12 +26,19 @@ import {
   buyBeast,
   buyFort,
   buyGenerator,
+  buyHeroUpgrade,
   canSellBeast,
   fortBlock,
   fortHpFor,
   fortHpOf,
   fortPrice,
   MAX_FORT_LEVEL,
+  MAX_HERO_LEVEL,
+  HERO_RANKS,
+  heroBlock,
+  heroPrice,
+  heroRankFor,
+  heroRankOf,
   generatorBlock,
   generatorPrice,
   generatorRateOf,
@@ -70,6 +83,8 @@ export class StoreScene extends Phaser.Scene {
   private dynamic!: Phaser.GameObjects.Container;
   private message = '';
   private page = 0;
+  private leftTab: 'beasts' | 'hero' = 'beasts';
+  private heroPreviewLevel = 1;
   private changelogOpen = false;
   private static readonly PER_PAGE = 10;
 
@@ -79,10 +94,12 @@ export class StoreScene extends Phaser.Scene {
 
   preload(): void {
     preloadMonsterSprites(this);
+    preloadHeroSprites(this);
   }
 
   create(): void {
     this.profile = loadProfile();
+    this.heroPreviewLevel = this.profile.heroLevel;
     this.message = '';
     this.changelogOpen = false;
     const { width, height } = this.scale;
@@ -91,7 +108,7 @@ export class StoreScene extends Phaser.Scene {
       .text(width / 2, 36, 'MONSTER STORE', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: C.text })
       .setOrigin(0.5);
     this.add
-      .text(width / 2, 70, 'Win battles to earn coins · new beasts arrive as you clear stages', {
+      .text(width / 2, 70, 'Win battles to earn coins · recruit beasts & ascend your Hero Archer (E → Monarch)', {
         fontFamily: FONT,
         fontSize: '15px',
         color: C.muted,
@@ -109,7 +126,7 @@ export class StoreScene extends Phaser.Scene {
       if (!this.changelogOpen) this.goHome();
     });
 
-    this.panel(30, 100, 830, 590, 'BEASTS');
+    this.panel(30, 100, 830, 590, '');
     this.panel(880, 100, 370, 285, 'POINT GENERATOR');
     this.panel(880, 400, 370, 290, 'YOUR FORT');
     this.dynamic = this.add.container(0, 0);
@@ -125,7 +142,12 @@ export class StoreScene extends Phaser.Scene {
   private refresh(): void {
     this.dynamic.removeAll(true);
     this.drawCoins();
-    this.drawBeasts();
+    this.drawLeftTabs();
+    if (this.leftTab === 'beasts') {
+      this.drawBeasts();
+    } else {
+      this.drawHeroArcher();
+    }
     this.drawGenerator();
     this.drawFort();
     if (this.message) {
@@ -135,6 +157,227 @@ export class StoreScene extends Phaser.Scene {
           .setOrigin(0.5),
       );
     }
+  }
+
+  private drawLeftTabs(): void {
+    const heroRank = heroRankOf(this.profile);
+    const tabs: readonly { readonly id: 'beasts' | 'hero'; readonly label: string; readonly x: number; readonly w: number; readonly accent: number }[] = [
+      { id: 'beasts', label: 'BEASTS', x: 118, w: 150, accent: 0xfcd34d },
+      { id: 'hero', label: `HERO ARCHER · ${heroRank.badge}`, x: 326, w: 242, accent: heroRank.auraHex },
+    ];
+
+    for (const t of tabs) {
+      const active = this.leftTab === t.id;
+      const bg = this.add
+        .rectangle(t.x, 121, t.w, 30, active ? 0x1e293b : 0x0d1522)
+        .setStrokeStyle(active ? 2 : 1, active ? t.accent : 0x334155)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add
+        .text(t.x, 121, t.label, {
+          fontFamily: FONT,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: active ? (t.id === 'hero' ? heroRank.color : C.gold) : C.muted,
+        })
+        .setOrigin(0.5);
+      bg.on('pointerover', () => {
+        if (!active) bg.setFillStyle(0x162235);
+      });
+      bg.on('pointerout', () => {
+        if (!active) bg.setFillStyle(0x0d1522);
+      });
+      bg.on('pointerdown', () => {
+        if (this.leftTab === t.id) return;
+        this.leftTab = t.id;
+        if (t.id === 'hero') this.heroPreviewLevel = this.profile.heroLevel;
+        this.refresh();
+      });
+      this.dynamic.add([bg, txt]);
+    }
+  }
+
+  private drawHeroArcher(): void {
+    const current = heroRankOf(this.profile);
+    const preview = heroRankFor(this.heroPreviewLevel);
+    const next = this.profile.heroLevel < MAX_HERO_LEVEL ? heroRankFor(this.profile.heroLevel + 1) : null;
+
+    // Left Showcase Card (previewed Hero Archer rank)
+    const cardX = 212;
+    const cardY = 342;
+    const cardW = 328;
+    const cardH = 372;
+    const card = this.add
+      .rectangle(cardX, cardY, cardW, cardH, 0x0d1522)
+      .setStrokeStyle(2, preview.auraHex, 0.9);
+    const auraOuter = this.add.circle(cardX, cardY - 12, 118, preview.auraHex, 0.14);
+    const auraInner = this.add
+      .circle(cardX, cardY - 12, 86, preview.auraHex, 0.2)
+      .setStrokeStyle(1.5, preview.auraHex, 0.55);
+    this.dynamic.add([card, auraOuter, auraInner]);
+
+    if (hasHeroRankSprite(this, preview.level)) {
+      const spr = this.add.image(cardX, cardY - 14, heroRankTextureKey(preview.level));
+      const scale = Math.min(256 / Math.max(1, spr.width), 248 / Math.max(1, spr.height));
+      spr.setScale(scale);
+      this.dynamic.add(spr);
+    }
+
+    const statusTag =
+      preview.level === current.level
+        ? 'EQUIPPED'
+        : preview.level < current.level
+          ? 'UNLOCKED'
+          : preview.level === current.level + 1
+            ? 'NEXT RANK'
+            : 'LOCKED';
+    const statusColor =
+      preview.level === current.level
+        ? C.good
+        : preview.level < current.level
+          ? '#93c5fd'
+          : preview.level === current.level + 1
+            ? C.gold
+            : '#64748b';
+    this.text(cardX, cardY - cardH / 2 + 16, statusTag, statusColor, 12, true).setOrigin(0.5, 0);
+    this.text(cardX, cardY + 124, `${preview.label.toUpperCase()}`, preview.color, 21, true).setOrigin(0.5, 0);
+    this.text(cardX, cardY + 150, preview.title, C.muted, 14).setOrigin(0.5, 0);
+
+    // Right Stats & Ascension Panel
+    const rx = 398;
+    const rw = 442;
+    const rightBg = this.add
+      .rectangle(rx + rw / 2, cardY, rw, cardH, 0x0d1522)
+      .setStrokeStyle(1.5, 0x24344a);
+    this.dynamic.add(rightBg);
+
+    this.text(rx + 20, 174, 'TOWER DEFENDER HERO ARCHER', C.gold, 15, true);
+    this.text(
+      rx + 20,
+      198,
+      `Current Rank: ${current.label} (${current.title})  ·  Lv ${current.level}/${MAX_HERO_LEVEL}`,
+      current.color,
+      14,
+      true,
+    );
+
+    const shotsPerSec = (ms: number): string => `${(1000 / ms).toFixed(2)}/s`;
+    const rangePct = (r: number): string => `${Math.round(r * 100)}%`;
+
+    const statRows: readonly { readonly label: string; readonly cur: string; readonly nxt: string | null }[] = [
+      { label: 'Arrow Damage', cur: `${preview.damage}`, nxt: next && preview.level === current.level ? `${next.damage}` : null },
+      { label: 'Fire Rate', cur: `${shotsPerSec(preview.intervalMs)} (${preview.intervalMs}ms)`, nxt: next && preview.level === current.level ? `${shotsPerSec(next.intervalMs)}` : null },
+      { label: 'Arrow Range', cur: `${rangePct(preview.range)} of battlefield`, nxt: next && preview.level === current.level ? `${rangePct(next.range)}` : null },
+      { label: 'Targets', cur: 'Ground & Air enemies (all 5 lanes)', nxt: null },
+    ];
+
+    statRows.forEach((row, idx) => {
+      const sy = 236 + idx * 42;
+      const rowBox = this.add
+        .rectangle(rx + rw / 2, sy + 12, rw - 36, 34, 0x132033)
+        .setStrokeStyle(1, 0x1e324a);
+      this.dynamic.add(rowBox);
+      this.text(rx + 30, sy + 3, row.label, C.muted, 13);
+      const valStr = row.nxt ? `${row.cur}  →  ${row.nxt}` : row.cur;
+      this.text(rx + rw - 30, sy + 3, valStr, row.nxt ? C.good : C.text, 13, true).setOrigin(1, 0);
+    });
+
+    if (preview.level !== current.level) {
+      this.text(
+        rx + 20,
+        412,
+        `Previewing ${preview.label} stats. Click your current rank or Ascend below.`,
+        '#93c5fd',
+        12,
+      );
+    } else {
+      this.text(
+        rx + 20,
+        412,
+        'Click any rank card below to preview its artwork & stats (E → Monarch).',
+        C.muted,
+        12,
+      );
+    }
+
+    const price = heroPrice(this.profile);
+    const block = heroBlock(this.profile);
+    if (price === null || !next) {
+      const maxBanner = this.add
+        .rectangle(rx + rw / 2, 474, rw - 40, 56, 0x3b0764)
+        .setStrokeStyle(2, 0xc084fc);
+      this.dynamic.add(maxBanner);
+      this.text(rx + rw / 2, 463, '★  MONARCH LEVEL ACHIEVED  ★', '#e9d5ff', 17, true).setOrigin(0.5, 0);
+    } else {
+      this.button(
+        rx + rw / 2,
+        474,
+        rw - 40,
+        54,
+        `ASCEND TO ${next.label.toUpperCase()}  ·  ${price} coins`,
+        block === null ? 0x6d28d9 : 0x334155,
+        () => {
+          if (block !== null) {
+            showNotEnoughCoinsPopup(this, `${next.label} Hero upgrade`, price, this.profile.coins);
+            return;
+          }
+          this.profile = buyHeroUpgrade(this.profile);
+          this.heroPreviewLevel = this.profile.heroLevel;
+          saveProfile(this.profile);
+          const unlocked = heroRankOf(this.profile);
+          this.message = `Hero Archer ascended to ${unlocked.label} (${unlocked.title})!`;
+          this.refresh();
+          showSuccessPopupCard(
+            this,
+            `HERO ASCENDED · ${unlocked.badge}`,
+            `${unlocked.label} — ${unlocked.title}`,
+            `Damage ${unlocked.damage} · Speed ${shotsPerSec(unlocked.intervalMs)} · Range ${rangePct(unlocked.range)}`,
+          );
+        },
+        this.dynamic,
+      );
+    }
+
+    // Bottom 9-Rank Evolution Strip: E → D → C → B → A → S → SS → National → Monarch
+    const stripY = 610;
+    const cellW = 84;
+    const cellH = 114;
+    const gap = 5;
+    const startX = 48 + cellW / 2;
+
+    HERO_RANKS.forEach((rank, idx) => {
+      const cx = startX + idx * (cellW + gap);
+      const owned = rank.level <= current.level;
+      const selected = rank.level === preview.level;
+      const bg = this.add
+        .rectangle(cx, stripY, cellW, cellH, selected ? 0x1b2a44 : owned ? 0x111d30 : 0x0b121e)
+        .setStrokeStyle(selected ? 2.5 : 1.2, selected ? rank.auraHex : owned ? 0x3b4d68 : 0x1e293b)
+        .setInteractive({ useHandCursor: true });
+      this.dynamic.add(bg);
+
+      if (hasHeroRankSprite(this, rank.level)) {
+        const thumb = this.add.image(cx, stripY - 12, heroRankTextureKey(rank.level));
+        const scale = Math.min(68 / Math.max(1, thumb.width), 72 / Math.max(1, thumb.height));
+        thumb.setScale(scale).setAlpha(owned || selected ? 1 : 0.45);
+        this.dynamic.add(thumb);
+      }
+
+      const shortLabel = rank.id === 'National' ? 'NAT' : rank.id === 'Monarch' ? 'MON' : rank.id;
+      this.text(cx, stripY + 34, shortLabel, owned || selected ? rank.color : '#64748b', 12, true).setOrigin(0.5, 0);
+      if (rank.level === current.level) {
+        this.text(cx, stripY - 52, 'ACTIVE', C.good, 9, true).setOrigin(0.5, 0);
+      }
+
+      bg.on('pointerover', () => {
+        if (!selected) bg.setStrokeStyle(1.5, rank.auraHex);
+      });
+      bg.on('pointerout', () => {
+        if (!selected) bg.setStrokeStyle(1.2, owned ? 0x3b4d68 : 0x1e293b);
+      });
+      bg.on('pointerdown', () => {
+        this.heroPreviewLevel = rank.level;
+        this.refresh();
+      });
+    });
   }
 
   private drawCoins(): void {

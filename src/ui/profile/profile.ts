@@ -20,7 +20,7 @@
  *   first: see src/data/monsters/unlocks.ts), extra Lab copies, and
  *   generator upgrades. Battles start at the bought generator level.
  */
-import type { FusionRecipe, GeneratorLevel, GeneratorUpgradeLevel, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
+import type { DefenderHeroConfig, FusionRecipe, GeneratorLevel, GeneratorUpgradeLevel, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
 import { GENERATOR_RATES, MAX_GENERATOR_LEVEL } from '../../core/types.ts';
 import { MAX_STAGE } from '../../core/waves/worlds.ts';
 import { BASE_MONSTERS } from '../../data/monsters/base.ts';
@@ -62,6 +62,43 @@ export const FORT_COIN_PRICES: readonly number[] = [20, 35, 50, 70, 90, 120, 150
  */
 export const STORAGE_BY_LEVEL: readonly number[] = [3, 5, 7, 10, 12, 15, 18, 20, 22, 25];
 
+export type HeroRankId = 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'National' | 'Monarch';
+
+export interface HeroRankSpec {
+  readonly level: number;
+  readonly id: HeroRankId;
+  readonly label: string;
+  readonly badge: string;
+  readonly title: string;
+  readonly damage: number;
+  readonly intervalMs: number;
+  readonly range: number;
+  /** Coin cost to ascend to this rank (null for the starter E-Rank). */
+  readonly upgradeCost: number | null;
+  readonly color: string;
+  readonly auraHex: number;
+  readonly arrowHex: number;
+  /** Public path under `public/assets/heroes/`. */
+  readonly assetPath: string;
+}
+
+/**
+ * Defender Hero Archer Hunter-Rank progression:
+ * E → D → C → B → A → S → SS → National Level → Monarch Level.
+ */
+export const HERO_RANKS: readonly HeroRankSpec[] = [
+  { level: 1, id: 'E', label: 'E-Rank', badge: 'E-RANK', title: 'Novice Archer', damage: 8, intervalMs: 900, range: 0.26, upgradeCost: null, color: '#94a3b8', auraHex: 0x94a3b8, arrowHex: 0xe2e8f0, assetPath: '/assets/heroes/hero-e.png' },
+  { level: 2, id: 'D', label: 'D-Rank', badge: 'D-RANK', title: 'Scout Archer', damage: 12, intervalMs: 840, range: 0.28, upgradeCost: 25, color: '#4ade80', auraHex: 0x22c55e, arrowHex: 0x86efac, assetPath: '/assets/heroes/hero-d.png' },
+  { level: 3, id: 'C', label: 'C-Rank', badge: 'C-RANK', title: 'Veteran Ranger', damage: 18, intervalMs: 780, range: 0.30, upgradeCost: 45, color: '#38bdf8', auraHex: 0x0ea5e9, arrowHex: 0x7dd3fc, assetPath: '/assets/heroes/hero-c.png' },
+  { level: 4, id: 'B', label: 'B-Rank', badge: 'B-RANK', title: 'Battle Archer', damage: 26, intervalMs: 720, range: 0.32, upgradeCost: 75, color: '#818cf8', auraHex: 0x6366f1, arrowHex: 0xa5b4fc, assetPath: '/assets/heroes/hero-b.png' },
+  { level: 5, id: 'A', label: 'A-Rank', badge: 'A-RANK', title: 'Arcane War-Archer', damage: 38, intervalMs: 660, range: 0.35, upgradeCost: 115, color: '#c084fc', auraHex: 0xa855f7, arrowHex: 0xd8b4fe, assetPath: '/assets/heroes/hero-a.png' },
+  { level: 6, id: 'S', label: 'S-Rank', badge: 'S-RANK', title: 'Solar Champion', damage: 54, intervalMs: 600, range: 0.38, upgradeCost: 170, color: '#fbbf24', auraHex: 0xf59e0b, arrowHex: 0xfde047, assetPath: '/assets/heroes/hero-s.png' },
+  { level: 7, id: 'SS', label: 'SS-Rank', badge: 'SS-RANK', title: 'Volcanic Warlord', damage: 76, intervalMs: 540, range: 0.41, upgradeCost: 240, color: '#fb923c', auraHex: 0xf97316, arrowHex: 0xfdba74, assetPath: '/assets/heroes/hero-ss.png' },
+  { level: 8, id: 'National', label: 'National Level', badge: 'NATIONAL', title: 'Sovereign Bowmaster', damage: 108, intervalMs: 480, range: 0.45, upgradeCost: 330, color: '#fb7185', auraHex: 0xf43f5e, arrowHex: 0xfda4af, assetPath: '/assets/heroes/hero-national.png' },
+  { level: 9, id: 'Monarch', label: 'Monarch Level', badge: 'MONARCH', title: 'Shadow Monarch', damage: 150, intervalMs: 420, range: 0.50, upgradeCost: 450, color: '#c084fc', auraHex: 0x7c3aed, arrowHex: 0x38bdf8, assetPath: '/assets/heroes/hero-monarch.png' },
+];
+export const MAX_HERO_LEVEL = HERO_RANKS.length;
+
 export interface PlayerProfile {
   readonly version: typeof PROFILE_VERSION;
   /** Owned base beasts available as Lab ingredients. */
@@ -78,6 +115,8 @@ export interface PlayerProfile {
   readonly generatorLevel: GeneratorLevel;
   /** Player fort level 1..MAX_FORT_LEVEL (Store upgrade); sets the fort's HP. */
   readonly fortLevel: number;
+  /** Defender Hero Archer rank level 1..MAX_HERO_LEVEL (E → Monarch). */
+  readonly heroLevel: number;
 }
 
 export const newProfile = (): PlayerProfile => ({
@@ -89,6 +128,7 @@ export const newProfile = (): PlayerProfile => ({
   coins: 0,
   generatorLevel: 1,
   fortLevel: 1,
+  heroLevel: 1,
 });
 
 /** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
@@ -326,6 +366,46 @@ export const buyGenerator = (p: PlayerProfile): PlayerProfile => {
   return { ...p, coins: p.coins - price, generatorLevel: (p.generatorLevel + 1) as GeneratorLevel };
 };
 
+const clampHeroLevel = (v: unknown): number =>
+  typeof v === 'number' && Number.isInteger(v) ? Math.max(1, Math.min(MAX_HERO_LEVEL, v)) : 1;
+
+/** Hero Archer rank spec for level 1..MAX_HERO_LEVEL (E → Monarch). */
+export const heroRankFor = (level: number): HeroRankSpec => HERO_RANKS[clampHeroLevel(level) - 1]!;
+
+/** Current Hero Archer rank spec for the player's profile. */
+export const heroRankOf = (p: PlayerProfile): HeroRankSpec => heroRankFor(p.heroLevel);
+
+/** BattleConfig `defenderHero` stats for a given Hero Archer rank level. */
+export const heroConfigFor = (level: number): DefenderHeroConfig => {
+  const rank = heroRankFor(level);
+  return {
+    range: rank.range,
+    damage: rank.damage,
+    intervalMs: rank.intervalMs,
+    targets: ['ground', 'air'],
+  };
+};
+
+/** BattleConfig `defenderHero` stats for the player's current Hero Archer rank. */
+export const heroConfigOf = (p: PlayerProfile): DefenderHeroConfig => heroConfigFor(p.heroLevel);
+
+/** Coin price of the next Hero Archer rank, or null at Monarch Level. */
+export const heroPrice = (p: PlayerProfile): number | null =>
+  p.heroLevel >= MAX_HERO_LEVEL ? null : heroRankFor(p.heroLevel + 1).upgradeCost;
+
+export const heroBlock = (p: PlayerProfile): StoreBlock | null => {
+  const price = heroPrice(p);
+  if (price === null) return 'max';
+  return p.coins < price ? 'coins' : null;
+};
+
+/** Upgrades the Defender Hero Archer to the next rank (E → D → ... → Monarch). */
+export const buyHeroUpgrade = (p: PlayerProfile): PlayerProfile => {
+  const price = heroPrice(p);
+  if (price === null || heroBlock(p)) return p;
+  return { ...p, coins: p.coins - price, heroLevel: p.heroLevel + 1 };
+};
+
 /** Stat multiplier for a hybrid tier: +20% HP and +15% damage per tier above 1. */
 export const tierScale = (tier: number): { hp: number; damage: number } => {
   const t = Math.max(1, Math.min(MAX_HYBRID_TIER, tier)) - 1;
@@ -436,6 +516,7 @@ export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
     coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : 0,
     generatorLevel: clampGeneratorLevel(parsed.generatorLevel),
     fortLevel: clampFortLevel(parsed.fortLevel),
+    heroLevel: clampHeroLevel(parsed.heroLevel),
   };
 };
 
@@ -452,6 +533,7 @@ export const profilesEqual = (a: PlayerProfile, b: PlayerProfile): boolean =>
   a.coins === b.coins &&
   a.generatorLevel === b.generatorLevel &&
   a.fortLevel === b.fortLevel &&
+  a.heroLevel === b.heroLevel &&
   [...a.unlocked].sort().join(',') === [...b.unlocked].sort().join(',') &&
   positiveEntriesKey(a.beasts) === positiveEntriesKey(b.beasts) &&
   positiveEntriesKey(a.hybrids) === positiveEntriesKey(b.hybrids);

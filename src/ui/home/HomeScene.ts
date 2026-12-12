@@ -6,7 +6,7 @@ import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { enemyPoolForStage } from '@data/monsters/unlocks.ts';
 import { HYBRID_MONSTERS } from '@data/fusion/hybrids.ts';
 import { MAX_STAGE, WORLDS, stageLabel, worldOf } from '@core/waves/worlds.ts';
-import { ensureFortTexture, preloadMonsterSprites } from '@rendering/entities/index.ts';
+import { ensureFortTexture, preloadHeroSprites, preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { drawWorldBackground, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
 import { popUp } from '@rendering/motion/index.ts';
@@ -28,6 +28,7 @@ import {
   battleDeck,
   coinReward,
   fortHpOf,
+  heroConfigOf,
   storageCapacity,
   loadProfile,
   nextStage,
@@ -91,6 +92,7 @@ export class HomeScene extends Phaser.Scene {
 
   preload(): void {
     preloadMonsterSprites(this);
+    preloadHeroSprites(this);
     preloadWorldBackgrounds(this);
   }
 
@@ -634,11 +636,13 @@ export class HomeScene extends Phaser.Scene {
         startingGeneratorLevel: this.profile.generatorLevel,
         playerFortHp: fortHpOf(this.profile),
         enemyFortHp: enemyFortHpForLevel(world.index),
+        defenderHero: heroConfigOf(this.profile),
       },
       catalog,
       enemyPool: enemyPoolForStage(stage),
       enemyPoolForStage,
       playerFortLevel: this.profile.fortLevel,
+      playerHeroLevel: this.profile.heroLevel,
       enemyFortLevel: world.index,
       deck: battleDeck(this.profile, catalog),
       showPlaytestControls: false,
