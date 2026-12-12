@@ -1,4 +1,4 @@
-# 04 — Store Economy & Validator `[REVIEW]`
+# 04 — Store Economy & Validator `[DONE]`
 
 - **Owner:** Codex (`codex-work`)
 - **Depends on:** `03_monster_roster_and_fusion_rules.md`

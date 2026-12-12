@@ -1,4 +1,4 @@
-# 01 — Core Simulation & Lanes `[ACTIVE]`
+# 01 — Core Simulation & Lanes `[DONE]`
 
 - **Owner:** CC (`cc-work`)
 - **Depends on:** None
