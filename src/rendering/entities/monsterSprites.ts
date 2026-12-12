@@ -253,6 +253,73 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     displayHeight: 82,
     offsetY: -6,
   },
+  // Monster Lab hybrids added with the 20-recipe expansion (flat cartoon style)
+  fangBoar: {
+    kind: 'image',
+    path: '/assets/monsters/fangBoar.png',
+    displayHeight: 60,
+    offsetY: -12,
+  },
+  emberHound: {
+    kind: 'image',
+    path: '/assets/monsters/emberHound.png',
+    displayHeight: 58,
+    offsetY: -12,
+  },
+  savageHound: {
+    kind: 'image',
+    path: '/assets/monsters/savageHound.png',
+    displayHeight: 60,
+    offsetY: -12,
+  },
+  moonfangAlpha: {
+    kind: 'image',
+    path: '/assets/monsters/moonfangAlpha.png',
+    displayHeight: 60,
+    offsetY: -12,
+  },
+  starlightStallion: {
+    kind: 'image',
+    path: '/assets/monsters/starlightStallion.png',
+    displayHeight: 66,
+    offsetY: -14,
+  },
+  blazeWarlord: {
+    kind: 'image',
+    path: '/assets/monsters/blazeWarlord.png',
+    displayHeight: 62,
+    offsetY: -12,
+  },
+  riverBehemoth: {
+    kind: 'image',
+    path: '/assets/monsters/riverBehemoth.png',
+    displayHeight: 68,
+    offsetY: -16,
+  },
+  nightStinger: {
+    kind: 'image',
+    path: '/assets/monsters/nightStinger.png',
+    displayHeight: 68,
+    offsetY: -4,
+  },
+  ironshellGriffin: {
+    kind: 'image',
+    path: '/assets/monsters/ironshellGriffin.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  nightSeer: {
+    kind: 'image',
+    path: '/assets/monsters/nightSeer.png',
+    displayHeight: 70,
+    offsetY: -4,
+  },
+  dawnSentinel: {
+    kind: 'image',
+    path: '/assets/monsters/dawnSentinel.png',
+    displayHeight: 74,
+    offsetY: -6,
+  },
 };
 
 /** Preloads every configured custom monster image/spritesheet in `scene.preload()`. */
