@@ -1,3 +1,12 @@
+export {
+  clampFortArtLevel,
+  enemyFortTextureKey,
+  inferFortLevelFromHp,
+  MAX_FORT_ART_LEVEL,
+  playerFortTextureKey,
+  preloadFortSprites,
+  resolveFortTextureKey,
+} from './fortSprites.ts';
 export { FortView, type FortLayout } from './FortView.ts';
 export {
   MONSTER_SPRITES,
