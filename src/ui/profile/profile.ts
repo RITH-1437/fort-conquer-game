@@ -236,10 +236,75 @@ export type LabFusionResolution =
 
 const canonicalTriple = (ids: readonly [MonsterId, MonsterId, MonsterId]): string => [...ids].sort().join('+');
 
+const BASE_BY_ID: Readonly<Record<MonsterId, MonsterDef>> = Object.fromEntries(BASE_MONSTERS.map((m) => [m.id, m]));
+
+const stableHash = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+
+/**
+ * Picks a deterministic same-movement hybrid recipe for any 3 WALK or any 3 FLY
+ * beasts that don't match an exact Recipe Book triple:
+ * - Prefers recipes sharing ingredients with the 3 picks
+ * - Matches combined ingredient cost so early beasts forge early hybrids and late beasts forge apex hybrids
+ * - Prefers unmaxed hybrids so players can keep discovering new fusions
+ */
+const matchUniversalSameTypeRecipe = (
+  p: PlayerProfile,
+  baseTriple: readonly [MonsterId, MonsterId, MonsterId],
+  recipes: readonly FusionRecipe[],
+): FusionRecipe | null => {
+  const targetMovement = movementOf(baseTriple[0]);
+  if (!targetMovement) return null;
+
+  const sameTypeRecipes = recipes.filter((r) => movementOf(r.ingredients[0]) === targetMovement);
+  if (sameTypeRecipes.length === 0) return null;
+
+  const inputCostSum = baseTriple.reduce((sum, id) => sum + (BASE_BY_ID[id]?.cost ?? 4), 0);
+  const pickCounts = new Map<MonsterId, number>();
+  for (const id of baseTriple) pickCounts.set(id, (pickCounts.get(id) ?? 0) + 1);
+
+  const strongestPick = [...baseTriple].sort((a, b) => (BASE_BY_ID[b]?.cost ?? 0) - (BASE_BY_ID[a]?.cost ?? 0))[0]!;
+  const dominantElement = BASE_BY_ID[strongestPick]?.element;
+  const comboSeed = stableHash(canonicalTriple(baseTriple));
+
+  const scoreRecipe = (r: FusionRecipe): number => {
+    const recCounts = new Map<MonsterId, number>();
+    for (const id of r.ingredients) recCounts.set(id, (recCounts.get(id) ?? 0) + 1);
+    let overlap = 0;
+    for (const [id, n] of pickCounts) {
+      overlap += Math.min(n, recCounts.get(id) ?? 0);
+    }
+    const recCostSum = r.ingredients.reduce((sum, id) => sum + (BASE_BY_ID[id]?.cost ?? 4), 0);
+    const costDiff = Math.abs(recCostSum - inputCostSum);
+    const elemMatch = dominantElement && BASE_BY_ID[r.anatomy.head]?.element === dominantElement ? 1 : 0;
+    const unmaxed = hybridTier(p, r.result) < MAX_HYBRID_TIER ? 1 : 0;
+    const tie = ((stableHash(r.id) ^ comboSeed) & 0xff) / 1000;
+    return unmaxed * 1000 + overlap * 40 + elemMatch * 12 - costDiff * 3 + tie;
+  };
+
+  let best: FusionRecipe | null = null;
+  let bestScore = -Infinity;
+  for (const r of sameTypeRecipes) {
+    const s = scoreRecipe(r);
+    if (s > bestScore) {
+      bestScore = s;
+      best = r;
+    }
+  }
+  return best;
+};
+
 /**
  * Resolves any 3-beast Lab fusion:
  * 1. Same species (A + A + A → A ★2; A ★2 + A + A or A ★2 + A ★2 + A ★2 → A ★3) across all types (2-foot, 4-foot, fly).
- * 2. Cross-species recipe (A/A★2 + B/B★2 + C/C★2 → Hybrid, with bonus ★ tier when using evolved ★2/★3 beasts).
+ * 2. Exact cross-species recipe (A/A★2 + B/B★2 + C/C★2 → signature Hybrid, with bonus ★ tier for evolved ingredients).
+ * 3. Universal same-type fusion: ANY 3 WALK beasts or ANY 3 FLY beasts can combine into a matching same-type Hybrid!
  */
 export const resolveLabFusion = (
   p: PlayerProfile,
@@ -276,9 +341,14 @@ export const resolveLabFusion = (
     };
   }
 
-  // Case 2: Cross-species recipe match (evolved ★2/★3 beasts count as their base species and grant bonus ★ tier!)
+  // Case 2: Exact cross-species recipe match (evolved ★2/★3 beasts count as their base species)
   const key = canonicalTriple(baseTriple);
-  const recipe = recipes.find((r) => canonicalTriple(r.ingredients) === key) ?? null;
+  let recipe = recipes.find((r) => canonicalTriple(r.ingredients) === key) ?? null;
+
+  // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly beasts can combine!
+  if (!recipe) {
+    recipe = matchUniversalSameTypeRecipe(p, baseTriple, recipes);
+  }
   if (!recipe) return { ok: false, reason: 'no-recipe' };
 
   const currentTier = hybridTier(p, recipe.result);

@@ -257,5 +257,39 @@ ok(
     P.battleDeck(dogEvolved, evolvedCat).includes('dog__s2'),
 );
 
+// Universal same-type fusion: ANY 3 walk beasts or ANY 3 fly beasts can combine!
+const customPool = P.addBeasts(fresh, {
+  dog: 2,
+  wolf: 2,
+  horse: 2,
+  gorilla: 2,
+  bat: 2,
+  phoenix: 2,
+  wasp: 2,
+  dragon: 2,
+});
+const customWalk = P.resolveLabFusion(customPool, ['gorilla', 'wolf', 'horse'], FUSION_RECIPES, true);
+ok(
+  'any 3 WALK beasts (even non-book combos like Gorilla + Wolf + Horse) can fuse into a walk hybrid',
+  customWalk.ok && customWalk.kind === 'hybrid' && MONSTER_CATALOG[customWalk.resultId]?.movement === 'walk',
+  customWalk.ok ? customWalk.resultId : customWalk.reason,
+);
+const customFly = P.resolveLabFusion(customPool, ['bat', 'phoenix', 'wasp'], FUSION_RECIPES, true);
+ok(
+  'any 3 FLY beasts (even non-book combos like Bat + Phoenix + Wasp) can fuse into a fly hybrid',
+  customFly.ok && customFly.kind === 'hybrid' && MONSTER_CATALOG[customFly.resultId]?.movement === 'fly',
+  customFly.ok ? customFly.resultId : customFly.reason,
+);
+const customMixed = P.resolveLabFusion(customPool, ['gorilla', 'wolf', 'bat'], FUSION_RECIPES, true);
+ok(
+  'mixing WALK + FLY is still strictly blocked',
+  !customMixed.ok && customMixed.reason === 'mixed-movement',
+);
+const evolvedCustom = P.applyLabFusion(P.addBeasts(dogEvolved, { wolf: 1, horse: 1 }), ['dog__s2', 'wolf', 'horse'], FUSION_RECIPES);
+ok(
+  'evolved Dog ★2 + arbitrary WALK beasts (Wolf + Horse) fuses with bonus ★2 tier',
+  Object.values(evolvedCustom.hybrids).some((t) => t >= 2) && P.ownedCount(evolvedCustom, 'dog__s2') === 0,
+);
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);
