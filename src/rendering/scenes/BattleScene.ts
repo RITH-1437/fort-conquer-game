@@ -20,7 +20,7 @@ import { createStageSession } from '@core/waves/runner.ts';
 import { buildStageDef } from '@core/waves/stages.ts';
 import { worldOf } from '@core/waves/worlds.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
-import { BASE_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
+import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import {
   clampFortArtLevel,
@@ -68,7 +68,7 @@ export interface BattleSceneData {
   readonly onExitToMenu?: () => void;
 }
 
-const DEFAULT_PLAYER_DECK: readonly MonsterId[] = BASE_MONSTERS.map((m) => m.id);
+const DEFAULT_PLAYER_DECK: readonly MonsterId[] = ['dog'];
 
 const BOARD_TOP_Y = 86;
 const BOARD_BOTTOM_Y = 626;
