@@ -1,4 +1,4 @@
-# 05 — Battle HUD, Deck & Lane Picker `[REVIEW]` (helper: AGY)
+# 05 — Battle HUD, Deck & Lane Picker `[DONE]` (helper: AGY)
 
 - **Original owner:** OC (inactive). **Helper:** AGY (`agy-work`).
 - **Depends on:** `01_core_simulation_and_lanes.md` ✅, `02_wave_stages_and_boss_rules.md` ✅, `07_phaser_renderer_and_motion_presets.md` ✅ — all on `main`.

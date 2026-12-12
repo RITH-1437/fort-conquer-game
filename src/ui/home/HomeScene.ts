@@ -66,6 +66,8 @@ export interface HomeSceneData {
 }
 
 export class HomeScene extends Phaser.Scene {
+  /** Removes the battle-result watcher started by startBattle (see there). */
+  private static detachWatcher: (() => void) | null = null;
   private profile!: PlayerProfile;
   private drifters: Drifter[] = [];
   private starting = false;
@@ -81,6 +83,8 @@ export class HomeScene extends Phaser.Scene {
   }
 
   create(data?: HomeSceneData): void {
+    // Stop watching a battle we came back from (e.g. via the pause menu's quit).
+    HomeScene.detachWatcher?.();
     this.profile = loadProfile();
     this.starting = false;
     this.resetArmed = false;
@@ -466,7 +470,33 @@ export class HomeScene extends Phaser.Scene {
 
   private startBattle(stage: number): void {
     const scenes = this.scene;
+    const game = this.game;
     const catalog = tieredCatalog(this.profile, MONSTER_CATALOG);
+
+    // Record every finished battle the moment it ends, once each, whichever
+    // button the player then uses (Return home, Retry or Next stage). Each
+    // retry / next stage is a new session with a new state object.
+    const recorded = new WeakSet<object>();
+    let last: { played: number; victory: boolean } | null = null;
+    const watchOutcome = (): void => {
+      const battle = scenes.get('battle') as BattleScene | null;
+      if (!battle || !scenes.isActive('battle')) return;
+      const state = battle.getSession().state;
+      if ((state.outcome !== 'victory' && state.outcome !== 'defeat') || recorded.has(state)) return;
+      recorded.add(state);
+      const played = state.waves?.stage ?? stage;
+      const victory = state.outcome === 'victory';
+      saveProfile(recordBattle(loadProfile(), played, victory));
+      last = { played, victory };
+    };
+    game.events.on(Phaser.Core.Events.POST_STEP, watchOutcome);
+    // Detached on the way home, however the player leaves (result screen or pause menu).
+    HomeScene.detachWatcher = (): void => {
+      watchOutcome();
+      game.events.off(Phaser.Core.Events.POST_STEP, watchOutcome);
+      HomeScene.detachWatcher = null;
+    };
+
     const data: BattleSceneData = {
       stage,
       // Battles start at the generator level and fort HP bought in the Store.
@@ -477,23 +507,18 @@ export class HomeScene extends Phaser.Scene {
       deck: battleDeck(this.profile, catalog),
       showPlaytestControls: false,
       onExitToMenu: () => {
-        const battle = scenes.get('battle') as BattleScene | null;
-        const state = battle?.getSession().state;
-        const outcome = state?.outcome;
-        // The battle's own Retry / Next keys can change the stage, so read it from the battle.
-        const played = state?.waves?.stage ?? stage;
-        let toast: string | undefined;
-        if (outcome === 'victory' || outcome === 'defeat') {
-          const victory = outcome === 'victory';
-          saveProfile(recordBattle(loadProfile(), played, victory));
-          toast = victory
-            ? `Stage ${stageLabel(played)} cleared! +${coinReward(played, true)} coins and new beasts. Visit the Store!`
-            : `Defeated. +${coinReward(played, false)} coins. Try the Store or the Lab!`;
-        }
+        HomeScene.detachWatcher?.();
+        const result = last as { played: number; victory: boolean } | null;
+        const toast = !result
+          ? undefined
+          : result.victory
+            ? `Stage ${stageLabel(result.played)} cleared! +${coinReward(result.played, true)} coins and new beasts. Visit the Store!`
+            : `Defeated. +${coinReward(result.played, false)} coins. Try the Store or the Lab!`;
         scenes.stop('battle');
         scenes.start('home', { toast } satisfies HomeSceneData);
       },
     };
     this.scene.start('battle', data);
   }
+
 }

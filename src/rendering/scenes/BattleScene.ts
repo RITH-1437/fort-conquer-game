@@ -614,7 +614,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.onExitToMenu) {
       const exitTxt = this.add
-        .text(0, 80, 'Return to Stage Select', {
+        .text(0, 80, 'Return to Home', { // CC: there is no Stage Select; this goes to the home page
           fontFamily: 'system-ui, sans-serif',
           fontSize: '11px',
           color: '#94a3b8',
