@@ -192,15 +192,20 @@ export class BattleScene extends Phaser.Scene {
 
   restartStage(stage: number): void {
     const nextPool = this.resolveEnemyPool ? this.resolveEnemyPool(stage) : this.enemyPool;
+    const nextWorldLevel = worldOf(stage).index;
+    const nextConfig: BattleConfig =
+      nextWorldLevel !== this.enemyFortLevel
+        ? { ...this.config, enemyFortHp: Math.round(2000 * Math.pow(1.5, Math.max(0, nextWorldLevel - 1))) }
+        : this.config;
     this.scene.restart({
       stage,
-      config: this.config,
+      config: nextConfig,
       catalog: this.catalog,
       enemyPool: nextPool,
       enemyPoolForStage: this.resolveEnemyPool,
       deck: this.deck,
       playerFortLevel: this.playerFortLevel,
-      enemyFortLevel: worldOf(stage).index,
+      enemyFortLevel: nextWorldLevel,
       fusionRecipes: this.fusionRecipes,
       audio: this.ownsAudio ? undefined : this.audio,
       disableBattleUi: this.disableBattleUi,
