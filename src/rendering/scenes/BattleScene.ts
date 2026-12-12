@@ -734,19 +734,59 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (this.onExitToMenu) {
-      const exitTxt = this.add
-        .text(0, 96, '← Return to Menu', {
+      // Modern pill button: rounded glass outline, icon + spaced caps label, soft hover lift.
+      const pillW = 196;
+      const pillH = 32;
+      const pillR = pillH / 2;
+      const exitBtn = this.add.container(0, 96);
+      const pill = this.add.graphics();
+      const drawPill = (hover: boolean): void => {
+        pill.clear();
+        pill.fillStyle(hover ? 0x334155 : 0x0f172a, hover ? 0.95 : 0.55);
+        pill.fillRoundedRect(-pillW / 2, -pillH / 2, pillW, pillH, pillR);
+        pill.lineStyle(1.5, hover ? 0xe2e8f0 : 0x64748b, hover ? 0.9 : 0.7);
+        pill.strokeRoundedRect(-pillW / 2, -pillH / 2, pillW, pillH, pillR);
+      };
+      drawPill(false);
+      const exitLabel = this.add
+        .text(10, 0, 'RETURN TO MENU', {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: 'bold',
-          color: '#94a3b8',
+          color: '#cbd5e1',
         })
         .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      exitTxt.on('pointerover', () => exitTxt.setColor('#f8fafc'));
-      exitTxt.on('pointerout', () => exitTxt.setColor('#94a3b8'));
-      exitTxt.on('pointerdown', () => this.onExitToMenu?.());
-      items.push(exitTxt);
+        .setLetterSpacing(1.2);
+      // Drawn home icon (font glyphs like ⌂ render inconsistently across devices).
+      const icon = this.add.graphics();
+      const drawIcon = (color: number): void => {
+        icon.clear();
+        icon.lineStyle(1.6, color, 1);
+        icon.strokeTriangle(-78, -1, -71, -7, -64, -1);
+        icon.strokeRect(-76, -1, 10, 7);
+        icon.fillStyle(color, 1);
+        icon.fillRect(-72.5, 2, 3, 4);
+      };
+      drawIcon(0xcbd5e1);
+      const hit = this.add.zone(0, 0, pillW, pillH).setInteractive({ useHandCursor: true });
+      exitBtn.add([pill, icon, exitLabel, hit]);
+      hit.on('pointerover', () => {
+        drawPill(true);
+        drawIcon(0xffffff);
+        exitLabel.setColor('#ffffff');
+        this.tweens.add({ targets: exitBtn, scale: 1.05, duration: 120, ease: 'Quad.easeOut' });
+      });
+      hit.on('pointerout', () => {
+        drawPill(false);
+        drawIcon(0xcbd5e1);
+        exitLabel.setColor('#cbd5e1');
+        this.tweens.add({ targets: exitBtn, scale: 1, duration: 120, ease: 'Quad.easeOut' });
+      });
+      hit.on('pointerdown', () => {
+        this.tweens.add({ targets: exitBtn, scale: 0.96, duration: 60, yoyo: true });
+        this.onExitToMenu?.();
+      });
+      items.push(exitBtn);
     }
 
     overlay.add(items);
