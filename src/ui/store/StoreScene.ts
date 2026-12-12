@@ -12,6 +12,7 @@ import {
 } from '@rendering/entities/index.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
+import { showMonsterDetailModal } from '@ui/store/MonsterDetailModal.ts';
 import {
   playStorageUpgradeVfx,
   playStorePurchaseVfx,
@@ -44,7 +45,6 @@ import {
   generatorRateOf,
   isUnlocked,
   loadProfile,
-  nextStage,
   ownedCount,
   saveProfile,
   sellBeast,
@@ -86,6 +86,7 @@ export class StoreScene extends Phaser.Scene {
   private leftTab: 'beasts' | 'hero' = 'beasts';
   private heroPreviewLevel = 1;
   private changelogOpen = false;
+  private detailOpen = false;
   private static readonly PER_PAGE = 10;
 
   constructor() {
@@ -102,6 +103,7 @@ export class StoreScene extends Phaser.Scene {
     this.heroPreviewLevel = this.profile.heroLevel;
     this.message = '';
     this.changelogOpen = false;
+    this.detailOpen = false;
     const { width, height } = this.scale;
     this.add.rectangle(width / 2, height / 2, width, height, C.bg);
     this.add
@@ -123,7 +125,7 @@ export class StoreScene extends Phaser.Scene {
       });
     });
     this.input.keyboard?.on('keydown-ESC', () => {
-      if (!this.changelogOpen) this.goHome();
+      if (!this.changelogOpen && !this.detailOpen) this.goHome();
     });
 
     this.panel(30, 100, 830, 590, '');
@@ -404,7 +406,6 @@ export class StoreScene extends Phaser.Scene {
   }
 
   private drawBeasts(): void {
-    const stage = nextStage(this.profile);
     // Cheapest first, so the store reads as a progression.
     const order = [...BASE_MONSTERS].sort((a, b) => storeUnlockStage(a.id) - storeUnlockStage(b.id) || a.cost - b.cost);
     const per = StoreScene.PER_PAGE;
@@ -417,11 +418,11 @@ export class StoreScene extends Phaser.Scene {
     order.slice(this.page * per, this.page * per + per).forEach((m, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      this.beastCard(m, 46 + col * 404, 140 + row * 108, stage);
+      this.beastCard(m, 46 + col * 404, 140 + row * 108);
     });
   }
 
-  private beastCard(m: MonsterDef, x: number, y: number, stage: number): void {
+  private beastCard(m: MonsterDef, x: number, y: number): void {
     const have = ownedCount(this.profile, m.id);
     const block = beastBlock(this.profile, m.id);
     const locked = block === 'locked';
@@ -438,6 +439,10 @@ export class StoreScene extends Phaser.Scene {
       footerColor: have > 0 ? C.good : locked ? C.bad : C.gold,
     });
     card.setReady(!locked);
+    // Clicking the card body opens the full monster sheet (the BUY / SELL buttons
+    // sit above it, so they still win the click).
+    card.bg.setInteractive({ useHandCursor: true });
+    card.bg.on('pointerdown', () => this.openMonsterDetail(m));
     this.dynamic.add(card.container);
 
     if (locked) {
@@ -451,29 +456,7 @@ export class StoreScene extends Phaser.Scene {
     const buyY = sellable ? y + 40 : y + 62;
     const buyH = sellable ? 30 : 40;
     this.button(x + w - 58, buyY, 100, buyH, label, canBuy ? 0x15803d : 0x334155, () => {
-      if (block === 'storage-full') {
-        showStorageFullPopup(this, totalOwnedBeasts(this.profile), storageCapacity(this.profile));
-        return;
-      }
-      if (!canBuy) {
-        showNotEnoughCoinsPopup(this, m.name, price, this.profile.coins);
-        return;
-      }
-      const wasUnlocked = isUnlocked(this.profile, m.id);
-      this.profile = buyBeast(this.profile, m.id);
-      saveProfile(this.profile);
-      this.message = '';
-      this.refresh();
-      if (!wasUnlocked) {
-        playStorePurchaseVfx(this, m);
-      } else {
-        showSuccessPopupCard(
-          this,
-          'BEAST PURCHASED',
-          `+1 ${m.name}`,
-          `Now holding ×${ownedCount(this.profile, m.id)} in storage.`,
-        );
-      }
+      this.buyBeastById(m);
     }, this.dynamic);
 
     if (sellable) {
@@ -491,7 +474,61 @@ export class StoreScene extends Phaser.Scene {
         );
       }, this.dynamic);
     }
-    void stage;
+  }
+
+  /** Opens the full beast sheet for a Store card click (works for locked cards too). */
+  private openMonsterDetail(m: MonsterDef): void {
+    const block = beastBlock(this.profile, m.id);
+    const locked = block === 'locked';
+    const have = ownedCount(this.profile, m.id);
+    const price = beastPrice(this.profile, m.id);
+    this.detailOpen = true;
+    showMonsterDetailModal(this, m, {
+      owned: have,
+      price: locked ? null : price,
+      locked,
+      unlockLabel: `Unlocks at Stage ${stageLabel(storeUnlockStage(m.id))}`,
+      storageLabel: `Storage ${totalOwnedBeasts(this.profile)} / ${storageCapacity(this.profile)}`,
+      action: locked
+        ? undefined
+        : {
+            label: block === 'storage-full' ? 'STORAGE FULL' : have > 0 ? `BUY +1 · ${price}` : `BUY · ${price}`,
+            enabled: block === null,
+            onAction: () => this.buyBeastById(m),
+          },
+      onClose: () => {
+        this.detailOpen = false;
+      },
+    });
+  }
+
+  /** Buys one copy, showing the storage-full / not-enough-coins popups on a block. */
+  private buyBeastById(m: MonsterDef): void {
+    const block = beastBlock(this.profile, m.id);
+    const price = beastPrice(this.profile, m.id);
+    if (block === 'storage-full') {
+      showStorageFullPopup(this, totalOwnedBeasts(this.profile), storageCapacity(this.profile));
+      return;
+    }
+    if (block !== null) {
+      showNotEnoughCoinsPopup(this, m.name, price, this.profile.coins);
+      return;
+    }
+    const wasUnlocked = isUnlocked(this.profile, m.id);
+    this.profile = buyBeast(this.profile, m.id);
+    saveProfile(this.profile);
+    this.message = '';
+    this.refresh();
+    if (!wasUnlocked) {
+      playStorePurchaseVfx(this, m);
+    } else {
+      showSuccessPopupCard(
+        this,
+        'BEAST PURCHASED',
+        `+1 ${m.name}`,
+        `Now holding ×${ownedCount(this.profile, m.id)} in storage.`,
+      );
+    }
   }
 
   private drawGenerator(): void {
