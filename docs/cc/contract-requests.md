@@ -91,6 +91,22 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
   - `showSuccessPopupCard(this, tag, title, detail)` (optional for upgrades/purchases)
 - **Why:** User requested refactoring error, insufficient-coin, and failed-action messages into a proper popup card display. AGY has already created `src/rendering/vfx/PopupCard.ts` and refactored `BattleHud.ts` + `StorePurchaseVfx.ts` onto it.
 - **Blocking?** no.
+
+### Stage 1 Dog-only progression fix + Monster Lab fusion bugs
+- **From:** AGY (audit + relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. **Fix Stage 1 progression / storage softlock (`src/ui/profile/profile.ts` + `src/data/monsters/unlocks.ts`):**
+     - Today `newProfile()` starts with `STARTING_COUNT = 3` Dogs and `fortLevel = 1` (capacity `3/3` FULL!), `BEAST_UNLOCK_STAGE` already has `boar: 1`, and winning Stage 1 gives `12 coins` (not enough for Fort Lv 2 at `20 coins`), so after winning Stage 1 the player is **blocked from buying a new monster** (`storage-full`) and has **no early fusion recipe** until Stage 4 (`tiger`)!
+     - **Requested fix:**
+       - Stage 1 opens **ONLY Dog** (`dog: 1`; move `boar` to `2` alongside `fox: 2`, `bat: 2`, `wasp: 2`).
+       - Start a new profile with **`STARTING_COUNT = 1`** Dog (`Storage: 1 / 3` — 2 free slots!). Winning Stage 1 gives coins (`>= 12`) + `+1 Dog` (now `2 / 3`) and unlocks Stage 2 beasts in the Store so the player can immediately **buy a new monster** (`boar` or `fox`) and **combine 3 beasts in the Lab** (with an early Stage 2 recipe like `dog + dog + boar` or `dog + dog + fox`) into a stronger hybrid (3 → 1, freeing 2 slots)!
+  2. **Fix 3 concrete bugs in `src/ui/lab/LabScene.ts`:**
+     - **Negative Lab counts on `loadRecipe`:** Clicking a recipe you lack ingredients for sets `this.picks = [...recipe.ingredients]`, causing `available(id)` on the left cards to display **`× -1 in Lab` / `× -2 in Lab`**. Clamp `Math.max(0, ...)` and/or show `showErrorPopupCard` instead of allowing negative available counts.
+     - **Duplicate anatomy labels on repeat recipes (`LabScene.ts:298`):** `Object.entries(recipe.anatomy).find(([, v]) => v === id)` puts `HEAD` on BOTH repeated slots (`tiger + tiger + dog` shows `HEAD`, `HEAD`, `LIMBS`). Import AGY's newly exported **`assignPartsBySlot(recipe)`** from `@rendering/vfx/index.ts` so slots accurately show `HEAD`, `BODY`, `LIMBS`!
+     - **Silent disabled FUSE button & bottom text errors (`LabScene.ts:213, 366-373`):** Keep FUSE clickable when 3 slots are filled and fire `showErrorPopupCard` explaining why fusion failed (`missing-ingredients`, `max-tier`, `mixed-movement`, or unknown combo), and pass `tierLevel: after` into `playFusionReveal`.
+- **Why:** User explicitly asked to fix fusion logic/error bugs so Stage 1 starts with only Dog, winning lets them buy a monster from the Store, and they can immediately fuse to get a stronger beast.
+- **Blocking?** yes (currently softlocks Stage 1→2 buy-and-fuse flow).
 - **CC reply (Done):** Wired into StoreScene (storage full, not enough coins, generator and fort upgrades) and LabScene (slots full, none left, same-type rule). The invisible-popup bug in `PopupCard.ts` is fixed, see `docs/agy/08`.
 
 ### Store beast stock & storage capacity upgrade (Lv 1 = 3 beasts)

@@ -785,19 +785,158 @@ export class UnitView {
         return true;
       }
       case 'ironGale': {
-        // Armored Beast-Avian ground hybrid: striped chassis + wind-blade fins.
+        // Armored Tiger + Hound walker hybrid: muscular striped frame + dual fang crest.
         g.fillStyle(palette.secondary, 1);
         g.fillRect(-11, 7, 5, 8);
         g.fillRect(6, 7, 5, 8);
-        g.fillStyle(0x67e8f9, 0.9);
-        g.fillTriangle(-14, -9, -2, -18, 4, -8); // wind fin
+        g.fillStyle(0x94a3b8, 0.94);
+        g.fillTriangle(-14, -6, -8, -15, -3, -6); // spiked hound mane
         g.fillStyle(palette.primary, 1);
         g.fillRoundedRect(-14, -9, 26, 17, 5);
         g.strokeRoundedRect(-14, -9, 26, 17, 5);
+        g.lineStyle(2, palette.stroke, 0.9);
+        g.lineBetween(-7, -8, -4, 4);
+        g.lineBetween(0, -8, 3, 4);
         g.fillStyle(elementAccent, 1);
         g.fillTriangle(11, -5, 20, 0, 11, 5);
         g.fillStyle(0xffffff, 1);
         g.fillCircle(8, -2, 2);
+        return true;
+      }
+      case 'boar': {
+        // Tusk Boar: stocky bristled charger with curved white tusks.
+        g.fillStyle(0x78350f, 1);
+        g.fillRect(-10, 6, 4.5, 8);
+        g.fillRect(4, 6, 4.5, 8);
+        g.fillStyle(0x92400e, 0.96);
+        g.fillRoundedRect(-13, -8, 24, 15, 6);
+        g.strokeRoundedRect(-13, -8, 24, 15, 6);
+        g.fillStyle(0x451a03, 1);
+        g.fillTriangle(-10, -8, 2, -14, 7, -8); // bristled ridge
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(10, 2, 18, -5, 13, 5); // upturned tusk
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(8, -2, 1.7);
+        return true;
+      }
+      case 'gorilla': {
+        // Stonefist Gorilla: broad-shouldered silverback bruiser with heavy stone knuckles.
+        g.fillStyle(0x334155, 1);
+        g.fillRect(-12, 6, 6, 10);
+        g.fillRect(5, 4, 7, 12); // heavy forward fist
+        g.fillStyle(0x475569, 0.98);
+        g.fillRoundedRect(-14, -12, 26, 21, 7);
+        g.strokeRoundedRect(-14, -12, 26, 21, 7);
+        g.fillStyle(0xcbd5e1, 0.9);
+        g.fillRoundedRect(-12, -10, 12, 12, 4); // silverback mantle
+        g.fillStyle(0x1e293b, 1);
+        g.fillCircle(10, -7, 6);
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(12, -8, 1.8);
+        return true;
+      }
+      case 'bat': {
+        // Dusk Bat: agile nocturnal flier with jagged violet wings and pointed ears.
+        g.fillStyle(0x581c87, 0.95);
+        g.fillTriangle(-16, -13, 2, -4, -10, 3);
+        g.fillTriangle(-15, 12, 2, 4, -9, -2);
+        g.fillStyle(0x3b0764, 0.98);
+        g.fillEllipse(0, 0, 16, 11);
+        g.strokeEllipse(0, 0, 16, 11);
+        g.fillTriangle(3, -5, 6, -12, 9, -5);
+        g.fillStyle(0xf43f5e, 1);
+        g.fillCircle(6, -1, 1.8);
+        return true;
+      }
+      case 'titanBrute': {
+        // Gorilla + Boar + Tiger juggernaut: massive plated shoulders, tiger stripes, twin tusks.
+        g.fillStyle(0x334155, 1);
+        g.fillRect(-14, 7, 7, 11);
+        g.fillRect(6, 5, 8, 13);
+        g.fillStyle(0x475569, 0.98);
+        g.fillRoundedRect(-17, -14, 31, 24, 7);
+        g.strokeRoundedRect(-17, -14, 31, 24, 7);
+        g.fillStyle(0xd97706, 0.92);
+        g.fillRoundedRect(-14, -12, 15, 12, 4); // striped shoulder armor
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(12, 2, 22, -6, 16, 6); // giant tusk
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(12, -7, 2.2);
+        return true;
+      }
+      case 'stormPhoenix': {
+        // Phoenix + Bat + Falcon aerial hybrid: blazing crimson-violet wings and storm halo.
+        g.fillStyle(0x7e22ce, 0.92);
+        g.fillTriangle(-20, -18, 4, -5, -11, 3);
+        g.fillTriangle(-19, 17, 4, 4, -10, -2);
+        g.fillStyle(0xf97316, 0.95);
+        g.fillTriangle(-15, -13, 4, -4, -8, 1);
+        g.fillStyle(0xef4444, 0.98);
+        g.fillPoints(
+          [
+            new Phaser.Geom.Point(-13, 0),
+            new Phaser.Geom.Point(0, -9),
+            new Phaser.Geom.Point(17, -1),
+            new Phaser.Geom.Point(0, 9),
+          ],
+          true,
+        );
+        g.strokePath();
+        g.fillStyle(0xfef08a, 1);
+        g.fillTriangle(5, -8, 12, -16, 11, -6);
+        g.fillCircle(9, -2, 2);
+        return true;
+      }
+      case 'mammothTitan': {
+        // Elephant + Hippo + Horse hybrid: colossal armored siege mammoth with sweeping tusks.
+        g.fillStyle(0x334155, 1);
+        g.fillRect(-16, 8, 8, 11);
+        g.fillRect(5, 8, 8, 11);
+        g.fillStyle(0x5b21b6, 0.96);
+        g.fillRoundedRect(-19, -15, 34, 25, 8);
+        g.strokeRoundedRect(-19, -15, 34, 25, 8);
+        g.fillStyle(0xf59e0b, 0.94);
+        g.fillRoundedRect(-12, -15, 16, 10, 3); // golden war saddle
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(12, 1, 26, -8, 15, 6); // colossal sweeping tusk
+        g.fillStyle(0x64748b, 1);
+        g.fillRoundedRect(13, -10, 9, 7, 3);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(12, -7, 2);
+        return true;
+      }
+      case 'hiveQueen': {
+        // Wasp + Wasp + Mantis insect hybrid: crowned royal swarm queen with twin emerald scythes.
+        g.fillStyle(0xe0f2fe, 0.78);
+        g.fillTriangle(-18, -18, 4, -5, -10, 3);
+        g.fillTriangle(-16, 14, 3, 4, -9, -1);
+        g.fillStyle(0xfacc15, 0.98);
+        g.fillEllipse(-8, 1, 18, 12);
+        g.strokeEllipse(-8, 1, 18, 12);
+        g.fillStyle(0x16a34a, 0.98);
+        g.fillRoundedRect(0, -8, 14, 15, 5);
+        g.fillStyle(0xfde047, 1);
+        g.fillTriangle(5, -8, 10, -17, 13, -8); // queen crown
+        g.fillStyle(0x22c55e, 1);
+        g.fillTriangle(11, -4, 24, -8, 15, 1); // royal scythes
+        g.fillTriangle(11, 2, 23, 7, 15, 7);
+        return true;
+      }
+      case 'skyTyrant': {
+        // Wyvern + Griffin + Phoenix apex hybrid: triple-plumed sovereign drake with blazing crown.
+        g.fillStyle(0x4f46e5, 0.96);
+        g.fillTriangle(-20, -20, 5, -6, -11, 3);
+        g.fillTriangle(-18, 18, 5, 5, -10, -2);
+        g.fillStyle(0xf97316, 0.92);
+        g.fillTriangle(-14, -14, 3, -4, -7, 1);
+        g.fillStyle(0x312e81, 0.98);
+        g.fillRoundedRect(-13, -10, 26, 19, 6);
+        g.strokeRoundedRect(-13, -10, 26, 19, 6);
+        g.fillStyle(0xfacc15, 1);
+        g.fillTriangle(4, -10, 13, -19, 12, -8); // crown horn
+        g.fillTriangle(11, -5, 24, -1, 11, 4); // tyrant beak-jaw
+        g.fillStyle(0x38bdf8, 1);
+        g.fillCircle(11, -3, 2.2);
         return true;
       }
       default:

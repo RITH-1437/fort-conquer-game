@@ -1,5 +1,6 @@
 export { BattleVfx, type BattlefieldBounds } from './BattleVfx.ts';
 export {
+  assignPartsBySlot,
   playFusionReveal,
   playFusionRevealFromPreview,
   type FusionRevealHandle,
