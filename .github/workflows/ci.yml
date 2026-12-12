@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ agy-work ]
+    branches: [ main, agy-work, cc-work, codex-work ]
   pull_request:
     branches: [ main ]
 
@@ -35,7 +35,7 @@ jobs:
         run: npm run check:data
 
       - name: Run Vitest
-        run: npx vitest run || true
+        run: npx vitest run --passWithNoTests
 
   check-sim:
     needs: test
