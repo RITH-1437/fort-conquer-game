@@ -6,7 +6,13 @@ import { stageLabel } from '@core/waves/worlds.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
-import { showNotEnoughCoinsPopup, showStorageFullPopup, showSuccessPopupCard } from '@rendering/vfx/index.ts';
+import {
+  playStorageUpgradeVfx,
+  playStorePurchaseVfx,
+  showNotEnoughCoinsPopup,
+  showStorageFullPopup,
+  showSuccessPopupCard,
+} from '@rendering/vfx/index.ts';
 import {
   beastBlock,
   beastPrice,
@@ -21,6 +27,7 @@ import {
   generatorBlock,
   generatorPrice,
   generatorRateOf,
+  isUnlocked,
   loadProfile,
   nextStage,
   ownedCount,
@@ -30,7 +37,7 @@ import {
   totalOwnedBeasts,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
-import { GENERATOR_RATES, MAX_GENERATOR_LEVEL, type GeneratorLevel } from '@core/types.ts';
+import { GENERATOR_RATES, MAX_GENERATOR_LEVEL } from '@core/types.ts';
 
 /**
  * Monster Store: spend coins from battles on new beasts, extra Lab copies,
@@ -52,6 +59,7 @@ const C = {
 } as const;
 
 const hex = (css: string): number => Number.parseInt(css.slice(1), 16);
+const formatRate = (rate: number): string => (Number.isInteger(rate) ? String(rate) : rate.toFixed(1));
 
 export class StoreScene extends Phaser.Scene {
   private profile!: PlayerProfile;
@@ -185,10 +193,21 @@ export class StoreScene extends Phaser.Scene {
         showNotEnoughCoinsPopup(this, m.name, price, this.profile.coins);
         return;
       }
+      const wasUnlocked = isUnlocked(this.profile, m.id);
       this.profile = buyBeast(this.profile, m.id);
       saveProfile(this.profile);
-      this.message = have > 0 ? `+1 ${m.name} in storage.` : `${m.name} joined your deck!`;
+      this.message = '';
       this.refresh();
+      if (!wasUnlocked) {
+        playStorePurchaseVfx(this, m);
+      } else {
+        showSuccessPopupCard(
+          this,
+          'BEAST PURCHASED',
+          `+1 ${m.name}`,
+          `Now holding ×${ownedCount(this.profile, m.id)} in storage.`,
+        );
+      }
     }, this.dynamic);
     void stage;
   }
@@ -196,23 +215,46 @@ export class StoreScene extends Phaser.Scene {
   private drawGenerator(): void {
     const x = 900;
     const level = this.profile.generatorLevel;
-    this.text(x, 136, `Level ${level} · ${generatorRateOf(this.profile)} points/s`, C.gold, 22, true);
+    const maxLevel = MAX_GENERATOR_LEVEL;
+    const rates = GENERATOR_RATES as Readonly<Record<number, number>>;
+    this.text(x, 134, `Level ${level}/${maxLevel} · ${formatRate(generatorRateOf(this.profile))} pts/s`, C.gold, 21, true);
 
-    // Three level pips.
-    ([1, 2, 3] as GeneratorLevel[]).forEach((lv, i) => {
+    // Dynamically renders either a single row (<= 5 levels) or a crisp 2×5 grid (6..10 levels).
+    const compactGrid = maxLevel > 5;
+    for (let lv = 1; lv <= maxLevel; lv++) {
+      const i = lv - 1;
       const on = lv <= level;
-      const cx = x + 52 + i * 112;
-      this.dynamic.add(this.add.rectangle(cx, 196, 100, 48, on ? 0x14532d : C.slot).setStrokeStyle(2, on ? 0x22c55e : hex('#334155')));
-      this.text(cx, 180, `LV ${lv}`, on ? C.good : C.text, 14, true).setOrigin(0.5, 0);
-      this.text(cx, 199, `${GENERATOR_RATES[lv]}/s`, C.muted, 13).setOrigin(0.5, 0);
-    });
+      const rate = rates[lv] ?? generatorRateOf(this.profile);
+      if (compactGrid) {
+        const cx = x + 33 + (i % 5) * 66;
+        const cy = 186 + Math.floor(i / 5) * 48;
+        this.dynamic.add(
+          this.add.rectangle(cx, cy, 60, 42, on ? 0x14532d : C.slot).setStrokeStyle(2, on ? 0x22c55e : hex('#334155')),
+        );
+        this.text(cx, cy - 16, `LV ${lv}`, on ? C.good : C.text, 11, true).setOrigin(0.5, 0);
+        this.text(cx, cy + 1, `${formatRate(rate)}/s`, on ? C.text : C.muted, 11).setOrigin(0.5, 0);
+      } else {
+        const step = Math.floor(330 / maxLevel);
+        const boxW = Math.min(100, step - 10);
+        const cx = x + step / 2 + i * step;
+        this.dynamic.add(
+          this.add.rectangle(cx, 196, boxW, 48, on ? 0x14532d : C.slot).setStrokeStyle(2, on ? 0x22c55e : hex('#334155')),
+        );
+        this.text(cx, 180, `LV ${lv}`, on ? C.good : C.text, 14, true).setOrigin(0.5, 0);
+        this.text(cx, 199, `${formatRate(rate)}/s`, C.muted, 13).setOrigin(0.5, 0);
+      }
+    }
 
+    const btnY = compactGrid ? 290 : 268;
+    const hintY = compactGrid ? 324 : 302;
     const price = generatorPrice(this.profile);
     const block = generatorBlock(this.profile);
-    if (price === null || level >= MAX_GENERATOR_LEVEL) {
-      this.text(x + 165, 254, 'Generator at max level', C.good, 17, true).setOrigin(0.5, 0);
+    if (price === null || level >= maxLevel) {
+      this.text(x + 165, btnY - 10, 'Generator at max level', C.good, 17, true).setOrigin(0.5, 0);
     } else {
-      this.button(x + 165, 268, 300, 46, `UPGRADE · ${price} coins`, block === null ? 0x1d4ed8 : 0x334155, () => {
+      const nextRate = rates[level + 1];
+      const nextTag = nextRate !== undefined ? ` → ${formatRate(nextRate)}/s` : '';
+      this.button(x + 165, btnY, 300, 44, `UPGRADE${nextTag} · ${price}`, block === null ? 0x1d4ed8 : 0x334155, () => {
         if (block !== null) {
           showNotEnoughCoinsPopup(this, 'Generator upgrade', price, this.profile.coins);
           return;
@@ -221,10 +263,15 @@ export class StoreScene extends Phaser.Scene {
         saveProfile(this.profile);
         this.message = '';
         this.refresh();
-        showSuccessPopupCard(this, 'GENERATOR UPGRADED', `Level ${this.profile.generatorLevel}`, `Battles now start at ${generatorRateOf(this.profile)} points/s.`);
+        showSuccessPopupCard(
+          this,
+          'GENERATOR UPGRADED',
+          `Level ${this.profile.generatorLevel}/${maxLevel}`,
+          `Battles now start at ${formatRate(generatorRateOf(this.profile))} points/s.`,
+        );
       }, this.dynamic);
     }
-    this.text(x, 302, 'Every battle starts at this level.\nIn battle, U still upgrades it further.', C.muted, 13);
+    this.text(x, hintY, 'Every battle starts at this level.\nIn battle, U still upgrades it further.', C.muted, 13);
   }
 
   private drawFort(): void {
@@ -257,9 +304,9 @@ export class StoreScene extends Phaser.Scene {
         }
         this.profile = buyFort(this.profile);
         saveProfile(this.profile);
-        this.message = '';
+        this.message = `Fort Lv ${this.profile.fortLevel} · ${fortHpOf(this.profile).toLocaleString('en-US')} HP · ${storageCapacity(this.profile)} storage.`;
         this.refresh();
-        showSuccessPopupCard(this, 'FORT UPGRADED', `Level ${this.profile.fortLevel}`, `${fortHpOf(this.profile).toLocaleString('en-US')} HP and storage for ${storageCapacity(this.profile)} beasts.`);
+        playStorageUpgradeVfx(this, this.profile.fortLevel, storageCapacity(this.profile));
       }, this.dynamic);
     }
     this.text(x, 652, 'Fort level = storage level (3 → 25 beasts).\nYour fort starts every battle with this HP.', C.muted, 12);

@@ -1,4 +1,4 @@
-# 06 — Store, Monster Lab & Stage Screens `[OPEN]` (Lab, Store and home menu done by CC)
+# 06 — Store, Monster Lab & Stage Screens `[REVIEW] (helper: AGY)` (Lab, Store and home menu done by CC; Stage Select & Lab/Store polish by AGY)
 
 - **Original owner:** OC (inactive). **Suggested helper:** Codex.
 - **Depends on:** `03_monster_roster_and_fusion_rules.md` ✅, `04_store_economy_and_validator.md` ✅ (both on `main`), and `05_battle_hud_deck_and_lane_picker.md` for the battle hand-off.
@@ -37,10 +37,10 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 
 ## Acceptance Criteria
 
-- [ ] Stage Select marks Stage 1 and every multiple of 5 as boss stages and starts the right battle.
-- [x] Store lists every beast (weak first, locked until its stage) and buying updates the collection. *(CC; one list sorted by unlock stage instead of type tabs, so the progression reads clearly.)*
-- [x] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect.
-- [ ] `npm run typecheck`, `npm run check:sim`, `npm run check:data`, `npm run build` pass.
+- [x] Stage Select marks Stage 1 and every multiple of 5 as boss stages and starts the right battle. *(AGY: `src/ui/stages/StageSelectScene.ts` — 10 Worlds × 10 Stages, Intro Boss & Boss Tier N badges, replayable cleared stages, locked popup feedback, outcome recording.)*
+- [x] Store lists every beast (weak first, locked until its stage) and buying updates the collection. *(CC; AGY upgraded `drawGenerator()` to support 1–10 generator levels dynamically in a 2×5 grid and wired `playStorePurchaseVfx` / `playStorageUpgradeVfx`.)*
+- [x] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect. *(CC; AGY fixed negative Lab counts on `loadRecipe`, duplicate anatomy badges on repeated ingredients, clickable FUSE error popups, and `tierLevel` reveal border.)*
+- [x] `npm run typecheck`, `npm run check:sim`, `npm run check:data`, `npm run build` pass.
 
 ## Requests
 
@@ -69,5 +69,8 @@ Built by CC (home page + Lab):
   - `tieredCatalog(p, MONSTER_CATALOG)`: hybrids scaled by tier (+20% HP and +15% damage per ★)
   - `battleDeck(p, catalog)`: 6 cards, up to 2 unlocked hybrids
   - All rules are pure functions, checked by `npm run check:profile`.
-- **Stage Select**, when it is built: start battles with `catalog: tieredCatalog(...)` and `deck: battleDeck(...)`, as `HomeScene.startBattle` does, and add a button for it on the home page.
+- **Stage Select (built by AGY):** `src/ui/stages/StageSelectScene.ts` (re-exported from `src/ui/stages/index.ts`), scene key `'stages'`.
+  - Renders all **10 Worlds × 10 Stages (100 stages)** with world background tabs (`drawWorldBackground`), `INTRO BOSS` on Stage 1, `BOSS · TIER N` on every `stage % 5 === 0`, win coin reward preview, `CLEARED · REPLAY` / `PLAY NEXT` / `LOCKED` states, and `showErrorPopupCard` on locked stage clicks.
+  - Launches `BattleScene` with `catalog: tieredCatalog(...)`, `deck: battleDeck(...)`, `enemyPool: enemyPoolForStage(stage)`, `enemyPoolForStage`, `playerFortLevel`, `enemyFortLevel`, and records battle outcomes via `POST_STEP` watcher matching `HomeScene`.
+  - **CC action needed:** register `StageSelectScene` in `src/main.ts` (`scene: [HomeScene, StageSelectScene, LabScene, StoreScene, BattleScene]`) and add a `STAGES` button (e.g. hotkey `G` or clickable Worlds bar) in `src/ui/home/HomeScene.ts` (`this.scene.start('stages')`).
 - **Codex:** if you add a save schema in `src/data/`, ask CC and we will move the profile onto it.

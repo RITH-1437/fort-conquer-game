@@ -18,7 +18,7 @@ import {
 } from '@core/types.ts';
 import { createStageSession } from '@core/waves/runner.ts';
 import { buildStageDef } from '@core/waves/stages.ts';
-import { worldOf } from '@core/waves/worlds.ts';
+import { stageLabel, worldOf } from '@core/waves/worlds.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
@@ -31,7 +31,7 @@ import {
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
-import { FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
+import { coinReward, FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -422,13 +422,13 @@ export class BattleScene extends Phaser.Scene {
         const target = this.session.state.units.find((u) => u.uid === event.target);
         if (attacker && target) {
           const def = this.catalog[attacker.defId];
+          const attackerX = this.laneX(attacker.position);
+          const attackerY = this.laneFloorY(attacker.lane) + (attacker.layer === 'air' ? -FLY_ELEVATION_PX : WALK_BASE_Y);
+          const targetX = this.laneX(target.position);
           const impactY = this.laneFloorY(target.lane) + (target.layer === 'air' ? -FLY_ELEVATION_PX : WALK_BASE_Y);
-          this.vfx.playElementalImpact(
-            this.laneX(target.position),
-            impactY,
-            def?.element ?? 'physical',
-            attacker.side,
-          );
+          const elem = def?.element ?? 'physical';
+          this.vfx.playAttackProjectile(attackerX, attackerY, targetX, impactY, elem, attacker.side);
+          this.vfx.playElementalImpact(targetX, impactY, elem, attacker.side);
         }
         break;
       }
@@ -582,15 +582,15 @@ export class BattleScene extends Phaser.Scene {
     const accent = victory ? '#4ade80' : '#fb7185';
     const accentHex = Phaser.Display.Color.HexStringToColor(accent).color;
     const outerGlow = this.add
-      .rectangle(0, 0, 484, 212, accentHex, 0.16)
+      .rectangle(0, 0, 484, 248, accentHex, 0.16)
       .setStrokeStyle(2.5, accentHex, 0.45);
     const panel = this.add
-      .rectangle(0, 0, 472, 200, victory ? 0x09241b : 0x2c0a13, 0.97)
+      .rectangle(0, 0, 472, 236, victory ? 0x09241b : 0x2c0a13, 0.97)
       .setStrokeStyle(2.5, accentHex, 1);
-    const accentStrip = this.add.rectangle(0, -97, 468, 6, accentHex, 0.96);
+    const accentStrip = this.add.rectangle(0, -115, 468, 6, accentHex, 0.96);
 
     const heading = this.add
-      .text(0, -54, victory ? 'VICTORY!' : 'DEFEAT', {
+      .text(0, -72, victory ? 'VICTORY!' : 'DEFEAT', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '36px',
         fontStyle: 'bold',
@@ -601,10 +601,10 @@ export class BattleScene extends Phaser.Scene {
     const sub = this.add
       .text(
         0,
-        -10,
+        -32,
         victory
-          ? `Stage ${this.stageNumber} cleared!`
-          : `Player Fort fell on Stage ${this.stageNumber}.`,
+          ? `Stage ${stageLabel(this.stageNumber)} (#${this.stageNumber}) cleared!`
+          : `Player Fort fell on Stage ${stageLabel(this.stageNumber)}.`,
         {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '14px',
@@ -613,15 +613,35 @@ export class BattleScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    const items: Phaser.GameObjects.GameObject[] = [outerGlow, panel, accentStrip, heading, sub];
+    const coins = coinReward(this.stageNumber, victory);
+    const rewardPill = this.add
+      .rectangle(0, 4, 344, 28, victory ? 0x133829 : 0x2a141d, 0.92)
+      .setStrokeStyle(1, victory ? 0xfcd34d : 0xfb7185, 0.7);
+    const rewardTxt = this.add
+      .text(
+        0,
+        4,
+        victory
+          ? `+${coins} COINS  ·  +BEAST COPIES EARNED`
+          : `+${coins} COINS  ·  +1 BEAST COPY (CONSOLATION)`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: victory ? '#fde047' : '#fda4af',
+        },
+      )
+      .setOrigin(0.5);
+
+    const items: Phaser.GameObjects.GameObject[] = [outerGlow, panel, accentStrip, heading, sub, rewardPill, rewardTxt];
 
     // Clickable Retry & Next Stage buttons for mouse-only playability (plus keyboard [Space] / [N]).
     const retryBtn = this.add
-      .rectangle(victory ? -88 : 0, 44, 152, 38, 0x1e293b)
+      .rectangle(victory ? -88 : 0, 54, 152, 38, 0x1e293b)
       .setStrokeStyle(1.5, 0x38bdf8, 0.9)
       .setInteractive({ useHandCursor: true });
     const retryTxt = this.add
-      .text(victory ? -88 : 0, 44, 'RETRY [Space]', {
+      .text(victory ? -88 : 0, 54, 'RETRY [Space]', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -635,11 +655,11 @@ export class BattleScene extends Phaser.Scene {
 
     if (victory) {
       const nextBtn = this.add
-        .rectangle(88, 44, 158, 38, 0x065f46)
+        .rectangle(88, 54, 158, 38, 0x065f46)
         .setStrokeStyle(1.5, 0x4ade80, 0.95)
         .setInteractive({ useHandCursor: true });
       const nextTxt = this.add
-        .text(88, 44, `STAGE ${this.stageNumber + 1} [N]`, {
+        .text(88, 54, `STAGE ${this.stageNumber + 1} [N]`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: 'bold',
@@ -654,7 +674,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.onExitToMenu) {
       const exitTxt = this.add
-        .text(0, 82, '← Return to Home', { // CC: there is no Stage Select; this goes to the home page
+        .text(0, 96, '← Return to Menu', {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: 'bold',

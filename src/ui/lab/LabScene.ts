@@ -6,7 +6,7 @@ import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { elementColor } from '@data/monsters/elements.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
-import { playFusionReveal, showErrorPopupCard } from '@rendering/vfx/index.ts';
+import { assignPartsBySlot, playFusionReveal, showErrorPopupCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
@@ -164,9 +164,40 @@ export class LabScene extends Phaser.Scene {
   // State
   // ---------------------------------------------------------------------------
 
-  /** How many of `id` are still free to place in a slot. */
+  /** How many of `id` are still free to place in a slot (clamped at 0 even when previewing recipes). */
   private available(id: MonsterId): number {
-    return ownedCount(this.profile, id) - this.picks.filter((p) => p === id).length;
+    return Math.max(0, ownedCount(this.profile, id) - this.picks.filter((p) => p === id).length);
+  }
+
+  /**
+   * Assigns `head` / `body` / `limbs` badges to the 3 picked slots without
+   * duplicating labels when a recipe uses the same beast twice (e.g. Tiger + Tiger + Dog).
+   */
+  private assignPickParts(recipe: FusionRecipe): readonly (readonly ('head' | 'body' | 'limbs')[])[] {
+    const result: ('head' | 'body' | 'limbs')[][] = [[], [], []];
+    const entries: readonly ['head' | 'body' | 'limbs', MonsterId][] = [
+      ['head', recipe.anatomy.head],
+      ['body', recipe.anatomy.body],
+      ['limbs', recipe.anatomy.limbs],
+    ];
+    for (const [part, ingredientId] of entries) {
+      let idx = this.picks.findIndex((id, i) => id === ingredientId && result[i]!.length === 0);
+      if (idx === -1) idx = this.picks.findIndex((id) => id === ingredientId);
+      if (idx >= 0 && idx < 3) result[idx]!.push(part);
+    }
+    return result.every((parts) => parts.length === 0) ? assignPartsBySlot(recipe) : result;
+  }
+
+  /** Human-readable summary of missing beasts for a recipe. */
+  private missingBeastsText(recipe: FusionRecipe): string {
+    const need = new Map<MonsterId, number>();
+    for (const id of recipe.ingredients) need.set(id, (need.get(id) ?? 0) + 1);
+    const missing: string[] = [];
+    for (const [id, count] of need) {
+      const short = count - ownedCount(this.profile, id);
+      if (short > 0) missing.push(`${short}× ${this.nameOf(id)}`);
+    }
+    return missing.join(', ');
   }
 
   private addPick(id: MonsterId): void {
@@ -209,8 +240,44 @@ export class LabScene extends Phaser.Scene {
   }
 
   private doFuse(): void {
+    if (this.busy) return;
+    if (this.picks.length < 3) {
+      showErrorPopupCard(this, 'Pick 3 beasts', 'Fill all 3 fusion slots before fusing.', { tag: 'LAB' });
+      return;
+    }
+    if (mixesMovement(this.picks)) {
+      showErrorPopupCard(this, 'Same type only', 'Fusion needs 3 WALK beasts or 3 FLY beasts. Press CLEAR to switch.', {
+        tag: 'SAME TYPE RULE',
+      });
+      return;
+    }
     const recipe = this.currentRecipe();
-    if (!recipe || this.busy || fuseBlock(this.profile, recipe)) return;
+    if (!recipe) {
+      showErrorPopupCard(this, 'No matching recipe', 'These 3 beasts do not fuse. Pick a combo from the Recipe Book.', {
+        tag: 'LAB',
+      });
+      return;
+    }
+    const block = fuseBlock(this.profile, recipe);
+    if (block === 'missing-ingredients') {
+      const need = this.missingBeastsText(recipe);
+      showErrorPopupCard(this, 'Missing ingredients', `Need ${need}. Win battles or buy them in the Store.`, {
+        tag: 'LAB',
+      });
+      return;
+    }
+    if (block === 'max-tier') {
+      showErrorPopupCard(this, 'Max tier reached', `${this.nameOf(recipe.result)} is already at ★${MAX_HYBRID_TIER} MAX.`, {
+        tag: 'LAB',
+      });
+      return;
+    }
+    if (block === 'mixed-movement') {
+      showErrorPopupCard(this, 'Same type only', 'This recipe mixes WALK and FLY beasts, which is not allowed.', {
+        tag: 'SAME TYPE RULE',
+      });
+      return;
+    }
 
     const before = hybridTier(this.profile, recipe.result);
     this.profile = fuse(this.profile, recipe);
@@ -225,6 +292,7 @@ export class LabScene extends Phaser.Scene {
     this.refresh();
 
     playFusionReveal(this, recipe, MONSTER_CATALOG, {
+      tierLevel: Math.min(3, Math.max(1, after)) as 1 | 2 | 3,
       autoDismissMs: 2600,
       onComplete: () => {
         this.busy = false;
@@ -290,19 +358,30 @@ export class LabScene extends Phaser.Scene {
     const recipe = this.currentRecipe();
     const full = this.picks.length === 3;
 
+    const slotParts = recipe ? this.assignPickParts(recipe) : null;
+
     // Slots.
     for (let i = 0; i < 3; i++) {
       const x = 520 + i * 120;
       const y = 200;
       const id = this.picks[i];
-      const part = recipe && id ? (Object.entries(recipe.anatomy).find(([, v]) => v === id)?.[0] as 'head' | 'body' | 'limbs' | undefined) : undefined;
-      const partColor = part ? C[part] : '#3b4b63';
+      const parts = slotParts?.[i] ?? [];
+      const primaryPart = parts[0];
+      const neededUpToSlot = id ? this.picks.slice(0, i + 1).filter((p) => p === id).length : 0;
+      const slotMissing = id ? ownedCount(this.profile, id) < neededUpToSlot : false;
+      const partColor = slotMissing ? C.bad : primaryPart ? C[primaryPart] : '#3b4b63';
       const slot = this.add.rectangle(x, y, 100, 100, C.slot).setStrokeStyle(2, hex(partColor));
       this.dynamic.add(slot);
       if (id) {
-        this.portrait(x, y - 10, id, 90, 58);
-        this.text(x, y + 26, this.nameOf(id).split(' ').pop() ?? id, C.text, 13, true).setOrigin(0.5, 0);
-        if (part) this.text(x, y - 66, part.toUpperCase(), partColor, 13, true).setOrigin(0.5, 0);
+        this.portrait(x, y - 10, id, 90, 58, slotMissing ? 0.5 : 1);
+        this.text(x, y + 26, this.nameOf(id).split(' ').pop() ?? id, slotMissing ? C.bad : C.text, 13, true).setOrigin(0.5, 0);
+        if (parts.length > 0) {
+          const label = parts.map((p) => p.toUpperCase()).join('+');
+          this.text(x, y - 66, label, primaryPart ? C[primaryPart] : C.muted, 12, true).setOrigin(0.5, 0);
+        }
+        if (slotMissing) {
+          this.text(x, y - 46, 'NEED', C.bad, 10, true).setOrigin(0.5, 0);
+        }
         slot.setInteractive({ useHandCursor: true });
         slot.on('pointerdown', () => this.removePick(i));
       } else {
@@ -360,16 +439,19 @@ export class LabScene extends Phaser.Scene {
         });
       }
 
-      const enabled = !block && !this.busy;
+      const canFuse = !block && !this.busy;
       const label = tier === 0 ? 'FUSE' : 'UPGRADE ★';
-      this.button(600, 610, 200, 52, label, 0x15803d, () => this.doFuse(), enabled, this.dynamic);
-      if (block === 'missing-ingredients') this.message ||= 'You do not own enough of these beasts.';
+      // Keep clickable when blocked so clicking FUSE shows an explanatory PopupCard.
+      this.button(600, 610, 200, 52, label, canFuse ? 0x15803d : 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
+      if (block === 'missing-ingredients') this.message ||= `Missing: ${this.missingBeastsText(recipe)}`;
       if (block === 'max-tier') this.message ||= 'This hybrid is already at max tier.';
       if (block === 'mixed-movement') this.message ||= 'This recipe mixes WALK and FLY beasts, which is not allowed.';
     } else if (full && mixesMovement(this.picks)) {
       this.text(640, y + 40, 'Fusion needs 3 beasts of the same type:\nall WALK or all FLY.', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
+      this.button(600, 610, 200, 52, 'FUSE', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
     } else if (full) {
       this.text(640, y + 40, 'These 3 beasts do not fuse.\nTry a recipe from the book →', C.bad, 16).setOrigin(0.5, 0).setAlign('center');
+      this.button(600, 610, 200, 52, 'FUSE', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
     }
 
     if (this.picks.length > 0) this.button(760, 610, 100, 52, 'CLEAR', 0x334155, () => { this.picks = []; this.message = ''; this.refresh(); }, !this.busy, this.dynamic);

@@ -110,6 +110,76 @@ export class BattleVfx {
     }
   }
 
+  /**
+   * Elemental ranged projectile fired from attacker to target when the
+   * attack spans ranged distance (`|toX - fromX| > 36`).
+   */
+  playAttackProjectile(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    element: Element,
+    side: Side,
+  ): void {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    if (Math.abs(dx) <= 36) return;
+
+    const angle = Math.atan2(dy, dx);
+    const dir = side === 'player' ? 1 : -1;
+    const startX = fromX + dir * 16;
+    const color = elementHex(element);
+
+    // Brief directional energy trail fading behind the shot.
+    const trail = this.scene.add.graphics().setDepth(228);
+    trail.lineStyle(element === 'radiant' ? 3 : 2, color, 0.55);
+    trail.lineBetween(startX, fromY, toX, toY);
+    this.scene.tweens.add({
+      targets: trail,
+      alpha: 0,
+      duration: 165,
+      ease: 'Quad.easeOut',
+      onComplete: () => trail.destroy(),
+    });
+
+    // Element-styled projectile head flying to target.
+    const bolt = this.scene.add.graphics().setPosition(startX, fromY).setRotation(angle).setDepth(234);
+    switch (element) {
+      case 'fire':
+        bolt.fillStyle(0xf97316, 0.95);
+        bolt.fillCircle(0, 0, 6);
+        bolt.fillStyle(0xfef08a, 1);
+        bolt.fillCircle(2, 0, 3);
+        break;
+      case 'wind':
+        bolt.lineStyle(2.5, 0x67e8f9, 0.98);
+        bolt.lineBetween(-7, -6, 7, 0);
+        bolt.lineBetween(-7, 6, 7, 0);
+        break;
+      case 'radiant':
+        bolt.fillStyle(0xfde047, 0.92);
+        bolt.fillEllipse(0, 0, 16, 6);
+        bolt.fillStyle(0xffffff, 1);
+        bolt.fillEllipse(2, 0, 9, 3);
+        break;
+      case 'physical':
+      default:
+        bolt.fillStyle(0xe2e8f0, 0.95);
+        bolt.fillTriangle(8, 0, -6, -4, -6, 4);
+        break;
+    }
+
+    this.scene.tweens.add({
+      targets: bolt,
+      x: toX,
+      y: toY,
+      duration: 125,
+      ease: 'Linear',
+      onComplete: () => bolt.destroy(),
+    });
+  }
+
   /** Elemental combat hit sparks triggered on `attack` events. */
   playElementalImpact(x: number, y: number, element: Element, side: Side): void {
     const color = elementHex(element);
