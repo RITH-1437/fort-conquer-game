@@ -9,6 +9,7 @@ import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { playFusionReveal, showErrorPopupCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
+import { addPager, pageCount } from '@ui/common/pager.ts';
 import { monsterStats } from '@ui/lab/monsterStats.ts';
 import {
   MAX_HYBRID_TIER,
@@ -52,6 +53,8 @@ const hex = (css: string): number => Number.parseInt(css.slice(1), 16);
 export class LabScene extends Phaser.Scene {
   private profile!: PlayerProfile;
   private picks: MonsterId[] = [];
+  private beastPage = 0;
+  private recipePage = 0;
   private dynamic!: Phaser.GameObjects.Container;
   private tip?: Phaser.GameObjects.Container;
   private message = '';
@@ -249,7 +252,17 @@ export class LabScene extends Phaser.Scene {
 
   private drawBeasts(): void {
     // 10 beasts: 2 columns × 5 rows of compact cards. Full stats are in the hover sheet.
-    BASE_MONSTERS.forEach((m, i) => {
+    // Beasts you own come first, then the rest; 10 per page.
+    const order = [...BASE_MONSTERS].sort(
+      (a, b) => Number(ownedCount(this.profile, b.id) > 0) - Number(ownedCount(this.profile, a.id) > 0) || a.cost - b.cost,
+    );
+    const pages = pageCount(order.length, 10);
+    this.beastPage = Math.min(this.beastPage, pages - 1);
+    addPager(this, 340, 120, this.beastPage, pages, (p) => {
+      this.beastPage = p;
+      this.refresh();
+    }, this.dynamic);
+    order.slice(this.beastPage * 10, this.beastPage * 10 + 10).forEach((m, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = 46 + col * 190;
@@ -415,7 +428,13 @@ export class LabScene extends Phaser.Scene {
 
   private drawRecipes(): void {
     // Compact cards: beast + beast + beast = hybrid, as pictures. Hover for the hybrid's stats.
-    FUSION_RECIPES.forEach((recipe, i) => {
+    const rpages = pageCount(FUSION_RECIPES.length, 6);
+    this.recipePage = Math.min(this.recipePage, rpages - 1);
+    addPager(this, 1160, 120, this.recipePage, rpages, (p) => {
+      this.recipePage = p;
+      this.refresh();
+    }, this.dynamic);
+    FUSION_RECIPES.slice(this.recipePage * 6, this.recipePage * 6 + 6).forEach((recipe, i) => {
       const x = 866;
       const y = 140 + i * 90;
       const tier = hybridTier(this.profile, recipe.result);

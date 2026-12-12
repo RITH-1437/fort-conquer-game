@@ -63,7 +63,7 @@ for (const m of ALL_MONSTERS) {
   check(`${m.id} id unique`, !ids.has(m.id) || m === MONSTER_CATALOG[m.id]);
   ids.add(m.id);
 }
-check('catalog has 10 base monsters', BASE_MONSTERS.length === 10, `${BASE_MONSTERS.length}`);
+check('catalog has 22 base monsters', BASE_MONSTERS.length === 22, `${BASE_MONSTERS.length}`);
 check('catalog is fully indexed', Object.keys(MONSTER_CATALOG).length === ALL_MONSTERS.length);
 
 for (const m of ALL_MONSTERS) {

@@ -56,6 +56,27 @@ export const stormPhoenixRecipe: FusionRecipe = {
   anatomy: { head: 'phoenix', body: 'phoenix', limbs: 'bat' },
 };
 
+export const mammothTitanRecipe: FusionRecipe = {
+  id: 'mammothTitan',
+  ingredients: ['elephant', 'hippo', 'horse'],
+  result: 'mammothTitan',
+  anatomy: { head: 'elephant', body: 'elephant', limbs: 'horse' },
+};
+
+export const hiveQueenRecipe: FusionRecipe = {
+  id: 'hiveQueen',
+  ingredients: ['wasp', 'wasp', 'mantis'],
+  result: 'hiveQueen',
+  anatomy: { head: 'mantis', body: 'mantis', limbs: 'wasp' },
+};
+
+export const skyTyrantRecipe: FusionRecipe = {
+  id: 'skyTyrant',
+  ingredients: ['wyvern', 'griffin', 'phoenix'],
+  result: 'skyTyrant',
+  anatomy: { head: 'wyvern', body: 'wyvern', limbs: 'phoenix' },
+};
+
 export const FUSION_RECIPES: readonly FusionRecipe[] = [
   apexChimeraRecipe,
   seraphicDragonRecipe,
@@ -63,4 +84,7 @@ export const FUSION_RECIPES: readonly FusionRecipe[] = [
   ironGaleRecipe,
   titanBruteRecipe,
   stormPhoenixRecipe,
+  mammothTitanRecipe,
+  hiveQueenRecipe,
+  skyTyrantRecipe,
 ];

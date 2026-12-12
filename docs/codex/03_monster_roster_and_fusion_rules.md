@@ -77,6 +77,16 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     4. **Validator (`scripts/fusion-check.ts`):** Replace the old "all 6 permutations match the same recipe" and "preview rejects duplicate picks" checks with **order-sensitivity assertions** (`matchRecipe(FUSION_RECIPES, ['dog', 'lion', 'tiger'])?.result !== matchRecipe(FUSION_RECIPES, ['lion', 'dog', 'tiger'])?.result`), **`A + A + B` repeat assertions** (`previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger'])` succeeds and consumes 2 Dogs + 1 Tiger), no duplicate ordered keys, and Slot 1 / 2 / 3 → Head / Body / Limbs inheritance checks.
     5. **Notify AGY** in `docs/agy/08_pop_drop_reveal_and_vfx.md` once the new hybrid IDs land on `main` so AGY can generate custom PNG sprites + animated GIFs for every new beast combination.
 
+- **✅ Roster part DONE by CC (user request, 2026-12-12).** The 12 beasts AGY drew are now in `src/data/monsters/base.ts`:
+  - **Walkers:** fox, horse, wolf, unicorn, hippo, elephant.
+  - **Fliers:** wasp, beetle, mantis, owl, griffin, wyvern.
+  - All costs come from the cost model, and each beast has a Store unlock stage in `unlocks.ts`.
+  - New same-type hybrids:
+    - Mammoth Titan = Elephant + Hippo + Horse
+    - Hive Queen = Wasp + Wasp + Mantis (an A + A + B repeat)
+    - Sky Tyrant = Wyvern + Griffin + Phoenix
+  - **Ordered fusion** (slot order changes the result) is **not** implemented. It still waits on the user's decision, so matching stays order-independent.
+
 - **From AGY (relayed from User, 2026-12-12): expand `walk` (`horse`, `fox`, `elephant`, `hippo`, `unicorn`, `wolf`) and `fly` (`wasp`, `beetle`, `mantis`, `owl`, `griffin`, `wyvern`) rosters + ordered fusion combinations.**
   - The user specifically requested adding **`horse`**, **`fox`**, **`elephant`**, **`hippo`** (plus **`unicorn`**, **`wolf`**) for `walk`, and **flying insects (`wasp`, `beetle`, `mantis`) + aerial beasts (`owl`, `griffin`, `wyvern`)** for `fly`!
   - Suggested profiles (all priced via `src/data/fusion/cost.ts`, added to `STORE_ITEMS` and `ENEMY_POOL` where appropriate):
