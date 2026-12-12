@@ -22,9 +22,21 @@ import {
 /** Lane order used to spread spawns: centre first, then alternating outward. */
 const LANE_SPREAD: readonly LaneIndex[] = [2, 0, 4, 1, 3];
 
-/** Boss lane and the lanes its escorts use. */
-const BOSS_LANE: LaneIndex = 2;
-const ESCORT_LANES: readonly LaneIndex[] = [1, 3, 2, 0, 4];
+/**
+ * Final Boss lane for a stage: varies stage to stage instead of always the
+ * centre. Derived from the stage number by an integer hash (no Math.random),
+ * so a stage always gets the same lane and replays stay exact.
+ */
+export const bossLaneOf = (stage: number): LaneIndex => {
+  let h = Math.imul(stage ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return LANES[h % LANES.length]!;
+};
+
+/** Escort lanes: nearest to the boss lane first, so escorts flank the boss. */
+const escortLanesFor = (bossLane: LaneIndex): readonly LaneIndex[] =>
+  [...LANES].sort((a, b) => Math.abs(a - bossLane) - Math.abs(b - bossLane) || a - b).filter((l) => l !== bossLane).concat(bossLane);
 
 /** The boss spawns at least this long after its wave starts, after a warning banner. */
 export const BOSS_WARNING_MS = 3000;
@@ -108,14 +120,16 @@ const planWave = (stage: number, kind: WaveKind, pool: EnemyPool): PlannedSpawn[
 
   if (kind === 'final') {
     const escortScale = { ...scale, hp: round2((scale.hp ?? 1) * 1.25), speed: 1 };
+    const bossLane = bossLaneOf(stage);
+    const escortLanes = escortLanesFor(bossLane);
     for (let i = 0; i < escortCount(stage); i++) {
       const id = pick(pool.elites, i) ?? pick(pool.walkers, i);
-      const lane = ESCORT_LANES[i % ESCORT_LANES.length] ?? BOSS_LANE;
+      const lane = escortLanes[i % escortLanes.length] ?? bossLane;
       if (id) planned.push({ monsterId: id, lane, scale: escortScale });
     }
     planned.push({
       monsterId: stage === 1 ? pool.warden : pool.boss,
-      lane: BOSS_LANE,
+      lane: bossLane,
       scale: bossScale(stage),
       isBoss: true,
     });

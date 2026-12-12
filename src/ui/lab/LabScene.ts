@@ -296,8 +296,8 @@ export class LabScene extends Phaser.Scene {
     const after = hybridTier(this.profile, recipe.result);
     this.message =
       before === 0
-        ? `${this.nameOf(recipe.result)} unlocked! It joins your battle deck.`
-        : `${this.nameOf(recipe.result)} upgraded to ★${after}!`;
+        ? `3 beasts fused into ${this.nameOf(recipe.result)}! It joins your battle deck.`
+        : `3 beasts fused: ${this.nameOf(recipe.result)} upgraded to ★${after}!`;
     this.picks = [];
     this.busy = true;
     this.refresh();
@@ -330,11 +330,17 @@ export class LabScene extends Phaser.Scene {
   }
 
   private drawBeasts(): void {
-    // 10 beasts: 2 columns × 5 rows of compact cards. Full stats are in the hover sheet.
-    // Beasts you own come first, then the rest; 10 per page.
-    const order = [...BASE_MONSTERS].sort(
+    // 10 cards per page: 2 columns × 5 rows. Full stats are in the hover sheet.
+    // Fused hybrids come first (fusion turns 3 beasts into 1 hybrid, so it must
+    // show up here), then base beasts you own, then the rest.
+    const hybrids = Object.entries(this.profile.hybrids)
+      .filter(([id, tier]) => tier > 0 && this.def(id))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([id]) => this.def(id)!);
+    const bases = [...BASE_MONSTERS].sort(
       (a, b) => Number(ownedCount(this.profile, b.id) > 0) - Number(ownedCount(this.profile, a.id) > 0) || a.cost - b.cost,
     );
+    const order: MonsterDef[] = [...hybrids, ...bases];
     const pages = pageCount(order.length, 10);
     this.beastPage = Math.min(this.beastPage, pages - 1);
     addPager(this, 340, 120, this.beastPage, pages, (p) => {
@@ -346,6 +352,10 @@ export class LabScene extends Phaser.Scene {
       const row = Math.floor(i / 2);
       const x = 46 + col * 190;
       const y = 140 + row * 108;
+      if (m.type === 'Hybrid') {
+        this.drawHybridCard(m, x, y);
+        return;
+      }
       const have = this.available(m.id);
 
       // Shared card design (battle deck, Store, Lab); the count is the footer.
@@ -471,6 +481,26 @@ export class LabScene extends Phaser.Scene {
   }
 
   /** Full stat sheet for one monster, shown while hovering its card. */
+  /** A fused hybrid you own: shown with its tier; it fights in your deck and is not a fusion ingredient. */
+  private drawHybridCard(m: MonsterDef, x: number, y: number): void {
+    const tier = hybridTier(this.profile, m.id);
+    const view = addMonsterCard(this, x + 87, y + 50, 174, 100, m, {
+      footer: `★${tier} · in your deck`,
+      footerColor: C.good,
+    });
+    view.setReady(true);
+    this.dynamic.add(view.container);
+    const card = view.bg;
+    card.setInteractive({ useHandCursor: false });
+    card.on('pointerover', () => this.showTip(m, 440, y - 10, tier));
+    card.on('pointerout', () => this.hideTip());
+    card.on('pointerdown', () =>
+      showErrorPopupCard(this, `${m.name} is ready`, 'Hybrids fight in your battle deck. Fuse its recipe again to upgrade it.', {
+        tag: 'HYBRID',
+      }),
+    );
+  }
+
   private showTip(def: MonsterDef, x: number, y: number, tier = 1): void {
     this.hideTip();
     const st = monsterStats(scaleForTier(def, tier));

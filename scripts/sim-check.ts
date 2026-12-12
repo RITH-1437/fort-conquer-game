@@ -9,7 +9,7 @@ import { createBattleSession } from '../src/core/battle/session.ts';
 import { spawnUnit } from '../src/core/battle/simulation.ts';
 import { hashBattleState, runReplay } from '../src/core/replay/replay.ts';
 import { createStageSession, stageTickHook } from '../src/core/waves/runner.ts';
-import { bossScale, buildStageDef, lanesCovered, stageScale } from '../src/core/waves/stages.ts';
+import { bossLaneOf, bossScale, buildStageDef, lanesCovered, stageScale } from '../src/core/waves/stages.ts';
 import { MAX_STAGE, WORLDS, stageInWorld, stageLabel, worldOf } from '../src/core/waves/worlds.ts';
 import { isBossStage, type BattleConfig, type BattleEvent, type EnemyPool, type MonsterCatalog, type MonsterDef } from '../src/core/types.ts';
 
@@ -236,6 +236,10 @@ const pool: EnemyPool = { walkers: ['dog'], fliers: ['falcon'], elites: ['lion']
   check('waves escalate in size (Easy < Medium < Hard to Break)', n! < m! && m! < f!, `${n}/${m}/${f}`);
   const bossIn = (stage: number) => buildStageDef(stage, pool).waves[2]!.spawns.filter((s) => s.isBoss).length;
   check('every stage has a Final Boss in Wave 3', bossIn(1) === 1 && bossIn(5) === 1 && bossIn(7) === 1);
+  const bossLane = (stage: number) => buildStageDef(stage, pool).waves[2]!.spawns.find((s) => s.isBoss)!.lane;
+  const bossLanes = Array.from({ length: 100 }, (_, i) => bossLane(i + 1));
+  check('Final Boss lane varies by stage (all 5 lanes used, not always mid)', new Set(bossLanes).size === 5, bossLanes.slice(0, 10).join(','));
+  check('Final Boss lane is deterministic per stage', bossLanes.every((l, i) => l === bossLaneOf(i + 1) && l === bossLane(i + 1)));
   const hp = (stage: number) => bossScale(stage).hp ?? 1;
   const ratio = (stage: number) => Number(((bossScale(stage).hp ?? 1) / (stageScale(stage, 'final').hp ?? 1)).toFixed(2));
   const allInRange = Array.from({ length: MAX_STAGE }, (_, i) => ratio(i + 1)).every((r) => r >= 5 && r <= 10.05);
