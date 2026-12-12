@@ -105,6 +105,23 @@ const MOVEMENT_OF: Readonly<Record<MonsterId, Movement>> = Object.fromEntries(BA
 /** Movement of a base beast (undefined for unknown ids). */
 export const movementOf = (id: MonsterId): Movement | undefined => MOVEMENT_OF[id];
 
+/** Ground beasts that walk upright on two legs (apes, birds-of-prey on foot, etc.). */
+const TWO_FOOT_IDS: ReadonlySet<MonsterId> = new Set(['gorilla']);
+
+export type Locomotion = 'two_foot' | 'four_foot' | 'fly';
+
+/**
+ * Display locomotion: fliers are `fly`; walkers are `two_foot` (upright) or
+ * `four_foot` (quadruped). Two-foot and four-foot are both ground walkers, so
+ * they fuse together freely; neither may fuse with a flier.
+ */
+export const locomotionOf = (id: MonsterId): Locomotion | undefined => {
+  const m = movementOf(id);
+  if (m === undefined) return undefined;
+  if (m === 'fly') return 'fly';
+  return TWO_FOOT_IDS.has(id) ? 'two_foot' : 'four_foot';
+};
+
 /** True when the beasts are not all the same type (walk + fly mixed). */
 export const mixesMovement = (ids: readonly MonsterId[]): boolean =>
   new Set(ids.map((id) => movementOf(id))).size > 1;
