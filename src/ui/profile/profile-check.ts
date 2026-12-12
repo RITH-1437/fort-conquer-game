@@ -139,6 +139,14 @@ ok('a hybrid takes 1 storage slot (3 → 1)', P.totalOwnedBeasts(trio) === 3 && 
 ok('walk + walk + walk is one type', !P.mixesMovement(['tiger', 'lion', 'dog']));
 ok('fly + fly + fly is one type', !P.mixesMovement(['dragon', 'falcon', 'angel']));
 ok('walk + fly is mixed', P.mixesMovement(['falcon', 'angel', 'dog']));
+// Locomotion rule: two-foot + four-foot (both ground walkers) fuse together; neither fuses with fly.
+ok('Gorilla is two-foot, Tiger is four-foot, Falcon is fly', P.locomotionOf('gorilla') === 'two_foot' && P.locomotionOf('tiger') === 'four_foot' && P.locomotionOf('falcon') === 'fly');
+ok('two-foot + four-foot + four-foot can fuse (Gorilla + Boar + Tiger)', !P.mixesMovement(['gorilla', 'boar', 'tiger']));
+ok('two-foot + four-foot with a flier is blocked', P.mixesMovement(['gorilla', 'tiger', 'falcon']) && P.mixesMovement(['dog', 'gorilla', 'bat']));
+const titan = FUSION_RECIPES.find((r: FusionRecipe) => r.result === 'titanBrute')!;
+ok('Titan Brute recipe mixes two-foot + four-foot and is allowed', P.fuseBlock(P.addBeasts(fresh, { gorilla: 1, boar: 1, tiger: 1 }), titan) === null);
+const flyMix: FusionRecipe = { ...titan, id: 'flyMix', ingredients: ['gorilla', 'tiger', 'falcon'] };
+ok('two-foot + four-foot + fly recipe is blocked', P.fuseBlock(P.addBeasts(fresh, { gorilla: 1, tiger: 1, falcon: 1 }), flyMix) === 'mixed-movement');
 const mixed: FusionRecipe = { ...apex, ingredients: ['tiger', 'falcon', 'dog'] };
 const stocked = P.addBeasts(fresh, { tiger: 3, falcon: 3, dog: 2 });
 ok('mixed walk + fly recipe is blocked', P.fuseBlock(stocked, mixed) === 'mixed-movement');

@@ -15,6 +15,7 @@ export type AudioCue =
   | 'summonWalk'
   | 'summonFly'
   | 'attack'
+  | 'heroArrow'
   | 'unitDied'
   | 'fortDamaged'
   | 'fortSiege'
@@ -109,6 +110,17 @@ export const mapBattleEventToAudio = (
           side: attacker?.side,
           lane: attacker?.lane,
           element: def?.element,
+          damage: event.damage,
+        },
+      };
+    }
+    case 'heroAttack': {
+      return {
+        cue: 'heroArrow',
+        context: {
+          side: 'player',
+          lane: event.lane,
+          element: 'wind',
           damage: event.damage,
         },
       };

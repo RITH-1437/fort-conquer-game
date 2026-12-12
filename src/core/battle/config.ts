@@ -15,6 +15,12 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
   unitCapPerLane: 6,
   unitCapTotal: 20,
   damageVariance: 0.1,
+  defenderHero: {
+    range: 0.26,
+    damage: 8,
+    intervalMs: 900,
+    targets: ['ground', 'air'],
+  },
 };
 
 /** Distance at which an enemy ground unit physically blocks a walk unit. */

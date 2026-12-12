@@ -111,6 +111,62 @@ export class BattleVfx {
   }
 
   /**
+   * Glowing feathered arrow shot by the Player Tower Defender Hero to a nearby threat.
+   */
+  playHeroArrow(fromX: number, fromY: number, toX: number, toY: number): void {
+    const angle = Math.atan2(toY - fromY, toX - fromX);
+
+    // Crisp wind-and-gold trajectory streak fading behind the arrow.
+    const streak = this.scene.add.graphics().setDepth(231);
+    streak.lineStyle(2.5, 0x7dd3fc, 0.65);
+    streak.lineBetween(fromX, fromY, toX, toY);
+    this.scene.tweens.add({
+      targets: streak,
+      alpha: 0,
+      duration: 190,
+      ease: 'Quad.easeOut',
+      onComplete: () => streak.destroy(),
+    });
+
+    // Detailed feathered glowing arrow flying from bow tip to enemy.
+    const arrow = this.scene.add.graphics().setPosition(fromX, fromY).setRotation(angle).setDepth(236);
+    // Shaft
+    arrow.lineStyle(2.5, 0xf8fafc, 1);
+    arrow.lineBetween(-14, 0, 10, 0);
+    // Cyan fletching feathers
+    arrow.fillStyle(0x38bdf8, 0.95);
+    arrow.fillTriangle(-14, 0, -20, -4, -10, 0);
+    arrow.fillTriangle(-14, 0, -20, 4, -10, 0);
+    // Golden glowing arrowhead
+    arrow.fillStyle(0xfacc15, 1);
+    arrow.fillTriangle(15, 0, 6, -4.5, 6, 4.5);
+
+    this.scene.tweens.add({
+      targets: arrow,
+      x: toX,
+      y: toY,
+      duration: 135,
+      ease: 'Linear',
+      onComplete: () => {
+        arrow.destroy();
+        // Crisp cyan-gold arrow impact burst.
+        const pop = this.scene.add
+          .circle(toX, toY, 6, 0x38bdf8, 0.55)
+          .setStrokeStyle(2, 0xfef08a, 0.95)
+          .setDepth(237);
+        this.scene.tweens.add({
+          targets: pop,
+          scale: 2.2,
+          alpha: 0,
+          duration: 170,
+          ease: 'Quad.easeOut',
+          onComplete: () => pop.destroy(),
+        });
+      },
+    });
+  }
+
+  /**
    * Elemental ranged projectile fired from attacker to target when the
    * attack spans ranged distance (`|toX - fromX| > 36`).
    */

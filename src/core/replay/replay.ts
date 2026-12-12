@@ -77,6 +77,7 @@ export const hashBattleState = (state: BattleState): string => {
     state.economy,
     state.forts,
     state.cardReadyAtMs,
+    state.defenderHero,
     state.units,
   ]);
   let hash = 0x811c9dc5;

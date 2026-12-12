@@ -55,6 +55,7 @@ export const createBattle = (config: BattleConfig): BattleState => ({
   economy: { points: config.startingPoints, generatorLevel: config.startingGeneratorLevel ?? 1 },
   cardReadyAtMs: {},
   waves: null,
+  defenderHero: { nextAttackAtMs: 0, targetUid: null, shotsFired: 0 },
   outcome: 'ongoing',
 });
 
@@ -243,6 +244,44 @@ const hasBreached = (unit: UnitState): boolean =>
   unit.side === 'player' ? unit.position >= 1 : unit.position <= 0;
 
 /**
+ * Player Tower Defender Hero: fires short-range arrows at the closest enemy
+ * threatening the Player Fort (`position <= range`) across all 5 lanes.
+ */
+const updateDefenderHero = (state: BattleState, events: BattleEvent[]): void => {
+  const cfg = state.config.defenderHero;
+  if (!cfg || cfg.range <= 0 || cfg.damage <= 0) {
+    state.defenderHero.targetUid = null;
+    return;
+  }
+
+  let closest: UnitState | null = null;
+  for (const unit of state.units) {
+    if (unit.side !== 'enemy' || unit.hp <= 0) continue;
+    if (unit.position > cfg.range) continue;
+    if (!cfg.targets.includes(unit.layer)) continue;
+    if (
+      closest === null ||
+      unit.position < closest.position ||
+      (unit.position === closest.position && unit.uid < closest.uid)
+    ) {
+      closest = unit;
+    }
+  }
+
+  state.defenderHero.targetUid = closest?.uid ?? null;
+  if (!closest || state.timeMs < state.defenderHero.nextAttackAtMs) return;
+
+  const damage = rollDamage(state, cfg.damage);
+  closest.hp = Math.max(0, closest.hp - damage);
+  state.defenderHero.nextAttackAtMs = state.timeMs + cfg.intervalMs;
+  state.defenderHero.shotsFired += 1;
+  events.push({ type: 'heroAttack', target: closest.uid, lane: closest.lane, damage });
+  if (closest.hp === 0) {
+    events.push({ type: 'unitDied', uid: closest.uid, side: closest.side, lane: closest.lane });
+  }
+};
+
+/**
  * Advances the battle by one tick. `actions` are the player's inputs for
  * this tick. Returns the events produced, in order.
  */
@@ -264,6 +303,9 @@ export const stepBattle = (
   for (const unit of state.units) {
     if (unit.hp > 0) updateUnit(state, catalog, unit, events);
   }
+
+  // Player Tower Defender Hero shoots short-range arrows at nearby enemy threats.
+  updateDefenderHero(state, events);
 
   // Units arriving at a fort line deal their breach hit once, then stay and siege.
   for (const unit of state.units) {
