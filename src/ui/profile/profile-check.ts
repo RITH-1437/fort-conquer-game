@@ -192,5 +192,35 @@ P.saveProfile(fresh, { skipSync: true });
 P.setProfileSyncListener(null);
 ok('saveProfile triggers sync listener unless skipSync is true', syncedCount === 1);
 
+// Hero Archer Hunter-Rank progression: E → D → C → B → A → S → SS → National → Monarch.
+ok(
+  'new profile starts with E-Rank Hero Archer',
+  fresh.heroLevel === 1 && P.heroRankOf(fresh).id === 'E' && P.HERO_RANKS.length === 9,
+);
+ok('Hero Archer upgrade needs coins', P.heroBlock(fresh) === 'coins' && P.buyHeroUpgrade(fresh) === fresh);
+let h = { ...fresh, coins: 10_000 };
+const seenRanks: string[] = [P.heroRankOf(h).id];
+for (let i = 0; i < 12; i++) {
+  const next = P.buyHeroUpgrade(h);
+  if (next !== h) {
+    h = next;
+    seenRanks.push(P.heroRankOf(h).id);
+  }
+}
+ok(
+  'Hero Archer ascends E → D → C → B → A → S → SS → National → Monarch and caps at Monarch',
+  seenRanks.join(',') === 'E,D,C,B,A,S,SS,National,Monarch' &&
+    h.heroLevel === P.MAX_HERO_LEVEL &&
+    P.heroBlock(h) === 'max' &&
+    P.buyHeroUpgrade(h) === h,
+  seenRanks.join(','),
+);
+const eCfg = P.heroConfigFor(1);
+const mCfg = P.heroConfigFor(P.MAX_HERO_LEVEL);
+ok(
+  'Monarch Hero Archer is strictly stronger, faster, and longer-ranged than E-Rank',
+  mCfg.damage > eCfg.damage && mCfg.intervalMs < eCfg.intervalMs && mCfg.range > eCfg.range,
+);
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);

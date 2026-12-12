@@ -28,6 +28,7 @@ import {
   FortView,
   inferFortLevelFromHp,
   preloadFortSprites,
+  preloadHeroSprites,
   preloadMonsterSprites,
   registerMonsterSpriteAnims,
   UnitView,
@@ -53,6 +54,8 @@ export interface BattleSceneData {
   readonly deck?: readonly MonsterId[];
   /** Player fort tower level (1..10); inferred from `playerFortHp` if omitted. */
   readonly playerFortLevel?: number;
+  /** Defender Hero Archer rank level (1..9, E → Monarch). */
+  readonly playerHeroLevel?: number;
   /** Enemy fort tower level (1..10); defaults to the stage's world index (1..10). */
   readonly enemyFortLevel?: number;
   readonly fusionRecipes?: readonly FusionRecipe[];
@@ -102,6 +105,7 @@ export class BattleScene extends Phaser.Scene {
   private resolveEnemyPool?: (stage: number) => EnemyPool;
   private deck: readonly MonsterId[] = DEFAULT_PLAYER_DECK;
   private playerFortLevel = 1;
+  private playerHeroLevel = 1;
   private enemyFortLevel = 1;
   private fusionRecipes: readonly FusionRecipe[] = FUSION_RECIPES;
   private disableBattleUi = false;
@@ -156,6 +160,7 @@ export class BattleScene extends Phaser.Scene {
       data?.playerFortLevel ??
         inferFortLevelFromHp(this.session.state.forts.player.maxHp, FORT_HP_BY_LEVEL),
     );
+    this.playerHeroLevel = data?.playerHeroLevel ?? 1;
     this.enemyFortLevel = clampFortArtLevel(
       data?.enemyFortLevel ?? worldOf(this.stageNumber).index,
     );
@@ -207,6 +212,7 @@ export class BattleScene extends Phaser.Scene {
       enemyPoolForStage: this.resolveEnemyPool,
       deck: this.deck,
       playerFortLevel: this.playerFortLevel,
+      playerHeroLevel: this.playerHeroLevel,
       enemyFortLevel: nextWorldLevel,
       fusionRecipes: this.fusionRecipes,
       audio: this.ownsAudio ? undefined : this.audio,
@@ -234,6 +240,7 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     preloadMonsterSprites(this);
     preloadFortSprites(this, this.playerFortLevel, this.enemyFortLevel);
+    preloadHeroSprites(this);
     preloadStageBackground(this, this.stageNumber);
   }
 
@@ -402,24 +409,25 @@ export class BattleScene extends Phaser.Scene {
     // Player Tower Defender Hero: illustrated archer standing guard atop the Player Fort.
     const heroCfg = this.config.defenderHero;
     if (heroCfg && heroCfg.range > 0) {
-      this.defenderHero = new DefenderHeroView(this, FORT_LEFT_X + 10, 206);
+      this.defenderHero = new DefenderHeroView(this, FORT_LEFT_X + 10, 206, this.playerHeroLevel);
+      const heroRank = this.defenderHero.getRank();
 
       // Subtle dashed short-range arrow defense line so players see the Hero's coverage zone.
       const rangeX = this.laneX(heroCfg.range);
       const guide = this.add.graphics().setDepth(4);
-      guide.lineStyle(1.5, 0x38bdf8, 0.24);
+      guide.lineStyle(1.5, heroRank.auraHex, 0.28);
       for (let y = BOARD_TOP_Y + 8; y < BOARD_BOTTOM_Y - 12; y += 16) {
         guide.lineBetween(rangeX, y, rangeX, Math.min(BOARD_BOTTOM_Y - 8, y + 8));
       }
       this.add
-        .text(rangeX, BOARD_BOTTOM_Y - 8, 'HERO ARROW RANGE', {
+        .text(rangeX, BOARD_BOTTOM_Y - 8, `${heroRank.badge} ARROW RANGE`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '9px',
           fontStyle: 'bold',
-          color: '#7dd3fc',
+          color: heroRank.color,
         })
         .setOrigin(0.5, 1)
-        .setAlpha(0.5)
+        .setAlpha(0.6)
         .setDepth(5);
     } else {
       this.defenderHero = null;
@@ -477,7 +485,7 @@ export class BattleScene extends Phaser.Scene {
             ? targetView.getImpactPosition()
             : { x: this.laneX(0.14), y: this.laneCenterY(event.lane) };
           this.defenderHero.playShoot(impact.x, impact.y);
-          this.vfx.playHeroArrow(bow.x, bow.y, impact.x, impact.y);
+          this.vfx.playHeroArrow(bow.x, bow.y, impact.x, impact.y, this.defenderHero.getRank().arrowHex);
         }
         break;
       }
