@@ -19,7 +19,10 @@ interface LaneSlot {
   readonly highlight: Phaser.GameObjects.Rectangle;
   readonly tabBg: Phaser.GameObjects.Rectangle;
   readonly tabLabel: Phaser.GameObjects.Text;
+  readonly countLabel: Phaser.GameObjects.Text;
   readonly chevron: Phaser.GameObjects.Text;
+  count: number;
+  cap: number;
 }
 
 const LANE_KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'] as const;
@@ -58,15 +61,15 @@ export class LanePicker {
         .setDepth(7)
         .setInteractive({ useHandCursor: true });
 
-      const tabX = layout.leftX + 18;
+      const tabX = layout.leftX + 20;
       const tabBg = scene.add
-        .rectangle(tabX, centerY, 28, 24, 0x0f172a, 0.9)
+        .rectangle(tabX, centerY, 36, 32, 0x0f172a, 0.92)
         .setStrokeStyle(1.5, 0x334155, 0.9)
         .setDepth(210)
         .setInteractive({ useHandCursor: true });
 
       const tabLabel = scene.add
-        .text(tabX, centerY, `${lane + 1}`, {
+        .text(tabX, centerY - 6, `${lane + 1}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: 'bold',
@@ -75,8 +78,18 @@ export class LanePicker {
         .setOrigin(0.5)
         .setDepth(211);
 
+      const countLabel = scene.add
+        .text(tabX, centerY + 8, '0/6', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color: '#64748b',
+        })
+        .setOrigin(0.5)
+        .setDepth(211);
+
       const chevron = scene.add
-        .text(tabX + 20, centerY, '▶', {
+        .text(tabX + 25, centerY, '▶', {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '11px',
           fontStyle: 'bold',
@@ -103,7 +116,7 @@ export class LanePicker {
       bindPointer(hitZone);
       bindPointer(tabBg);
 
-      this.slots.push({ lane, hitZone, highlight, tabBg, tabLabel, chevron });
+      this.slots.push({ lane, hitZone, highlight, tabBg, tabLabel, countLabel, chevron, count: 0, cap: 6 });
     }
 
     this.bindKeyboard();
@@ -118,6 +131,20 @@ export class LanePicker {
     this.selectedLane = lane;
     this.refresh();
     this.onSelect?.(lane);
+  }
+
+  /** Updates live per-lane player unit counts (`0/6` .. `FULL`) from read-only BattleState. */
+  syncCounts(countsByLane: readonly number[], laneCap: number): void {
+    let changed = false;
+    for (const slot of this.slots) {
+      const nextCount = countsByLane[slot.lane] ?? 0;
+      if (slot.count !== nextCount || slot.cap !== laneCap) {
+        slot.count = nextCount;
+        slot.cap = laneCap;
+        changed = true;
+      }
+    }
+    if (changed) this.refresh();
   }
 
   private bindKeyboard(): void {
@@ -135,11 +162,22 @@ export class LanePicker {
     for (const slot of this.slots) {
       const active = slot.lane === this.selectedLane;
       const hovered = slot.lane === this.hoveredLane;
-      slot.highlight.setFillStyle(0x38bdf8, active ? 0.12 : hovered ? 0.05 : 0);
-      slot.highlight.setStrokeStyle(1.5, 0x38bdf8, active ? 0.65 : hovered ? 0.28 : 0);
-      slot.tabBg.setFillStyle(active ? 0x0369a1 : hovered ? 0x1e293b : 0x0f172a, 0.95);
-      slot.tabBg.setStrokeStyle(1.5, active ? 0x7dd3fc : hovered ? 0x38bdf8 : 0x334155, 1);
-      slot.tabLabel.setColor(active ? '#f8fafc' : hovered ? '#bae6fd' : '#94a3b8');
+      const full = slot.cap > 0 && slot.count >= slot.cap;
+      const near = !full && slot.cap > 0 && slot.count >= slot.cap - 1;
+      slot.highlight.setFillStyle(full ? 0xf43f5e : 0x38bdf8, active ? 0.12 : hovered ? 0.05 : 0);
+      slot.highlight.setStrokeStyle(1.5, full ? 0xf43f5e : 0x38bdf8, active ? 0.65 : hovered ? 0.28 : 0);
+      slot.tabBg.setFillStyle(
+        full ? 0x7f1d1d : active ? 0x0369a1 : hovered ? 0x1e293b : 0x0f172a,
+        0.95,
+      );
+      slot.tabBg.setStrokeStyle(
+        1.5,
+        full ? 0xfb7185 : active ? 0x7dd3fc : hovered ? 0x38bdf8 : 0x334155,
+        1,
+      );
+      slot.tabLabel.setColor(full ? '#fecdd3' : active ? '#f8fafc' : hovered ? '#bae6fd' : '#94a3b8');
+      slot.countLabel.setText(full ? 'FULL' : `${slot.count}/${slot.cap}`);
+      slot.countLabel.setColor(full ? '#fde047' : near ? '#fbbf24' : active ? '#bae6fd' : '#64748b');
       slot.chevron.setVisible(active);
     }
   }
@@ -157,6 +195,7 @@ export class LanePicker {
       slot.highlight.destroy();
       slot.tabBg.destroy();
       slot.tabLabel.destroy();
+      slot.countLabel.destroy();
       slot.chevron.destroy();
     }
     this.slots.length = 0;

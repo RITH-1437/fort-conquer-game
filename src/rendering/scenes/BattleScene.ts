@@ -31,7 +31,7 @@ import {
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
-import { coinReward, FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
+import { coinReward, FORT_HP_BY_LEVEL, loadProfile, storageRoom } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -40,7 +40,7 @@ import {
   type FusionRevealHandle,
 } from '@rendering/vfx/index.ts';
 import { mountBattleUi, type BattleHudController } from '@ui/hud/index.ts';
-import { drawStageBackground, preloadWorldBackgrounds } from './worldBackground.ts';
+import { drawStageBackground, preloadStageBackground } from './worldBackground.ts';
 
 export interface BattleSceneData {
   readonly stage?: number;
@@ -227,7 +227,7 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     preloadMonsterSprites(this);
     preloadFortSprites(this, this.playerFortLevel, this.enemyFortLevel);
-    preloadWorldBackgrounds(this); // CC: world backgrounds, 10 stages per world
+    preloadStageBackground(this, this.stageNumber);
   }
 
   create(): void {
@@ -510,11 +510,22 @@ export class BattleScene extends Phaser.Scene {
 
   private syncUnits(deltaMs: number): void {
     const alive = new Set<number>();
+    // Spread units visually when multiple allies stack on the same fort/clash spot (pure display offset).
+    const stackBuckets = new Map<string, number>();
 
     for (const unit of this.session.state.units) {
       alive.add(unit.uid);
-      const x = this.laneX(unit.position);
-      const floorY = this.laneFloorY(unit.lane);
+      const bucketPos = Math.round(unit.position * 25);
+      const stackKey = `${unit.side}:${unit.lane}:${unit.layer}:${bucketPos}`;
+      const stackIdx = stackBuckets.get(stackKey) ?? 0;
+      stackBuckets.set(stackKey, stackIdx + 1);
+
+      const spreadDir = unit.side === 'player' ? -1 : 1;
+      const spreadX = stackIdx === 0 ? 0 : spreadDir * ((stackIdx % 4) * 11 + Math.floor(stackIdx / 4) * 6);
+      const spreadY = stackIdx === 0 ? 0 : (stackIdx % 2 === 1 ? -1 : 1) * Math.min(12, Math.ceil(stackIdx / 2) * 5);
+
+      const x = this.laneX(unit.position) + spreadX;
+      const floorY = this.laneFloorY(unit.lane) + spreadY;
 
       let view = this.unitViews.get(unit.uid);
       if (!view) {
@@ -616,23 +627,22 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const coins = coinReward(this.stageNumber, victory);
+    const hasStorageRoom = storageRoom(loadProfile()) > 0;
+    const rewardLine = !hasStorageRoom
+      ? `+${coins} COINS  ·  STORAGE FULL (BEAST NOT KEPT)`
+      : victory
+        ? `+${coins} COINS  ·  +BEAST COPIES EARNED`
+        : `+${coins} COINS  ·  +1 BEAST COPY (CONSOLATION)`;
     const rewardPill = this.add
-      .rectangle(0, 4, 344, 28, victory ? 0x133829 : 0x2a141d, 0.92)
-      .setStrokeStyle(1, victory ? 0xfcd34d : 0xfb7185, 0.7);
+      .rectangle(0, 4, 376, 28, !hasStorageRoom ? 0x2c1f0e : victory ? 0x133829 : 0x2a141d, 0.92)
+      .setStrokeStyle(1, !hasStorageRoom ? 0xf59e0b : victory ? 0xfcd34d : 0xfb7185, 0.75);
     const rewardTxt = this.add
-      .text(
-        0,
-        4,
-        victory
-          ? `+${coins} COINS  ·  +BEAST COPIES EARNED`
-          : `+${coins} COINS  ·  +1 BEAST COPY (CONSOLATION)`,
-        {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '12px',
-          fontStyle: 'bold',
-          color: victory ? '#fde047' : '#fda4af',
-        },
-      )
+      .text(0, 4, rewardLine, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: !hasStorageRoom ? '#fcd34d' : victory ? '#fde047' : '#fda4af',
+      })
       .setOrigin(0.5);
 
     const items: Phaser.GameObjects.GameObject[] = [outerGlow, panel, accentStrip, heading, sub, rewardPill, rewardTxt];

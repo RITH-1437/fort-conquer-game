@@ -1,19 +1,69 @@
 import type Phaser from 'phaser';
 import { WORLDS, worldOf, type WorldDef } from '@core/waves/worlds.ts';
+import { loadProfile, nextStage } from '@ui/profile/profile.ts';
 
 /**
- * World backgrounds (added by CC at the user's request): each of the 10
- * worlds has a battlefield image in public/assets/backgrounds/<id>-wave.png.
- * Stages 1-10 use world 1, 11-20 world 2, and so on.
+ * World backgrounds: each of the 10 worlds has a battlefield image in
+ * `public/assets/backgrounds/<id>-wave.png` (stages 1-10 = world 1, etc.).
+ *
+ * Performance: to avoid downloading all 10 world images (~4.3 MB) on a new
+ * player's first visit, `preloadWorldBackgrounds` loads only unlocked worlds
+ * by default, `preloadStageBackground` loads only the active battle's world,
+ * and `loadWorldBackgroundAsync` lazily fetches a world on demand.
  */
 
 export const worldBackgroundKey = (world: WorldDef): string => `bg-world-${world.id}`;
 
-/** Queue every world background in a scene's preload(); already-loaded ones are skipped. */
-export const preloadWorldBackgrounds = (scene: Phaser.Scene): void => {
+const worldBackgroundUrl = (world: WorldDef): string => `/assets/backgrounds/${world.id}-wave.png`;
+
+/** Queue one world's background in a scene's `preload()`. */
+export const preloadWorldBackground = (scene: Phaser.Scene, world: WorldDef): void => {
+  const key = worldBackgroundKey(world);
+  if (!scene.textures.exists(key)) {
+    scene.load.image(key, worldBackgroundUrl(world));
+  }
+};
+
+/** Queue only the active stage's world background in `BattleScene.preload()`. */
+export const preloadStageBackground = (scene: Phaser.Scene, stage: number): void => {
+  preloadWorldBackground(scene, worldOf(stage));
+};
+
+/**
+ * Queue unlocked world backgrounds in a scene's `preload()`.
+ * Defaults to the player's current unlocked progress (1 image on first visit
+ * instead of all 10). Pass `loadAll = true` only when all 10 thumbnails are needed.
+ */
+export const preloadWorldBackgrounds = (scene: Phaser.Scene, loadAll = false): void => {
+  if (loadAll) {
+    for (const world of WORLDS) preloadWorldBackground(scene, world);
+    return;
+  }
+  const maxUnlocked = nextStage(loadProfile());
   for (const world of WORLDS) {
-    const key = worldBackgroundKey(world);
-    if (!scene.textures.exists(key)) scene.load.image(key, `/assets/backgrounds/${world.id}-wave.png`);
+    if (world.firstStage <= maxUnlocked) {
+      preloadWorldBackground(scene, world);
+    }
+  }
+};
+
+/**
+ * Lazily loads a world background at runtime (outside `preload()`) and invokes
+ * `onLoaded` once ready so scenes like Stage Select can fetch higher worlds on demand.
+ */
+export const loadWorldBackgroundAsync = (
+  scene: Phaser.Scene,
+  world: WorldDef,
+  onLoaded: () => void,
+): void => {
+  const key = worldBackgroundKey(world);
+  if (scene.textures.exists(key)) return;
+  scene.load.image(key, worldBackgroundUrl(world));
+  scene.load.once(`filecomplete-image-${key}`, () => {
+    if (scene.sys.isActive()) onLoaded();
+  });
+  if (!scene.load.isLoading()) {
+    scene.load.start();
   }
 };
 

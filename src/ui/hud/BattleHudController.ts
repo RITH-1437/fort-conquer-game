@@ -129,6 +129,14 @@ export class BattleHudController {
 
   sync(): void {
     this.hud.sync();
+    const { state } = this.host.getSession();
+    const counts = [0, 0, 0, 0, 0];
+    for (const u of state.units) {
+      if (u.side === 'player') {
+        counts[u.lane] = (counts[u.lane] ?? 0) + 1;
+      }
+    }
+    this.lanePicker.syncCounts(counts, state.config.unitCapPerLane);
     this.deckBar.sync();
   }
 
