@@ -72,6 +72,12 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     displayHeight: 40,
     offsetY: -2,
   },
+  fox: {
+    kind: 'image',
+    path: '/assets/monsters/fox.png',
+    displayHeight: 44,
+    offsetY: -4,
+  },
   boar: {
     kind: 'image',
     path: '/assets/monsters/boar.png',
@@ -120,11 +126,41 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     displayHeight: 60,
     offsetY: -10,
   },
+  elephant: {
+    kind: 'image',
+    path: '/assets/monsters/elephant.png',
+    displayHeight: 68,
+    offsetY: -14,
+  },
   bat: {
     kind: 'image',
     path: '/assets/monsters/bat.png',
     displayHeight: 46,
     offsetY: -2,
+  },
+  wasp: {
+    kind: 'image',
+    path: '/assets/monsters/wasp.png',
+    displayHeight: 44,
+    offsetY: -2,
+  },
+  beetle: {
+    kind: 'image',
+    path: '/assets/monsters/beetle.png',
+    displayHeight: 50,
+    offsetY: -2,
+  },
+  owl: {
+    kind: 'image',
+    path: '/assets/monsters/owl.png',
+    displayHeight: 52,
+    offsetY: -2,
+  },
+  mantis: {
+    kind: 'image',
+    path: '/assets/monsters/mantis.png',
+    displayHeight: 54,
+    offsetY: -3,
   },
   falcon: {
     kind: 'image',
@@ -135,6 +171,12 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
   angel: {
     kind: 'image',
     path: '/assets/monsters/angel.png',
+    displayHeight: 64,
+    offsetY: -4,
+  },
+  griffin: {
+    kind: 'image',
+    path: '/assets/monsters/griffin.png',
     displayHeight: 64,
     offsetY: -4,
   },
@@ -149,6 +191,12 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     path: '/assets/monsters/dragon.png',
     displayHeight: 74,
     offsetY: -4,
+  },
+  wyvern: {
+    kind: 'image',
+    path: '/assets/monsters/wyvern.png',
+    displayHeight: 74,
+    offsetY: -5,
   },
   // Monster Lab hybrids
   apexChimera: {
@@ -186,6 +234,24 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     path: '/assets/monsters/stormPhoenix.png',
     displayHeight: 74,
     offsetY: -5,
+  },
+  mammothTitan: {
+    kind: 'image',
+    path: '/assets/monsters/mammothTitan.png',
+    displayHeight: 78,
+    offsetY: -18,
+  },
+  hiveQueen: {
+    kind: 'image',
+    path: '/assets/monsters/hiveQueen.png',
+    displayHeight: 68,
+    offsetY: -4,
+  },
+  skyTyrant: {
+    kind: 'image',
+    path: '/assets/monsters/skyTyrant.png',
+    displayHeight: 82,
+    offsetY: -6,
   },
 };
 
