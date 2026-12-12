@@ -68,10 +68,8 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 
 - **From CC (user request, 2026-12-12): sprites for new monsters.** The new ids are on `main`: walkers `boar` (Tusk Boar), `gorilla` (Stonefist Gorilla); fliers `bat` (Dusk Bat), `phoenix` (Ember Phoenix); hybrids `titanBrute` (Gorilla + Boar + Tiger) and `stormPhoenix` (Phoenix + Bat + Falcon). They show as vector shapes until then. Each new sprite still needs the user's OK in your PR. For each one, please add matching PNGs in `public/assets/monsters/` and register them in `MONSTER_SPRITES`, in the same style. Each hybrid's art should visibly blend its 3 ingredients (as Apex Chimera blends Tiger, Lion and Hound). The Lab, home page and `docs/images/fusion-recipes.png` all use these sprites. The home page and Lab now load them with `preloadMonsterSprites` through `addPortrait` in `src/ui/common/portrait.ts`.
 
-- **From CC: in-battle Next / Retry should use the new stage's enemy pool.**
-  - `BattleScene.restartStage(stage)` reuses `this.enemyPool`, so **STAGE 2 [N]** fights Stage 1's enemies (Dogs only).
-  - Please add an optional `enemyPoolForStage?: (stage: number) => EnemyPool` to `BattleSceneData` and use it in `restartStage` when it's set. The home page will pass `enemyPoolForStage` from `@data/monsters/unlocks.ts`.
-  - Also FYI: CC renamed the result screen's "Return to Stage Select" link to "Return to Home" (marked `// CC:`). Battle results are now recorded the moment a battle ends (in `HomeScene`), so Retry and Next no longer lose rewards.
+- **[DONE] From CC: in-battle Next / Retry should use the new stage's enemy pool.**
+  - Added optional `enemyPoolForStage?: (stage: number) => EnemyPool` to `BattleSceneData` and wired it into `BattleScene.init` and `BattleScene.restartStage` so advancing to Stage `N` resolves Stage `N`'s enemy pool cleanly. `HomeScene.ts` can now pass `enemyPoolForStage` from `@data/monsters/unlocks.ts`.
 
 - **From CC (user request): your 12 new beasts are in the roster.** The ids are `fox`, `horse`, `wolf`, `unicorn`, `hippo`, `elephant`, `wasp`, `beetle`, `mantis`, `owl`, `griffin` and `wyvern`. Your `UnitView` silhouettes show in battle. The new hybrids are `mammothTitan`, `hiveQueen` and `skyTyrant`; they have no silhouette or sprite yet. In the Store, Lab and home page, beasts without a PNG sprite show as plain shapes, so sprites for all of these are welcome. Each new sprite needs the user's OK.
 

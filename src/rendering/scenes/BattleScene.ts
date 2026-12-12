@@ -42,6 +42,8 @@ export interface BattleSceneData {
   readonly config?: BattleConfig;
   readonly catalog?: MonsterCatalog;
   readonly enemyPool?: EnemyPool;
+  /** Optional stage-aware enemy pool resolver used when restarting or advancing to the next stage. */
+  readonly enemyPoolForStage?: (stage: number) => EnemyPool;
   readonly deck?: readonly MonsterId[];
   readonly fusionRecipes?: readonly FusionRecipe[];
   readonly session?: BattleSession;
@@ -87,6 +89,7 @@ export class BattleScene extends Phaser.Scene {
   private config: BattleConfig = DEFAULT_BATTLE_CONFIG;
   private catalog: MonsterCatalog = MONSTER_CATALOG;
   private enemyPool: EnemyPool = ENEMY_POOL;
+  private resolveEnemyPool?: (stage: number) => EnemyPool;
   private deck: readonly MonsterId[] = DEFAULT_PLAYER_DECK;
   private fusionRecipes: readonly FusionRecipe[] = FUSION_RECIPES;
   private disableBattleUi = false;
@@ -110,7 +113,8 @@ export class BattleScene extends Phaser.Scene {
     this.stageNumber = data?.stage ?? 1;
     this.config = data?.config ?? DEFAULT_BATTLE_CONFIG;
     this.catalog = data?.catalog ?? MONSTER_CATALOG;
-    this.enemyPool = data?.enemyPool ?? ENEMY_POOL;
+    this.resolveEnemyPool = data?.enemyPoolForStage;
+    this.enemyPool = data?.enemyPool ?? this.resolveEnemyPool?.(this.stageNumber) ?? ENEMY_POOL;
     this.deck = data?.deck ?? DEFAULT_PLAYER_DECK;
     this.fusionRecipes = data?.fusionRecipes ?? FUSION_RECIPES;
     this.disableBattleUi = data?.disableBattleUi ?? false;
@@ -168,11 +172,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   restartStage(stage: number): void {
+    const nextPool = this.resolveEnemyPool ? this.resolveEnemyPool(stage) : this.enemyPool;
     this.scene.restart({
       stage,
       config: this.config,
       catalog: this.catalog,
-      enemyPool: this.enemyPool,
+      enemyPool: nextPool,
+      enemyPoolForStage: this.resolveEnemyPool,
       deck: this.deck,
       fusionRecipes: this.fusionRecipes,
       audio: this.ownsAudio ? undefined : this.audio,
@@ -545,16 +551,22 @@ export class BattleScene extends Phaser.Scene {
 
   private showOutcomeOverlay(victory: boolean): void {
     const { width, height } = this.scale;
+    const backdrop = this.add.rectangle(width / 2, height / 2, width, height, 0x04070e, 0.56).setDepth(348);
+    void backdrop;
     const overlay = this.add.container(width / 2, height / 2 - 20).setDepth(350);
 
     const accent = victory ? '#4ade80' : '#fb7185';
     const accentHex = Phaser.Display.Color.HexStringToColor(accent).color;
+    const outerGlow = this.add
+      .rectangle(0, 0, 484, 212, accentHex, 0.16)
+      .setStrokeStyle(2.5, accentHex, 0.45);
     const panel = this.add
-      .rectangle(0, 0, 460, 188, victory ? 0x0b2e22 : 0x3b0d18, 0.96)
+      .rectangle(0, 0, 472, 200, victory ? 0x09241b : 0x2c0a13, 0.97)
       .setStrokeStyle(2.5, accentHex, 1);
+    const accentStrip = this.add.rectangle(0, -97, 468, 6, accentHex, 0.96);
 
     const heading = this.add
-      .text(0, -52, victory ? 'VICTORY!' : 'DEFEAT', {
+      .text(0, -54, victory ? 'VICTORY!' : 'DEFEAT', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '36px',
         fontStyle: 'bold',
@@ -565,7 +577,7 @@ export class BattleScene extends Phaser.Scene {
     const sub = this.add
       .text(
         0,
-        -8,
+        -10,
         victory
           ? `Stage ${this.stageNumber} cleared!`
           : `Player Fort fell on Stage ${this.stageNumber}.`,
@@ -577,50 +589,57 @@ export class BattleScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    const items: Phaser.GameObjects.GameObject[] = [panel, heading, sub];
+    const items: Phaser.GameObjects.GameObject[] = [outerGlow, panel, accentStrip, heading, sub];
 
     // Clickable Retry & Next Stage buttons for mouse-only playability (plus keyboard [Space] / [N]).
     const retryBtn = this.add
-      .rectangle(victory ? -86 : 0, 48, 146, 36, 0x1e293b)
+      .rectangle(victory ? -88 : 0, 44, 152, 38, 0x1e293b)
       .setStrokeStyle(1.5, 0x38bdf8, 0.9)
       .setInteractive({ useHandCursor: true });
     const retryTxt = this.add
-      .text(victory ? -86 : 0, 48, 'RETRY [Space]', {
+      .text(victory ? -88 : 0, 44, 'RETRY [Space]', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#e0f2fe',
       })
       .setOrigin(0.5);
+    retryBtn.on('pointerover', () => retryBtn.setFillStyle(0x283a52));
+    retryBtn.on('pointerout', () => retryBtn.setFillStyle(0x1e293b));
     retryBtn.on('pointerdown', () => this.restartStage(this.stageNumber));
     items.push(retryBtn, retryTxt);
 
     if (victory) {
       const nextBtn = this.add
-        .rectangle(86, 48, 152, 36, 0x065f46)
+        .rectangle(88, 44, 158, 38, 0x065f46)
         .setStrokeStyle(1.5, 0x4ade80, 0.95)
         .setInteractive({ useHandCursor: true });
       const nextTxt = this.add
-        .text(86, 48, `STAGE ${this.stageNumber + 1} [N]`, {
+        .text(88, 44, `STAGE ${this.stageNumber + 1} [N]`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: 'bold',
           color: '#ecfdf5',
         })
         .setOrigin(0.5);
+      nextBtn.on('pointerover', () => nextBtn.setFillStyle(0x047857));
+      nextBtn.on('pointerout', () => nextBtn.setFillStyle(0x065f46));
       nextBtn.on('pointerdown', () => this.restartStage(this.stageNumber + 1));
       items.push(nextBtn, nextTxt);
     }
 
     if (this.onExitToMenu) {
       const exitTxt = this.add
-        .text(0, 80, 'Return to Home', { // CC: there is no Stage Select; this goes to the home page
+        .text(0, 82, '← Return to Home', { // CC: there is no Stage Select; this goes to the home page
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '11px',
+          fontSize: '12px',
+          fontStyle: 'bold',
           color: '#94a3b8',
         })
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });
+      exitTxt.on('pointerover', () => exitTxt.setColor('#f8fafc'));
+      exitTxt.on('pointerout', () => exitTxt.setColor('#94a3b8'));
       exitTxt.on('pointerdown', () => this.onExitToMenu?.());
       items.push(exitTxt);
     }

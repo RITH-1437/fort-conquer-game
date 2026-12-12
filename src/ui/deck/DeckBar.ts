@@ -43,14 +43,17 @@ export class DeckBar {
   private readonly getSelectedLane: () => LaneIndex;
   private readonly laneAt?: (x: number, y: number) => LaneIndex | null;
   private readonly onDragOverLane?: (lane: LaneIndex) => void;
-  /** Picture that follows the pointer while a card is dragged. */
-  private ghost: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform | null = null;
+  /** Picture + placement reticle that follows the pointer while a card is dragged. */
+  private ghost: Phaser.GameObjects.Container | null = null;
+  private ghostRing: Phaser.GameObjects.Arc | null = null;
   private readonly root: Phaser.GameObjects.Container;
   private readonly cards: DeckCardView[] = [];
   private readonly upgradeBg: Phaser.GameObjects.Rectangle;
+  private readonly upgradeFill: Phaser.GameObjects.Rectangle;
   private readonly upgradeTitle: Phaser.GameObjects.Text;
   private readonly upgradeSub: Phaser.GameObjects.Text;
   private readonly laneBadgeText: Phaser.GameObjects.Text;
+  private readonly dockY: number;
   private readonly keyHandlers: Array<{ readonly event: string; readonly fn: () => void }> = [];
 
   constructor(scene: Phaser.Scene, options: DeckBarOptions) {
@@ -64,21 +67,28 @@ export class DeckBar {
 
     const { width } = scene.scale;
     const dockY = options.dockY ?? 673;
+    this.dockY = dockY;
 
     this.root = scene.add.container(0, 0).setDepth(215);
 
-    // Command dock backdrop.
+    // Command dock backdrop + subtle cyan hairline glow along top edge.
     const dockBg = scene.add
-      .rectangle(width / 2, dockY, width, 88, 0x0a1019, 0.97)
+      .rectangle(width / 2, dockY, width, 88, 0x090f19, 0.98)
       .setStrokeStyle(1, 0x1e293b);
-    this.root.add(dockBg);
+    const dockGlow = scene.add.rectangle(width / 2, dockY - 43, width, 2, 0x38bdf8, 0.35);
+    this.root.add([dockBg, dockGlow]);
 
-    // 1. Point Generator Upgrade button (left).
+    // 1. Point Generator Upgrade button (left) with live charge bar.
     const upgX = 114;
     this.upgradeBg = scene.add
       .rectangle(upgX, dockY, 198, 62, 0x0e4f66)
       .setStrokeStyle(2, 0x38bdf8, 0.95)
       .setInteractive({ useHandCursor: true });
+    this.upgradeFill = scene.add
+      .rectangle(upgX - 97, dockY + 26, 0, 5, 0x38bdf8, 0.9)
+      .setOrigin(0, 0.5);
+    this.upgradeBg.on('pointerover', () => this.upgradeBg.setScale(1.02));
+    this.upgradeBg.on('pointerout', () => this.upgradeBg.setScale(1));
     this.upgradeBg.on('pointerdown', () => {
       this.session.queue({ type: 'upgradeGenerator' });
     });
@@ -93,7 +103,7 @@ export class DeckBar {
       .setOrigin(0.5);
 
     this.upgradeSub = scene.add
-      .text(upgX, dockY + 11, '[U] Upgrade → 3/s (8 pts)', {
+      .text(upgX, dockY + 9, '[U] Upgrade → 3/s (8 pts)', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
@@ -101,7 +111,7 @@ export class DeckBar {
       })
       .setOrigin(0.5);
 
-    this.root.add([this.upgradeBg, this.upgradeTitle, this.upgradeSub]);
+    this.root.add([this.upgradeBg, this.upgradeFill, this.upgradeTitle, this.upgradeSub]);
 
     // 2. Monster Deck Cards (center).
     const cardW = 136;
@@ -181,6 +191,12 @@ export class DeckBar {
     // A small move threshold keeps plain clicks as clicks.
     scene.input.dragDistanceThreshold = Math.max(scene.input.dragDistanceThreshold, 8);
 
+    card.bg.on('pointerover', () => {
+      card.container.setY(this.dockY - 3);
+    });
+    card.bg.on('pointerout', () => {
+      card.container.setY(this.dockY);
+    });
     card.bg.on('pointerdown', () => {
       dragged = false;
     });
@@ -191,25 +207,36 @@ export class DeckBar {
 
     card.bg.on('dragstart', (pointer: Phaser.Input.Pointer) => {
       dragged = true;
-      this.ghost?.destroy();
+      this.ghost?.destroy(true);
+      const container = scene.add.container(pointer.x, pointer.y).setDepth(400);
+      const ring = scene.add.circle(0, 12, 26, 0x38bdf8, 0.16).setStrokeStyle(2, 0x38bdf8, 0.9);
       const key = monsterTextureKey(monsterId);
-      const ghost = scene.textures.exists(key)
-        ? scene.add.image(pointer.x, pointer.y, key)
-        : scene.add.circle(pointer.x, pointer.y, 18, 0xe2e8f0);
-      if (ghost instanceof Phaser.GameObjects.Image) {
-        ghost.setScale(Math.min(64 / Math.max(1, ghost.width), 64 / Math.max(1, ghost.height)));
+      const pic = scene.textures.exists(key)
+        ? scene.add.image(0, 0, key)
+        : scene.add.circle(0, 0, 18, 0xe2e8f0);
+      if (pic instanceof Phaser.GameObjects.Image) {
+        pic.setScale(Math.min(64 / Math.max(1, pic.width), 64 / Math.max(1, pic.height)));
       }
-      ghost.setAlpha(0.85).setDepth(400);
-      this.ghost = ghost;
+      pic.setAlpha(0.9);
+      container.add([ring, pic]);
+      this.ghost = container;
+      this.ghostRing = ring;
     });
     card.bg.on('drag', (pointer: Phaser.Input.Pointer) => {
       this.ghost?.setPosition(pointer.x, pointer.y);
       const lane = this.laneAt?.(pointer.x, pointer.y) ?? null;
+      if (this.ghostRing) {
+        const valid = lane !== null;
+        this.ghostRing
+          .setFillStyle(valid ? 0x38bdf8 : 0xf43f5e, valid ? 0.18 : 0.14)
+          .setStrokeStyle(2, valid ? 0x7dd3fc : 0xfb7185, 0.95);
+      }
       if (lane !== null) this.onDragOverLane?.(lane);
     });
     card.bg.on('dragend', (pointer: Phaser.Input.Pointer) => {
-      this.ghost?.destroy();
+      this.ghost?.destroy(true);
       this.ghost = null;
+      this.ghostRing = null;
       const lane = this.laneAt?.(pointer.x, pointer.y) ?? null;
       if (lane !== null) summon(lane);
     });
@@ -254,17 +281,22 @@ export class DeckBar {
       this.upgradeBg.setFillStyle(0x1e293b);
       this.upgradeBg.setStrokeStyle(1.5, 0x475569, 0.7);
       this.upgradeBg.setAlpha(0.7);
+      this.upgradeFill.width = 194;
+      this.upgradeFill.fillColor = 0x22c55e;
       this.upgradeSub.setText('MAX LEVEL');
-      this.upgradeSub.setColor('#94a3b8');
+      this.upgradeSub.setColor('#86efac');
     } else {
       const nextLevel = (level + 1) as GeneratorLevel;
       const nextRate = generatorRate(nextLevel);
       const affordable = ongoing && state.economy.points >= nextCost;
+      const ratio = nextCost > 0 ? Phaser.Math.Clamp(state.economy.points / nextCost, 0, 1) : 1;
       this.upgradeBg.setFillStyle(affordable ? 0x0e7490 : 0x16202e);
       this.upgradeBg.setStrokeStyle(affordable ? 2 : 1.5, affordable ? 0x38bdf8 : 0x475569, 0.95);
-      this.upgradeBg.setAlpha(affordable ? 1 : 0.6);
+      this.upgradeBg.setAlpha(affordable ? 1 : 0.78);
+      this.upgradeFill.width = 194 * ratio;
+      this.upgradeFill.fillColor = affordable ? 0xfacc15 : 0x38bdf8;
       this.upgradeSub.setText(`[U] → ${formatRate(nextRate)}/s (${nextCost} pts)`);
-      this.upgradeSub.setColor(affordable ? '#e0f2fe' : '#94a3b8');
+      this.upgradeSub.setColor(affordable ? '#fef08a' : '#94a3b8');
     }
 
     // Update monster cards & cooldown meters.
@@ -302,7 +334,9 @@ export class DeckBar {
       }
     }
     this.keyHandlers.length = 0;
-    this.ghost?.destroy();
+    this.ghost?.destroy(true);
+    this.ghost = null;
+    this.ghostRing = null;
     this.root.destroy(true);
   }
 }

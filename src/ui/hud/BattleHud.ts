@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import type { AudioManager } from '@audio/AudioManager.ts';
 import type { BattleSession } from '@core/battle/session.ts';
 import { FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
-import { displayPoints, generatorRate } from '@core/economy/generator.ts';
+import { displayPoints, generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
+import { stageLabel } from '@core/waves/worlds.ts';
 import {
   isBossStage,
   WAVE_DIFFICULTY,
@@ -72,7 +73,11 @@ export class BattleHud {
   private readonly playerFortBar: FortBarParts;
   private readonly enemyFortBar: FortBarParts;
   private readonly waveText: Phaser.GameObjects.Text;
+  private readonly wavePips: Phaser.GameObjects.Rectangle[] = [];
   private readonly pointsText: Phaser.GameObjects.Text;
+  private readonly pointsBarFill: Phaser.GameObjects.Rectangle;
+  private readonly pointsBarWidth = 228;
+  private readonly upgradeTick: Phaser.GameObjects.Rectangle;
   private activePopup: PopupCardHandle | null = null;
   private readonly muteText: Phaser.GameObjects.Text;
   private readonly keyHandlers: Array<{ readonly event: string; readonly fn: () => void }> = [];
@@ -88,11 +93,12 @@ export class BattleHud {
 
     this.root = scene.add.container(0, 0).setDepth(220);
 
-    // Top bar backdrop.
+    // Top bar backdrop + subtle bottom glow line.
     const barBg = scene.add
-      .rectangle(width / 2, 41, width, 82, 0x0a1019, 0.96)
+      .rectangle(width / 2, 42, width, 84, 0x090f19, 0.97)
       .setStrokeStyle(1, 0x1e293b);
-    this.root.add(barBg);
+    const barGlow = scene.add.rectangle(width / 2, 83, width, 2, 0x38bdf8, 0.35);
+    this.root.add([barBg, barGlow]);
 
     // 1. Shared Player Fort HP bar (left) & Enemy Fort HP bar (right).
     // The player's fort level (Store upgrade) is read back from its max HP.
@@ -101,11 +107,11 @@ export class BattleHud {
     this.playerFortBar = this.createFortBar(152, 42, playerLabel, 0x38bdf8, 0x22c55e, '#7dd3fc');
     this.enemyFortBar = this.createFortBar(width - 224, 42, 'ENEMY FORT', 0xf43f5e, 0xfb7185, '#fda4af');
 
-    // 2. Center stage header + Boss badge + wave status + battle points.
+    // 2. Center stage header + Boss badge + 3-wave progress pills + battle points gauge.
     const stageText = scene.add
-      .text(width / 2 - (boss ? 56 : 0), 18, `STAGE ${stage}`, {
+      .text(width / 2 - (boss ? 58 : 0), 16, `STAGE ${stageLabel(stage)}`, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: boss ? '#fef08a' : '#f1f5f9',
       })
@@ -114,12 +120,12 @@ export class BattleHud {
 
     if (boss) {
       const badgeLabel = stage === 1 ? 'INTRO BOSS' : `BOSS TIER ${stage / 5}`;
-      const badgeX = width / 2 + 54;
+      const badgeX = width / 2 + 56;
       const badgeBg = scene.add
-        .rectangle(badgeX, 18, 108, 20, stage === 1 ? 0x78350f : 0x7f1d1d, 0.96)
+        .rectangle(badgeX, 16, 108, 20, stage === 1 ? 0x78350f : 0x7f1d1d, 0.96)
         .setStrokeStyle(1.5, 0xfbbf24, 0.95);
       const badgeText = scene.add
-        .text(badgeX, 18, badgeLabel, {
+        .text(badgeX, 16, badgeLabel, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '10px',
           fontStyle: 'bold',
@@ -130,29 +136,51 @@ export class BattleHud {
       this.root.add([badgeBg, badgeText]);
     }
 
+    // 3-wave pill indicators (W1 • W2 • W3) aligned cleanly alongside wave status.
+    const pipStartX = width / 2 - 156;
+    for (let i = 0; i < 3; i++) {
+      const pipX = pipStartX + i * 24;
+      const pip = scene.add
+        .rectangle(pipX, 39, 18, 10, 0x1e293b, 0.95)
+        .setStrokeStyle(1, 0x475569, 0.9);
+      this.wavePips.push(pip);
+      this.root.add(pip);
+    }
+
     this.waveText = scene.add
-      .text(width / 2, 41, 'Preparing waves…', {
+      .text(width / 2 + 24, 39, 'Preparing waves…', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#cbd5e1',
       })
       .setOrigin(0.5);
 
     this.pointsText = scene.add
-      .text(width / 2, 63, '', {
+      .text(width / 2, 59, '', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#38bdf8',
       })
       .setOrigin(0.5);
 
-    this.root.add([this.waveText, this.pointsText]);
+    // Live Battle Points progress gauge under the points counter.
+    const pointsBarBg = scene.add
+      .rectangle(width / 2, 74, this.pointsBarWidth, 6, 0x0f172a, 0.95)
+      .setStrokeStyle(1, 0x1e3a5f, 0.9);
+    this.pointsBarFill = scene.add
+      .rectangle(width / 2 - this.pointsBarWidth / 2, 74, 0, 4, 0x38bdf8, 0.95)
+      .setOrigin(0, 0.5);
+    this.upgradeTick = scene.add
+      .rectangle(width / 2, 74, 2, 8, 0xfacc15, 0.95)
+      .setVisible(false);
 
-    // 3. Utility buttons (far right: Mute + Retry for mouse-only accessibility).
+    this.root.add([this.waveText, this.pointsText, pointsBarBg, this.pointsBarFill, this.upgradeTick]);
+
+    // 3. Utility buttons (far right: Mute + Retry with hover polish).
     const muteBg = scene.add
-      .rectangle(width - 78, 26, 62, 24, 0x16202e, 0.95)
+      .rectangle(width - 78, 26, 66, 24, 0x16202e, 0.95)
       .setStrokeStyle(1, 0x334155, 0.9)
       .setInteractive({ useHandCursor: true });
     this.muteText = scene.add
@@ -163,12 +191,14 @@ export class BattleHud {
         color: '#cbd5e1',
       })
       .setOrigin(0.5);
+    muteBg.on('pointerover', () => muteBg.setFillStyle(0x1e293b, 1).setStrokeStyle(1, 0x38bdf8, 0.9));
+    muteBg.on('pointerout', () => muteBg.setFillStyle(0x16202e, 0.95).setStrokeStyle(1, 0x334155, 0.9));
     muteBg.on('pointerdown', () => this.toggleMute());
     this.root.add([muteBg, this.muteText]);
 
     if (options.onRestart) {
       const retryBg = scene.add
-        .rectangle(width - 78, 56, 62, 24, 0x16202e, 0.95)
+        .rectangle(width - 78, 56, 66, 24, 0x16202e, 0.95)
         .setStrokeStyle(1, 0x334155, 0.9)
         .setInteractive({ useHandCursor: true });
       const retryText = scene.add
@@ -179,6 +209,8 @@ export class BattleHud {
           color: '#cbd5e1',
         })
         .setOrigin(0.5);
+      retryBg.on('pointerover', () => retryBg.setFillStyle(0x1e293b, 1).setStrokeStyle(1, 0xfbbf24, 0.9));
+      retryBg.on('pointerout', () => retryBg.setFillStyle(0x16202e, 0.95).setStrokeStyle(1, 0x334155, 0.9));
       retryBg.on('pointerdown', () => options.onRestart?.());
       this.root.add([retryBg, retryText]);
     }
@@ -296,26 +328,52 @@ export class BattleHud {
 
     const pts = displayPoints(state);
     const rate = generatorRate(state.economy.generatorLevel);
+    const cap = Math.max(1, state.config.pointCap);
     this.pointsText.setText(
       `POINTS: ${pts} / ${state.config.pointCap}   •   GEN LV ${state.economy.generatorLevel} (${formatRate(rate)}/s)`,
     );
 
+    const ptsRatio = Phaser.Math.Clamp(state.economy.points / cap, 0, 1);
+    this.pointsBarFill.width = this.pointsBarWidth * ptsRatio;
+
+    const upgCost = nextUpgradeCost(state);
+    if (upgCost !== null && upgCost <= cap) {
+      const tickX =
+        this.scene.scale.width / 2 - this.pointsBarWidth / 2 + (upgCost / cap) * this.pointsBarWidth;
+      this.upgradeTick.setPosition(tickX, 74).setVisible(true);
+      this.pointsBarFill.fillColor = state.economy.points >= upgCost ? 0xfacc15 : 0x38bdf8;
+    } else {
+      this.upgradeTick.setVisible(false);
+      this.pointsBarFill.fillColor = 0x38bdf8;
+    }
+
     const waves = state.waves;
+    const pipColors = [0x10b981, 0xf59e0b, 0xf43f5e] as const;
     if (waves) {
+      this.wavePips.forEach((pip, idx) => {
+        if (waves.status === 'cleared' || idx < waves.waveIndex) {
+          pip.setFillStyle(0x22c55e, 0.95).setStrokeStyle(1, 0x86efac, 1);
+        } else if (idx === waves.waveIndex) {
+          pip.setFillStyle(pipColors[idx] ?? 0x38bdf8, 0.95).setStrokeStyle(1.5, 0xf8fafc, 0.95);
+        } else {
+          pip.setFillStyle(0x1e293b, 0.85).setStrokeStyle(1, 0x475569, 0.8);
+        }
+      });
       const kind = WAVE_ORDER[waves.waveIndex] ?? 'final';
       const difficulty = WAVE_DIFFICULTY[kind];
       if (waves.status === 'countdown') {
         const secs = Math.max(0, Math.ceil((waves.waveStartAtMs - state.timeMs) / 1000));
-        this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 (${difficulty}) — Starting in ${secs}s`);
+        this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 (${difficulty}) — ${secs}s`);
         this.waveText.setColor('#fde047');
       } else if (waves.status === 'cleared') {
         this.waveText.setText('All 3 waves cleared!');
         this.waveText.setColor('#6ee7b7');
       } else {
-        this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 — ${difficulty} (${waves.status})`);
+        this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 — ${difficulty}`);
         this.waveText.setColor(kind === 'final' ? '#fda4af' : kind === 'mid' ? '#fcd34d' : '#cbd5e1');
       }
     } else {
+      this.wavePips.forEach((pip) => pip.setVisible(false));
       this.waveText.setText('Free Battle');
       this.waveText.setColor('#cbd5e1');
     }
