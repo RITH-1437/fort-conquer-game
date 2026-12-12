@@ -6,6 +6,7 @@ import { displayPoints, generatorRate, nextUpgradeCost } from '@core/economy/gen
 import { stageLabel, worldOf } from '@core/waves/worlds.ts';
 import {
   isBossStage,
+  MAX_GENERATOR_LEVEL,
   WAVE_DIFFICULTY,
   WAVE_ORDER,
   type BattleEvent,
@@ -405,7 +406,7 @@ export class BattleHud {
     const rate = generatorRate(state.economy.generatorLevel);
     const cap = Math.max(1, state.config.pointCap);
     this.pointsText.setText(
-      `POINTS: ${pts} / ${state.config.pointCap}   •   GEN LV ${state.economy.generatorLevel} (${formatRate(rate)}/s)`,
+      `POINTS: ${pts} / ${state.config.pointCap}   •   GEN LV ${state.economy.generatorLevel}/${MAX_GENERATOR_LEVEL} (${formatRate(rate)}/s)`,
     );
 
     const ptsRatio = Phaser.Math.Clamp(state.economy.points / cap, 0, 1);

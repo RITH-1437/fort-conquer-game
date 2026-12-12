@@ -43,13 +43,21 @@ export const stageScale = (stage: number, wave: WaveKind): UnitScale => {
   };
 };
 
-/** Tough, hard-to-break Final Boss stats for every stage (steady speed = 1; milestone tiers add extra heft). */
+/**
+ * Hard-to-break Final Boss stats for every stage: strictly 5× to 10× stronger
+ * than a normal Wave 3 beast on that stage (steady speed = 1).
+ */
 export const bossScale = (stage: number): UnitScale => {
+  const normal = stageScale(stage, 'final');
   const tier = bossTierOf(stage);
+  const stageFactor = Math.min(1, (stage - 1) / 20);
+  const milestoneBonus = tier > 0 ? Math.min(2.5, 0.75 + 0.35 * tier) : 0;
+  const bossMul = Math.min(10, round2(5 + 3.5 * stageFactor + milestoneBonus));
+  const powerMul = Math.min(5, round2(2.5 + 1.5 * stageFactor + (tier > 0 ? 0.5 : 0)));
   return {
-    hp: round2(3.5 + 0.35 * (stage - 1) + 1.25 * tier),
-    power: round2(1.35 + 0.08 * (stage - 1) + 0.2 * tier),
-    haste: round2(1 + 0.05 * tier),
+    hp: round2((normal.hp ?? 1) * bossMul),
+    power: round2((normal.power ?? 1) * powerMul),
+    haste: round2(1 + Math.min(0.35, 0.05 * tier)),
     speed: 1,
   };
 };
