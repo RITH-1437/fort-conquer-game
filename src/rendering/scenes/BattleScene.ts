@@ -18,15 +18,20 @@ import {
 } from '@core/types.ts';
 import { createStageSession } from '@core/waves/runner.ts';
 import { buildStageDef } from '@core/waves/stages.ts';
+import { worldOf } from '@core/waves/worlds.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { BASE_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import {
+  clampFortArtLevel,
   FortView,
+  inferFortLevelFromHp,
+  preloadFortSprites,
   preloadMonsterSprites,
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
+import { FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -45,6 +50,10 @@ export interface BattleSceneData {
   /** Optional stage-aware enemy pool resolver used when restarting or advancing to the next stage. */
   readonly enemyPoolForStage?: (stage: number) => EnemyPool;
   readonly deck?: readonly MonsterId[];
+  /** Player fort tower level (1..10); inferred from `playerFortHp` if omitted. */
+  readonly playerFortLevel?: number;
+  /** Enemy fort tower level (1..10); defaults to the stage's world index (1..10). */
+  readonly enemyFortLevel?: number;
   readonly fusionRecipes?: readonly FusionRecipe[];
   readonly session?: BattleSession;
   readonly audio?: AudioManager;
@@ -91,6 +100,8 @@ export class BattleScene extends Phaser.Scene {
   private enemyPool: EnemyPool = ENEMY_POOL;
   private resolveEnemyPool?: (stage: number) => EnemyPool;
   private deck: readonly MonsterId[] = DEFAULT_PLAYER_DECK;
+  private playerFortLevel = 1;
+  private enemyFortLevel = 1;
   private fusionRecipes: readonly FusionRecipe[] = FUSION_RECIPES;
   private disableBattleUi = false;
   private onExitToMenu?: () => void;
@@ -138,6 +149,14 @@ export class BattleScene extends Phaser.Scene {
       const stageDef = buildStageDef(this.stageNumber, this.enemyPool);
       this.session = createStageSession(this.config, this.catalog, stageDef);
     }
+
+    this.playerFortLevel = clampFortArtLevel(
+      data?.playerFortLevel ??
+        inferFortLevelFromHp(this.session.state.forts.player.maxHp, FORT_HP_BY_LEVEL),
+    );
+    this.enemyFortLevel = clampFortArtLevel(
+      data?.enemyFortLevel ?? worldOf(this.stageNumber).index,
+    );
   }
 
   /** Expose the live BattleSession for HUD/UI integration. */
@@ -180,6 +199,8 @@ export class BattleScene extends Phaser.Scene {
       enemyPool: nextPool,
       enemyPoolForStage: this.resolveEnemyPool,
       deck: this.deck,
+      playerFortLevel: this.playerFortLevel,
+      enemyFortLevel: worldOf(stage).index,
       fusionRecipes: this.fusionRecipes,
       audio: this.ownsAudio ? undefined : this.audio,
       disableBattleUi: this.disableBattleUi,
@@ -205,6 +226,7 @@ export class BattleScene extends Phaser.Scene {
 
   preload(): void {
     preloadMonsterSprites(this);
+    preloadFortSprites(this, this.playerFortLevel, this.enemyFortLevel);
     preloadWorldBackgrounds(this); // CC: world backgrounds, 10 stages per world
   }
 
@@ -346,6 +368,7 @@ export class BattleScene extends Phaser.Scene {
           bottomY: BOARD_BOTTOM_Y,
           width: FORT_WIDTH,
           laneCenters,
+          level: this.playerFortLevel,
           showHeaderBar,
         },
         this.session.state.forts.player,
@@ -359,6 +382,7 @@ export class BattleScene extends Phaser.Scene {
           bottomY: BOARD_BOTTOM_Y,
           width: FORT_WIDTH,
           laneCenters,
+          level: this.enemyFortLevel,
           showHeaderBar,
         },
         this.session.state.forts.enemy,

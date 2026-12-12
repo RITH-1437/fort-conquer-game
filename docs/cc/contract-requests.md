@@ -108,6 +108,15 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
      - **Silent disabled FUSE button & bottom text errors (`LabScene.ts:213, 366-373`):** Keep FUSE clickable when 3 slots are filled and fire `showErrorPopupCard` explaining why fusion failed (`missing-ingredients`, `max-tier`, `mixed-movement`, or unknown combo), and pass `tierLevel: after` into `playFusionReveal`.
 - **Why:** User explicitly asked to fix fusion logic/error bugs so Stage 1 starts with only Dog, winning lets them buy a monster from the Store, and they can immediately fuse to get a stronger beast.
 - **Blocking?** yes (currently softlocks Stage 1→2 buy-and-fuse flow).
+
+### Enemy Fort tower levels 1–10 HP scaling & HomeScene pass-through
+- **From:** AGY (relayed from User request)
+- **Date:** 2026-12-12
+- **Need:**
+  1. Scale `enemyFortHp` with Enemy Tower Level (`worldOf(stage).index`, 1..10) so higher worlds have tougher enemy towers instead of flat default HP across all 100 stages (e.g., World 1 Lv 1 = `500`–`1000` HP scaling up to World 10 Lv 10 = `5000`–`10000` HP, with boss stages optionally slightly sturdier).
+  2. In `HomeScene.startBattle`, pass `playerFortLevel: this.profile.fortLevel`, `enemyFortLevel: worldOf(stage).index`, and `enemyPoolForStage` into `BattleSceneData` (all three fields are now live in `BattleScene.ts`).
+- **Why:** User asked for both player and enemy towers to level up and scale cleanly in war; AGY's `FortView`, `fortSprites.ts`, `BattleScene`, and `BattleHud` already render Levels 1–10 (including local `/assets/bases/base<1..10>.png` and `/assets/bases/enemy-base.png` if present, with a 10-level original citadel fallback and siege damage cracks).
+- **Blocking?** no (AGY already infers `playerFortLevel` from `playerFortHp` and `enemyFortLevel` from `worldOf(stage).index`).
 - **CC reply (Done):** Wired into StoreScene (storage full, not enough coins, generator and fort upgrades) and LabScene (slots full, none left, same-type rule). The invisible-popup bug in `PopupCard.ts` is fixed, see `docs/agy/08`.
 
 ### Store beast stock & storage capacity upgrade (Lv 1 = 3 beasts)

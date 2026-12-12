@@ -3,7 +3,7 @@ import type { AudioManager } from '@audio/AudioManager.ts';
 import type { BattleSession } from '@core/battle/session.ts';
 import { FORT_HP_BY_LEVEL } from '@ui/profile/profile.ts';
 import { displayPoints, generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
-import { stageLabel } from '@core/waves/worlds.ts';
+import { stageLabel, worldOf } from '@core/waves/worlds.ts';
 import {
   isBossStage,
   WAVE_DIFFICULTY,
@@ -101,11 +101,13 @@ export class BattleHud {
     this.root.add([barBg, barGlow]);
 
     // 1. Shared Player Fort HP bar (left) & Enemy Fort HP bar (right).
-    // The player's fort level (Store upgrade) is read back from its max HP.
+    // Player fort level comes from its max HP; enemy fort level scales with the stage's world (1..10).
     const fortLevel = FORT_HP_BY_LEVEL.indexOf(this.session.state.forts.player.maxHp) + 1;
     const playerLabel = fortLevel > 0 ? `PLAYER FORT · LV ${fortLevel}` : 'PLAYER FORT';
+    const enemyLevel = worldOf(stage).index;
+    const enemyLabel = `ENEMY FORT · LV ${enemyLevel}`;
     this.playerFortBar = this.createFortBar(152, 42, playerLabel, 0x38bdf8, 0x22c55e, '#7dd3fc');
-    this.enemyFortBar = this.createFortBar(width - 224, 42, 'ENEMY FORT', 0xf43f5e, 0xfb7185, '#fda4af');
+    this.enemyFortBar = this.createFortBar(width - 224, 42, enemyLabel, 0xf43f5e, 0xfb7185, '#fda4af');
 
     // 2. Center stage header + Boss badge + 3-wave progress pills + battle points gauge.
     const stageText = scene.add

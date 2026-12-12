@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { FortState, Side } from '@core/types.ts';
 import { popUp, shake } from '@rendering/motion/index.ts';
+import { clampFortArtLevel, resolveFortTextureKey } from './fortSprites.ts';
 
 export interface FortLayout {
   readonly x: number;
@@ -8,6 +9,8 @@ export interface FortLayout {
   readonly bottomY: number;
   readonly width: number;
   readonly laneCenters: readonly number[];
+  /** Fort tower level (1..10) driving sprite selection and evolving bastion detail. */
+  readonly level?: number;
   /** Render the top Fort HP header bar above the bastion (set false when BattleHud owns it). */
   readonly showHeaderBar?: boolean;
 }
@@ -22,12 +25,16 @@ export class FortView {
   private readonly side: Side;
   private readonly layout: FortLayout;
   private readonly container: Phaser.GameObjects.Container;
+  private readonly damageOverlay: Phaser.GameObjects.Graphics;
   private readonly hitFlash: Phaser.GameObjects.Rectangle;
   private readonly hpFill: Phaser.GameObjects.Rectangle | null;
   private readonly energyConduit: Phaser.GameObjects.Rectangle;
   private readonly hpLabel: Phaser.GameObjects.Text | null;
   private readonly hpBarWidth: number;
   private readonly conduitMaxHeight: number;
+  private readonly level: number;
+  private readonly spanHeight: number;
+  private damageStage = 0;
   private maxHp: number;
   private lastHp: number;
 
@@ -35,15 +42,39 @@ export class FortView {
     this.scene = scene;
     this.side = side;
     this.layout = layout;
+    this.level = clampFortArtLevel(layout.level ?? 1);
     this.maxHp = initial.maxHp;
     this.lastHp = -1;
 
     const spanHeight = layout.bottomY - layout.topY;
+    this.spanHeight = spanHeight;
     const centerY = (layout.topY + layout.bottomY) / 2;
     const isPlayer = side === 'player';
 
-    const wallColor = isPlayer ? 0x1e3a5f : 0x5c1d2e;
-    const trimColor = isPlayer ? 0x38bdf8 : 0xf43f5e;
+    // Tiered fort palette evolves visually across levels 1..10.
+    const tier = this.level >= 8 ? 3 : this.level >= 4 ? 2 : 1;
+    const wallColor = isPlayer
+      ? tier === 3
+        ? 0x1e2952
+        : tier === 2
+          ? 0x1a365d
+          : 0x1e3a5f
+      : tier === 3
+        ? 0x4c1026
+        : tier === 2
+          ? 0x58172b
+          : 0x5c1d2e;
+    const trimColor = isPlayer
+      ? tier === 3
+        ? 0xfacc15
+        : tier === 2
+          ? 0xa855f7
+          : 0x38bdf8
+      : tier === 3
+        ? 0xf97316
+        : tier === 2
+          ? 0xe11d48
+          : 0xf43f5e;
     const coreColor = isPlayer ? 0x22c55e : 0xfb7185;
     const frontSign = isPlayer ? 1 : -1;
 
@@ -52,7 +83,7 @@ export class FortView {
     // Main bastion silhouette spanning all 5 lanes.
     const g = scene.add.graphics();
     g.fillStyle(wallColor, 1);
-    g.lineStyle(2, trimColor, 0.9);
+    g.lineStyle(tier === 3 ? 2.5 : 2, trimColor, 0.92);
     g.fillRoundedRect(-layout.width / 2, -spanHeight / 2, layout.width, spanHeight, 6);
     g.strokeRoundedRect(-layout.width / 2, -spanHeight / 2, layout.width, spanHeight, 6);
 
@@ -70,15 +101,26 @@ export class FortView {
       g.fillRoundedRect(frontSign * (layout.width / 2 - 14) - 6, localY - 14, 12, 28, 3);
     }
 
-    // Top and bottom corner turrets.
+    // Top and bottom corner turrets (grow in detail with tower level).
+    const turretRadius = 14 + Math.min(6, Math.floor(this.level / 2));
     g.fillStyle(trimColor, 0.25);
-    g.fillCircle(0, -spanHeight / 2 + 22, 16);
-    g.fillCircle(0, spanHeight / 2 - 22, 16);
+    g.fillCircle(0, -spanHeight / 2 + 24, turretRadius);
+    g.fillCircle(0, spanHeight / 2 - 24, turretRadius);
+    if (this.level >= 4) {
+      g.lineStyle(1.5, trimColor, 0.75);
+      g.strokeCircle(0, -spanHeight / 2 + 24, turretRadius);
+      g.strokeCircle(0, spanHeight / 2 - 24, turretRadius);
+    }
+    if (this.level >= 8) {
+      g.fillStyle(0xfef08a, 0.75);
+      g.fillCircle(0, -spanHeight / 2 + 24, 5);
+      g.fillCircle(0, spanHeight / 2 - 24, 5);
+    }
     this.container.add(g);
 
     // Vertical shared-HP energy conduit inside the fortress wall.
     this.conduitMaxHeight = spanHeight - 84;
-    const conduitX = -frontSign * 14;
+    const conduitX = -frontSign * (layout.width / 2 - 12);
     const conduitBg = scene.add
       .rectangle(conduitX, 0, 10, this.conduitMaxHeight + 4, 0x090d14, 0.9)
       .setOrigin(0.5);
@@ -87,6 +129,48 @@ export class FortView {
       .setOrigin(0.5, 1);
     this.container.add(conduitBg);
     this.container.add(this.energyConduit);
+
+    // Center Tower Emblem: loads `/assets/bases/base<level>.png` or `/assets/bases/enemy-base.png`
+    // if available locally, otherwise draws an evolving 10-level original vector citadel keep.
+    const texKey = resolveFortTextureKey(scene, side, this.level);
+    const pedestal = scene.add
+      .ellipse(0, 26, layout.width * 0.86, 22, 0x05080f, 0.52)
+      .setStrokeStyle(1.5, trimColor, 0.55);
+    this.container.add(pedestal);
+
+    if (texKey) {
+      const towerImg = scene.add.image(0, -4, texKey);
+      const maxW = layout.width + 18;
+      const maxH = 128;
+      const scale = Math.min(maxW / Math.max(1, towerImg.width), maxH / Math.max(1, towerImg.height));
+      towerImg.setScale(scale);
+      if (!isPlayer) {
+        towerImg.setFlipX(true);
+      }
+      this.container.add(towerImg);
+    } else {
+      const keep = scene.add.graphics();
+      this.drawOriginalCitadel(keep, this.level, trimColor, isPlayer);
+      this.container.add(keep);
+    }
+
+    // Crisp tower level pill badge mounted directly below the citadel keep.
+    const badgeBg = scene.add
+      .rectangle(0, 56, 56, 20, 0x090d14, 0.94)
+      .setStrokeStyle(1.5, trimColor, 0.95);
+    const badgeText = scene.add
+      .text(0, 56, `LV ${this.level}`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: isPlayer ? '#e0f2fe' : '#ffe4e6',
+      })
+      .setOrigin(0.5);
+    this.container.add([badgeBg, badgeText]);
+
+    // Dynamic siege damage cracks overlay (appears below 60% & 30% HP).
+    this.damageOverlay = scene.add.graphics();
+    this.container.add(this.damageOverlay);
 
     // White damage flash overlay.
     this.hitFlash = scene.add
@@ -167,6 +251,80 @@ export class FortView {
       const color = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
       if (this.hpFill) this.hpFill.fillColor = color;
       this.energyConduit.fillColor = color;
+    }
+
+    const stage = ratio <= 0.3 ? 2 : ratio <= 0.6 ? 1 : 0;
+    if (stage !== this.damageStage) {
+      this.damageStage = stage;
+      this.redrawDamageCracks(stage);
+    }
+  }
+
+  /** Draws an evolving original Fort Conquer citadel keep when no custom base PNG is loaded. */
+  private drawOriginalCitadel(
+    g: Phaser.GameObjects.Graphics,
+    level: number,
+    trimColor: number,
+    isPlayer: boolean,
+  ): void {
+    const stone = isPlayer ? 0x334155 : 0x4c1d2e;
+    const roof = isPlayer ? 0x0284c7 : 0xbe123c;
+    const spireH = 18 + level * 2.4;
+
+    // Stone base keep
+    g.fillStyle(stone, 0.98);
+    g.lineStyle(2, trimColor, 0.95);
+    g.fillRoundedRect(-26, -14, 52, 42, 4);
+    g.strokeRoundedRect(-26, -14, 52, 42, 4);
+
+    // Arched gateway
+    g.fillStyle(0x090d14, 0.95);
+    g.fillRoundedRect(-9, 6, 18, 22, 6);
+
+    // Central spire roof (grows taller with level)
+    g.fillStyle(roof, 0.96);
+    g.fillTriangle(-24, -14, 0, -14 - spireH, 24, -14);
+    g.strokeTriangle(-24, -14, 0, -14 - spireH, 24, -14);
+
+    // Flanking twin towers from Lv 4+
+    if (level >= 4) {
+      g.fillStyle(stone, 0.98);
+      g.fillRect(-34, -8, 12, 34);
+      g.fillRect(22, -8, 12, 34);
+      g.fillStyle(trimColor, 0.9);
+      g.fillTriangle(-36, -8, -28, -22, -20, -8);
+      g.fillTriangle(20, -8, 28, -22, 36, -8);
+    }
+
+    // Radiant citadel crown & arcane crystal from Lv 8+
+    if (level >= 8) {
+      g.fillStyle(0xfef08a, 1);
+      g.fillCircle(0, -14 - spireH, 5.5);
+      g.lineStyle(2, 0xfacc15, 0.9);
+      g.strokeCircle(0, -2, 8);
+    }
+  }
+
+  private redrawDamageCracks(stage: number): void {
+    const g = this.damageOverlay;
+    g.clear();
+    if (stage === 0) return;
+
+    const halfH = this.spanHeight / 2 - 24;
+    const crackColor = stage >= 2 ? 0xf97316 : 0x090d14;
+    const alpha = stage >= 2 ? 0.85 : 0.65;
+    g.lineStyle(stage >= 2 ? 2.2 : 1.6, crackColor, alpha);
+
+    // Jagged siege fracture lines along the bastion wall.
+    const ys = stage >= 2 ? [-halfH * 0.55, 0, halfH * 0.55] : [-halfH * 0.35, halfH * 0.35];
+    for (const y of ys) {
+      g.beginPath();
+      g.moveTo(-22, y - 10);
+      g.lineTo(-6, y);
+      g.lineTo(-14, y + 12);
+      g.lineTo(14, y + 6);
+      g.lineTo(24, y + 18);
+      g.strokePath();
     }
   }
 
