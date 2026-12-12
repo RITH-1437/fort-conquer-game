@@ -98,10 +98,7 @@ export class StoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
-    this.button(222, 36, 114, 40, 'STORAGE', 0x0c4a6e, () => {
-      this.scene.start('storage');
-    });
-    this.button(344, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
+    this.button(222, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
       if (this.changelogOpen) return;
       this.changelogOpen = true;
       showChangelogCard(this, () => {
@@ -155,6 +152,11 @@ export class StoreScene extends Phaser.Scene {
     const slabel = this.add
       .text(width - 330, 36, `Storage ${used} / ${cap}${full ? ' · FULL' : ''}`, { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: full ? C.bad : '#bfdbfe' })
       .setOrigin(0.5);
+    // Click the storage counter to open the Lab, where stored beasts are used.
+    sbox.setInteractive({ useHandCursor: true });
+    sbox.on('pointerover', () => sbox.setAlpha(0.85));
+    sbox.on('pointerout', () => sbox.setAlpha(1));
+    sbox.on('pointerdown', () => this.scene.start('lab'));
     this.dynamic.add([box, coin, label, sbox, slabel]);
   }
 

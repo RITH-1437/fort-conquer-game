@@ -181,7 +181,183 @@ export const skyTyrant = makeHybrid({
   },
 });
 
+/** Moonfang Alpha: Wolf + Wolf + Fox (all walk). Head = Wolf, Body = Wolf, Limbs = Fox. (Added by CC.) */
+export const moonfangAlpha = makeHybrid({
+  id: 'moonfangAlpha',
+  name: 'Moonfang Alpha',
+  type: 'Hybrid',
+  role: 'Pack Leader',
+  movement: 'walk',
+  durability: 80,
+  speed: 0.16,
+  attack: { damage: 11, range: 0.03, intervalMs: 550, targets: ['ground'] },
+  breachDamage: 60,
+  element: 'wind',
+});
+
+/** Starlight Stallion: Unicorn + Horse + Horse (all walk). Head = Unicorn, Body = Unicorn, Limbs = Horse. (Added by CC.) */
+export const starlightStallion = makeHybrid({
+  id: 'starlightStallion',
+  name: 'Starlight Stallion',
+  type: 'Hybrid',
+  role: 'Radiant Lancer',
+  movement: 'walk',
+  durability: 120,
+  speed: 0.18,
+  attack: { damage: 14, range: 0.04, intervalMs: 600, targets: ['ground'] },
+  breachDamage: 85,
+  element: 'radiant',
+  skill: {
+    id: 'starlightGallop',
+    name: 'Starlight Gallop',
+    description: 'Inherited from the Astral Unicorn: a radiant charge at full gallop.',
+    element: 'radiant',
+  },
+});
+
+/** Blaze Warlord: Lion + Fox + Boar (all walk). Head = Lion, Body = Lion, Limbs = Boar. (Added by CC.) */
+export const blazeWarlord = makeHybrid({
+  id: 'blazeWarlord',
+  name: 'Blaze Warlord',
+  type: 'Hybrid',
+  role: 'Inferno Vanguard',
+  movement: 'walk',
+  durability: 100,
+  speed: 0.15,
+  attack: { damage: 15, range: 0.03, intervalMs: 550, targets: ['ground'] },
+  breachDamage: 80,
+  element: 'fire',
+  skill: {
+    id: 'blazeRoar',
+    name: 'Blaze Roar',
+    description: 'Inherited from the Sunmane Lion: a roar that sets the lane alight.',
+    element: 'fire',
+  },
+});
+
+/** River Behemoth: Hippo + Hippo + Boar (all walk). Head = Hippo, Body = Hippo, Limbs = Boar. (Added by CC.) */
+export const riverBehemoth = makeHybrid({
+  id: 'riverBehemoth',
+  name: 'River Behemoth',
+  type: 'Hybrid',
+  role: 'Tidal Crusher',
+  movement: 'walk',
+  durability: 190,
+  speed: 0.1,
+  attack: { damage: 18, range: 0.03, intervalMs: 600, targets: ['ground'] },
+  breachDamage: 110,
+  element: 'physical',
+});
+
+/** Ironshell Griffin: Beetle + Beetle + Griffin (all fly). Head = Beetle, Body = Griffin, Limbs = Beetle. (Added by CC.) */
+export const ironshellGriffin = makeHybrid({
+  id: 'ironshellGriffin',
+  name: 'Ironshell Griffin',
+  type: 'Hybrid',
+  role: 'Armored Skyguard',
+  movement: 'fly',
+  durability: 160,
+  speed: 0.12,
+  attack: { damage: 14, range: 0.06, intervalMs: 700, targets: ['air', 'ground'] },
+  breachDamage: 95,
+  element: 'physical',
+});
+
+/** Night Seer: Owl + Owl + Bat (all fly). Head = Owl, Body = Owl, Limbs = Bat. (Added by CC.) */
+export const nightSeer = makeHybrid({
+  id: 'nightSeer',
+  name: 'Night Seer',
+  type: 'Hybrid',
+  role: 'Long-Range Hunter',
+  movement: 'fly',
+  durability: 80,
+  speed: 0.17,
+  attack: { damage: 10, range: 0.12, intervalMs: 420, targets: ['air', 'ground'] },
+  breachDamage: 55,
+  element: 'wind',
+});
+
+/** Dawn Sentinel: Angel + Owl + Falcon (all fly). Head = Angel, Body = Owl, Limbs = Falcon. (Added by CC.) */
+export const dawnSentinel = makeHybrid({
+  id: 'dawnSentinel',
+  name: 'Dawn Sentinel',
+  type: 'Hybrid',
+  role: 'Radiant Watcher',
+  movement: 'fly',
+  durability: 90,
+  speed: 0.16,
+  attack: { damage: 12, range: 0.12, intervalMs: 550, targets: ['air', 'ground'] },
+  breachDamage: 70,
+  element: 'radiant',
+  skill: {
+    id: 'dawnVigil',
+    name: 'Dawn Vigil',
+    description: 'Inherited from the Dawn Angel: a radiant ward cast from afar.',
+    element: 'radiant',
+  },
+});
+
+/** Fang Boar: Dog + Dog + Boar (all walk, early game). Head = Dog, Body = Boar, Limbs = Boar. (Added by CC.) */
+export const fangBoar = makeHybrid({
+  id: 'fangBoar',
+  name: 'Fang Boar',
+  type: 'Hybrid',
+  role: 'Tusked Rusher',
+  movement: 'walk',
+  durability: 60,
+  speed: 0.12,
+  attack: { damage: 7, range: 0.03, intervalMs: 650, targets: ['ground'] },
+  breachDamage: 25,
+  element: 'physical',
+});
+
+/** Ember Hound: Dog + Dog + Fox (all walk, early game). Head = Fox, Body = Dog, Limbs = Fox. (Added by CC.) */
+export const emberHound = makeHybrid({
+  id: 'emberHound',
+  name: 'Ember Hound',
+  type: 'Hybrid',
+  role: 'Fire Skirmisher',
+  movement: 'walk',
+  durability: 45,
+  speed: 0.13,
+  attack: { damage: 6, range: 0.03, intervalMs: 650, targets: ['ground'] },
+  breachDamage: 20,
+  element: 'fire',
+});
+
+/** Savage Hound: Dog + Dog + Tiger (all walk, early game). Head = Tiger, Body = Tiger, Limbs = Dog. (Added by CC.) */
+export const savageHound = makeHybrid({
+  id: 'savageHound',
+  name: 'Savage Hound',
+  type: 'Hybrid',
+  role: 'Frontline Mauler',
+  movement: 'walk',
+  durability: 70,
+  speed: 0.11,
+  attack: { damage: 10, range: 0.03, intervalMs: 750, targets: ['ground'] },
+  breachDamage: 35,
+  element: 'physical',
+});
+
+/** Night Stinger: Bat + Bat + Wasp (all fly, early game). Head = Wasp, Body = Bat, Limbs = Wasp. (Added by CC.) */
+export const nightStinger = makeHybrid({
+  id: 'nightStinger',
+  name: 'Night Stinger',
+  type: 'Hybrid',
+  role: 'Swift Raider',
+  movement: 'fly',
+  durability: 40,
+  speed: 0.17,
+  attack: { damage: 5, range: 0.05, intervalMs: 420, targets: ['air', 'ground'] },
+  breachDamage: 18,
+  element: 'wind',
+});
+
 export const HYBRID_MONSTERS: readonly MonsterDef[] = [
+  fangBoar,
+  emberHound,
+  savageHound,
+  nightStinger,
   apexChimera,
   seraphicDragon,
   galeWarden,
@@ -191,4 +367,11 @@ export const HYBRID_MONSTERS: readonly MonsterDef[] = [
   mammothTitan,
   hiveQueen,
   skyTyrant,
+  moonfangAlpha,
+  starlightStallion,
+  blazeWarlord,
+  riverBehemoth,
+  ironshellGriffin,
+  nightSeer,
+  dawnSentinel,
 ];

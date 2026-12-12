@@ -178,7 +178,7 @@ for (const h of HYBRID_MONSTERS) {
   check('preview exposes all 3 anatomy parts', ok.anatomy !== null);
   const repeat = previewFusion(FUSION_RECIPES, ['dog', 'tiger', 'tiger']);
   check('preview accepts repeated beasts (Tiger + Tiger + Dog → Iron Gale)', repeat.recipe?.result === 'ironGale' && repeat.consumed.length === 3);
-  const dupNone = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger']);
+  const dupNone = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'horse']);
   check('preview reports no-recipe for an unknown repeat combo', dupNone.reason === 'no-recipe');
   const none = previewFusion(FUSION_RECIPES, ['angel', 'dragon', 'lion']);
   check('preview reports no-recipe for unknown combos', none.reason === 'no-recipe');

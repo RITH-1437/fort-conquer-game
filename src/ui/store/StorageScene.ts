@@ -44,7 +44,7 @@ export class StorageScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.backButton(width, height);
+    this.backButton(height);
 
     this.add
       .text(width / 2, 600, 'BACK to return', {
@@ -55,7 +55,7 @@ export class StorageScene extends Phaser.Scene {
       .setOrigin(0.5);
   }
 
-  private backButton(_width: number, height: number): void {
+  private backButton(height: number): void {
     const btn = this.add
       .rectangle(30, height - 70, 100, 40, 0x1e293b)
       .setStrokeStyle(1, 0x475569);

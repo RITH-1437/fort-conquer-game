@@ -77,7 +77,88 @@ export const skyTyrantRecipe: FusionRecipe = {
   anatomy: { head: 'wyvern', body: 'wyvern', limbs: 'phoenix' },
 };
 
+export const moonfangAlphaRecipe: FusionRecipe = {
+  id: 'moonfangAlpha',
+  ingredients: ['wolf', 'wolf', 'fox'],
+  result: 'moonfangAlpha',
+  anatomy: { head: 'wolf', body: 'wolf', limbs: 'fox' },
+};
+
+export const starlightStallionRecipe: FusionRecipe = {
+  id: 'starlightStallion',
+  ingredients: ['unicorn', 'horse', 'horse'],
+  result: 'starlightStallion',
+  anatomy: { head: 'unicorn', body: 'unicorn', limbs: 'horse' },
+};
+
+export const blazeWarlordRecipe: FusionRecipe = {
+  id: 'blazeWarlord',
+  ingredients: ['lion', 'fox', 'boar'],
+  result: 'blazeWarlord',
+  anatomy: { head: 'lion', body: 'lion', limbs: 'boar' },
+};
+
+export const riverBehemothRecipe: FusionRecipe = {
+  id: 'riverBehemoth',
+  ingredients: ['hippo', 'hippo', 'boar'],
+  result: 'riverBehemoth',
+  anatomy: { head: 'hippo', body: 'hippo', limbs: 'boar' },
+};
+
+export const ironshellGriffinRecipe: FusionRecipe = {
+  id: 'ironshellGriffin',
+  ingredients: ['beetle', 'beetle', 'griffin'],
+  result: 'ironshellGriffin',
+  anatomy: { head: 'beetle', body: 'griffin', limbs: 'beetle' },
+};
+
+export const nightSeerRecipe: FusionRecipe = {
+  id: 'nightSeer',
+  ingredients: ['owl', 'owl', 'bat'],
+  result: 'nightSeer',
+  anatomy: { head: 'owl', body: 'owl', limbs: 'bat' },
+};
+
+export const dawnSentinelRecipe: FusionRecipe = {
+  id: 'dawnSentinel',
+  ingredients: ['angel', 'owl', 'falcon'],
+  result: 'dawnSentinel',
+  anatomy: { head: 'angel', body: 'owl', limbs: 'falcon' },
+};
+
+export const fangBoarRecipe: FusionRecipe = {
+  id: 'fangBoar',
+  ingredients: ['dog', 'dog', 'boar'],
+  result: 'fangBoar',
+  anatomy: { head: 'dog', body: 'boar', limbs: 'boar' },
+};
+
+export const emberHoundRecipe: FusionRecipe = {
+  id: 'emberHound',
+  ingredients: ['dog', 'dog', 'fox'],
+  result: 'emberHound',
+  anatomy: { head: 'fox', body: 'dog', limbs: 'fox' },
+};
+
+export const savageHoundRecipe: FusionRecipe = {
+  id: 'savageHound',
+  ingredients: ['dog', 'dog', 'tiger'],
+  result: 'savageHound',
+  anatomy: { head: 'tiger', body: 'tiger', limbs: 'dog' },
+};
+
+export const nightStingerRecipe: FusionRecipe = {
+  id: 'nightStinger',
+  ingredients: ['bat', 'bat', 'wasp'],
+  result: 'nightStinger',
+  anatomy: { head: 'wasp', body: 'bat', limbs: 'wasp' },
+};
+
 export const FUSION_RECIPES: readonly FusionRecipe[] = [
+  fangBoarRecipe,
+  emberHoundRecipe,
+  savageHoundRecipe,
+  nightStingerRecipe,
   apexChimeraRecipe,
   seraphicDragonRecipe,
   galeWardenRecipe,
@@ -87,4 +168,11 @@ export const FUSION_RECIPES: readonly FusionRecipe[] = [
   mammothTitanRecipe,
   hiveQueenRecipe,
   skyTyrantRecipe,
+  moonfangAlphaRecipe,
+  starlightStallionRecipe,
+  blazeWarlordRecipe,
+  riverBehemothRecipe,
+  ironshellGriffinRecipe,
+  nightSeerRecipe,
+  dawnSentinelRecipe,
 ];
