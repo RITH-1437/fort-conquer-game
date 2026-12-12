@@ -353,38 +353,68 @@ export class BattleVfx {
     this.scene.cameras.main.shake(isMilestone ? 340 : 220, shakeIntensity);
   }
 
-  /** Dramatic boss arrival pillar + concentric rings on boss spawn. */
+  /** Dramatic boss arrival pillar, triple shockwaves, and ember burst on boss spawn. */
   playBossArrival(x: number, laneFloorY: number): void {
+    const outerBeam = this.scene.add
+      .rectangle(x, laneFloorY - 120, 74, 280, 0xf43f5e, 0.32)
+      .setDepth(184);
+    this.scene.tweens.add({
+      targets: outerBeam,
+      scaleX: 0.1,
+      alpha: 0,
+      duration: 620,
+      ease: 'Cubic.easeOut',
+      onComplete: () => outerBeam.destroy(),
+    });
+
     const pillar = this.scene.add
-      .rectangle(x, laneFloorY - 90, 44, 210, 0xfbbf24, 0.45)
+      .rectangle(x, laneFloorY - 110, 42, 260, 0xfbbf24, 0.58)
       .setDepth(185);
     this.scene.tweens.add({
       targets: pillar,
       scaleX: 0.1,
       alpha: 0,
-      duration: 520,
+      duration: 540,
       ease: 'Cubic.easeOut',
       onComplete: () => pillar.destroy(),
     });
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const ring = this.scene.add
-        .ellipse(x, laneFloorY, 26, 12, 0xf43f5e, 0)
-        .setStrokeStyle(3, i === 0 ? 0xfde047 : 0xf43f5e, 0.95)
+        .ellipse(x, laneFloorY, 30, 13, 0xf43f5e, 0)
+        .setStrokeStyle(3.5, i === 1 ? 0xf43f5e : 0xfde047, 0.96)
         .setDepth(186);
       this.scene.tweens.add({
         targets: ring,
-        scaleX: 4.8 + i * 1.4,
-        scaleY: 2.6 + i * 0.8,
+        scaleX: 5.4 + i * 1.6,
+        scaleY: 2.9 + i * 0.9,
         alpha: 0,
-        delay: i * 110,
-        duration: 540,
+        delay: i * 95,
+        duration: 580,
         ease: 'Cubic.easeOut',
         onComplete: () => ring.destroy(),
       });
     }
 
-    this.scene.cameras.main.shake(280, 0.0065);
+    // Radial ember burst announcing a heavy Final Boss arrival.
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 2 * i) / 10;
+      const shard = this.scene.add
+        .polygon(x, laneFloorY - 20, [0, -6, 4, 0, 0, 6, -4, 0], i % 2 === 0 ? 0xfbbf24 : 0xf43f5e, 0.95)
+        .setDepth(187);
+      this.scene.tweens.add({
+        targets: shard,
+        x: x + Math.cos(a) * 64,
+        y: laneFloorY - 20 + Math.sin(a) * 38,
+        alpha: 0,
+        scale: 0.25,
+        duration: 460,
+        ease: 'Quad.easeOut',
+        onComplete: () => shard.destroy(),
+      });
+    }
+
+    this.scene.cameras.main.shake(380, 0.0085);
   }
 
   /** Rising energy surge along the Player Fort when upgrading the point generator. */

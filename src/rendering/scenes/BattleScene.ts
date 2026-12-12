@@ -464,7 +464,9 @@ export class BattleScene extends Phaser.Scene {
         this.vfx.playWaveEscalation(event.kind, this.getLaneBounds());
         this.showBanner(
           `WAVE ${waveNum} / 3 — ${event.difficulty.toUpperCase()}`,
-          event.kind === 'final' ? 'Final push across all 5 lanes!' : 'Defend the fort line',
+          event.kind === 'final'
+            ? 'Final Boss assault! Break the Enemy Fort to stop reinforcements!'
+            : 'Defend the fort line',
           theme.bg,
           theme.accent,
           1700,
@@ -476,8 +478,8 @@ export class BattleScene extends Phaser.Scene {
         const bossName = def?.name ?? event.monsterId;
         const subtitle =
           event.tier > 0
-            ? `Stage ${event.stage} Milestone Boss (Tier ${event.tier}) • Lane ${event.lane + 1}`
-            : `Stage ${event.stage} Introductory Boss • Lane ${event.lane + 1}`;
+            ? `Stage ${event.stage} Milestone Final Boss (Tier ${event.tier}) • Lane ${event.lane + 1} • Break the Enemy Fort!`
+            : `Stage ${event.stage} Final Boss • Lane ${event.lane + 1} • Break the Enemy Fort!`;
         this.vfx.playBossIncoming(
           this.laneCenterY(event.lane),
           this.laneHeight(),
@@ -485,7 +487,7 @@ export class BattleScene extends Phaser.Scene {
           event.stage,
           event.tier,
         );
-        this.showBanner(`BOSS INCOMING: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2600);
+        this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2800);
         break;
       }
       case 'wavesCleared': {

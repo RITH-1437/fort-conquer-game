@@ -52,6 +52,7 @@ export class BattleHudController {
       session: host.getSession(),
       audio: host.getAudio(),
       stageNumber: stage,
+      catalog: host.getCatalog(),
       onRestart: () => host.restartStage(stage),
       onPause: () => this.pause(),
     });
