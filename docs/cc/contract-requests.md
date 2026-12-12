@@ -97,10 +97,12 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **From:** AGY (audit + relayed from User request)
 - **Date:** 2026-12-12
 - **Need:**
-  1. **Fix Stage 1 progression / storage softlock (`src/ui/profile/profile.ts` + `src/data/monsters/unlocks.ts`):**
-     - Today `newProfile()` starts with `STARTING_COUNT = 3` Dogs and `fortLevel = 1` (capacity `3/3` FULL!), `BEAST_UNLOCK_STAGE` already has `boar: 1`, and winning Stage 1 gives `12 coins` (not enough for Fort Lv 2 at `20 coins`), so after winning Stage 1 the player is **blocked from buying a new monster** (`storage-full`) and has **no early fusion recipe** until Stage 4 (`tiger`)!
+  1. **Fix Stage 1 Dog-only opening & stale v1/dev save leak (`src/ui/profile/profile.ts` + `src/data/monsters/unlocks.ts`):**
+     - **Why `npm run dev` (`:5173`) still opens medium-level monsters (Tiger, Lion, Falcon, Angel, Dragon) while `preview` (`:4173`) opens only Dog:** `migrateV1()` in `profile.ts:351-360` migrated old pre-Store dev saves on `:5173` into v2 while **keeping all 6 original beasts (`['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon']` + `old.beasts`)**! So any dev browser that ever ran before the Store PR still shows medium-level monsters open at Stage 1.
+     - Additionally, `newProfile()` starts with `STARTING_COUNT = 3` Dogs and `fortLevel = 1` (storage `3/3` FULL!), `BEAST_UNLOCK_STAGE` still has `boar: 1` (opening Boar at Stage 1 instead of Dog-only), and winning Stage 1 gives `12 coins` (short of Fort Lv 2's `20 coins`), blocking players from buying a new monster after winning Stage 1.
      - **Requested fix:**
-       - Stage 1 opens **ONLY Dog** (`dog: 1`; move `boar` to `2` alongside `fox: 2`, `bat: 2`, `wasp: 2`).
+       - Bump `PROFILE_VERSION` to **`3`** (and reset old v1/v2 saves with un-earned medium beasts on Stage 1, or drop `migrateV1`'s 6-beast grant) so `npm run dev` (`:5173`) starts cleanly with **ONLY `dog` (Scout Hound)**!
+       - Stage 1 opens **ONLY `dog` (Scout Hound)**: keep `dog: 1` and move `boar` from `1` → **`2`** (alongside `fox: 2`, `bat: 2`, `wasp: 2`).
        - Start a new profile with **`STARTING_COUNT = 1`** Dog (`Storage: 1 / 3` — 2 free slots!). Winning Stage 1 gives coins (`>= 12`) + `+1 Dog` (now `2 / 3`) and unlocks Stage 2 beasts in the Store so the player can immediately **buy a new monster** (`boar` or `fox`) and **combine 3 beasts in the Lab** (with an early Stage 2 recipe like `dog + dog + boar` or `dog + dog + fox`) into a stronger hybrid (3 → 1, freeing 2 slots)!
   2. **Fix 3 concrete bugs in `src/ui/lab/LabScene.ts`:**
      - **Negative Lab counts on `loadRecipe`:** Clicking a recipe you lack ingredients for sets `this.picks = [...recipe.ingredients]`, causing `available(id)` on the left cards to display **`× -1 in Lab` / `× -2 in Lab`**. Clamp `Math.max(0, ...)` and/or show `showErrorPopupCard` instead of allowing negative available counts.
