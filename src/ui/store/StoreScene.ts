@@ -99,7 +99,7 @@ export class StoreScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
     this.button(222, 36, 114, 40, 'STORAGE', 0x0c4a6e, () => {
-      this.scene.start('storage');
+      this.scene.start('lab');
     });
     this.button(344, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
       if (this.changelogOpen) return;
