@@ -32,24 +32,30 @@ export const BOSS_WARNING_MS = 3000;
 /** Milestone tier: stage / 5 for stages 5, 10, 15…; 0 otherwise (incl. Stage 1). */
 export const bossTierOf = (stage: number): number => (stage % 5 === 0 ? stage / 5 : 0);
 
-/** Stage-wide multiplier for regular enemies; grows slowly with stage number. */
-const stageScale = (stage: number, wave: WaveKind): UnitScale => {
-  const waveBoost = wave === 'normal' ? 1 : wave === 'mid' ? 1.1 : 1.2;
+/** Stage-wide multiplier for regular enemies; Wave 1 starts slow, Wave 2 ramps up, Wave 3 presses hard. */
+export const stageScale = (stage: number, wave: WaveKind): UnitScale => {
+  const waveBoost = wave === 'normal' ? 1 : wave === 'mid' ? 1.12 : 1.25;
+  const speed = wave === 'normal' ? 0.78 : wave === 'mid' ? 1 : 1.05;
   return {
     hp: round2((1 + 0.08 * (stage - 1)) * waveBoost),
     power: round2((1 + 0.05 * (stage - 1)) * waveBoost),
+    speed,
   };
 };
 
-/** Boss stats. Stage 1's Warden stays moderate; milestones scale by tier. */
+/** Tough, hard-to-break Final Boss stats for every stage (steady speed = 1; milestone tiers add extra heft). */
 export const bossScale = (stage: number): UnitScale => {
   const tier = bossTierOf(stage);
-  if (tier === 0) return { hp: 1, power: 1, haste: 1 };
-  return { hp: round2(1 + 0.75 * tier), power: round2(1 + 0.25 * tier), haste: round2(1 + 0.1 * tier) };
+  return {
+    hp: round2(3.5 + 0.35 * (stage - 1) + 1.25 * tier),
+    power: round2(1.35 + 0.08 * (stage - 1) + 0.2 * tier),
+    haste: round2(1 + 0.05 * tier),
+    speed: 1,
+  };
 };
 
-/** Escorts that come with the boss in the final wave. */
-export const escortCount = (stage: number): number => (stage === 1 ? 1 : 2 + bossTierOf(stage));
+/** Escorts that march with the Final Boss in Wave 3. */
+export const escortCount = (stage: number): number => 3 + Math.floor(stage / 5);
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -92,8 +98,8 @@ const planWave = (stage: number, kind: WaveKind, pool: EnemyPool): PlannedSpawn[
     });
   }
 
-  if (kind === 'final' && isBossStage(stage)) {
-    const escortScale = { ...scale, hp: round2((scale.hp ?? 1) * 1.25) };
+  if (kind === 'final') {
+    const escortScale = { ...scale, hp: round2((scale.hp ?? 1) * 1.25), speed: 1 };
     for (let i = 0; i < escortCount(stage); i++) {
       const id = pick(pool.elites, i) ?? pick(pool.walkers, i);
       const lane = ESCORT_LANES[i % ESCORT_LANES.length] ?? BOSS_LANE;
@@ -135,6 +141,7 @@ export const buildStageDef = (stage: number, pool: EnemyPool): StageDef => {
     isBoss: isBossStage(stage),
     bossTier: bossTierOf(stage),
     waves: WAVE_ORDER.map((kind) => timeWave(stage, kind, planWave(stage, kind, pool))),
+    endlessPool: pool,
   };
 };
 

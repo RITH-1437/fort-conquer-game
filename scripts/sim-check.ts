@@ -52,23 +52,32 @@ const check = (name: string, ok: boolean, detail = ''): void => {
 const rejections = (events: BattleEvent[]) =>
   events.flatMap((e) => (e.type === 'actionRejected' ? [e.reason] : []));
 
-// 1. Generator income: 2/s at level 1, exact whole points.
+// 1. Generator income: 1/s at level 1 (10-level curve 1 -> 5/s).
 {
   const s = createBattleSession(config, catalog);
   for (let i = 0; i < ticksFor(1000); i++) s.step();
-  check('generator L1 earns 2 points/sec', s.state.economy.points === config.startingPoints + 2, `points=${s.state.economy.points}`);
+  check('generator L1 earns 1 point/sec', s.state.economy.points === config.startingPoints + 1, `points=${s.state.economy.points}`);
 }
 
-// 2. Upgrades 2/s → 3/s → 5/s, and max level is rejected.
+// 2. Upgrades across all 10 levels (1 → 1.2 → 1.5 → 2 → 2.5 → 3 → 3.5 → 4 → 4.5 → 5), and max level is rejected.
 {
-  const s = createBattleSession({ ...config, startingPoints: 50 }, catalog);
+  const s = createBattleSession({ ...config, startingPoints: 99 }, catalog);
+  const rates: number[] = [];
+  for (let lv = 2; lv <= 10; lv++) {
+    s.state.economy.points = 99;
+    s.queue({ type: 'upgradeGenerator' });
+    const ev = s.step();
+    rates.push(...ev.flatMap((e) => (e.type === 'generatorUpgraded' ? [e.rate] : [])));
+  }
+  s.state.economy.points = 99;
   s.queue({ type: 'upgradeGenerator' });
-  s.queue({ type: 'upgradeGenerator' });
-  s.queue({ type: 'upgradeGenerator' });
-  const events = s.step();
-  const levels = events.flatMap((e) => (e.type === 'generatorUpgraded' ? [e.rate] : []));
-  check('generator upgrades to 3/s then 5/s', levels.join(',') === '3,5', `rates=${levels.join(',')}`);
-  check('upgrade past level 3 is rejected', rejections(events).includes('generator-max'));
+  const overflow = s.step();
+  check(
+    'generator upgrades across levels 2..10 (1.2 -> 5/s)',
+    rates.join(',') === '1.2,1.5,2,2.5,3,3.5,4,4.5,5',
+    `rates=${rates.join(',')}`,
+  );
+  check('upgrade past level 10 is rejected', rejections(overflow).includes('generator-max'));
 }
 
 // 2b. Store upgrade: a battle can start at a higher generator level.
@@ -76,7 +85,7 @@ const rejections = (events: BattleEvent[]) =>
   const s = createBattleSession({ ...config, startingGeneratorLevel: 2 }, catalog);
   check('battle starts at the bought generator level', s.state.economy.generatorLevel === 2);
   for (let i = 0; i < ticksFor(1000); i++) s.step();
-  check('starting Lv2 earns 3 points/sec', s.state.economy.points === config.startingPoints + 3, `points=${s.state.economy.points}`);
+  check('starting Lv2 earns 1.2 points/sec', s.state.economy.points === config.startingPoints + 1.2, `points=${s.state.economy.points}`);
 }
 
 // 3. Summon checks: points and per-card cooldown.
@@ -140,14 +149,15 @@ const rejections = (events: BattleEvent[]) =>
   check('Lion defeats an enemy Dog in melee', died?.type === 'unitDied' && died.side === 'enemy');
 }
 
-// 7. Shared Fort HP across lanes → victory.
+// 7. Shared Fort HP across lanes → victory (Enemy Fort Lv1 = 2000 HP).
 {
-  const fast = { ...catalog, falcon: { ...catalog.falcon!, breachDamage: 400, summonCooldownMs: 0, cost: 0 } };
+  const fast = { ...catalog, falcon: { ...catalog.falcon!, breachDamage: 800, summonCooldownMs: 0, cost: 0 } };
   const s = createBattleSession({ ...config, startingPoints: 0 }, fast);
   for (const lane of [0, 2, 4] as const) s.queue({ type: 'summon', monsterId: 'falcon', lane });
   const all: BattleEvent[] = [];
   for (let i = 0; i < ticksFor(10_000); i++) all.push(...s.step());
   const lanesHit = new Set(all.flatMap((e) => (e.type === 'fortDamaged' ? [e.lane] : [])));
+  check('default enemy fort starts at 2000 HP and player fort at 1000 HP', config.enemyFortHp === 2000 && config.playerFortHp === 1000);
   check('breaches from 3 lanes drain one shared Enemy Fort HP', lanesHit.size === 3 && s.state.forts.enemy.hp === 0);
   check('enemy fort at 0 → victory', s.state.outcome === 'victory');
 }
@@ -225,9 +235,9 @@ const pool: EnemyPool = { walkers: ['dog'], fliers: ['falcon'], elites: ['lion']
   const [n, m, f] = count(7);
   check('waves escalate in size (Easy < Medium < Hard to Break)', n! < m! && m! < f!, `${n}/${m}/${f}`);
   const bossIn = (stage: number) => buildStageDef(stage, pool).waves[2]!.spawns.filter((s) => s.isBoss).length;
-  check('boss only in the final wave of boss stages', bossIn(1) === 1 && bossIn(5) === 1 && bossIn(7) === 0);
+  check('every stage has a Final Boss in Wave 3', bossIn(1) === 1 && bossIn(5) === 1 && bossIn(7) === 1);
   const hp = (stage: number) => bossScale(stage).hp ?? 1;
-  check('boss durability scales with tier; Stage 1 stays moderate', hp(1) < hp(5) && hp(5) < hp(10) && hp(10) < hp(15), `${hp(1)}/${hp(5)}/${hp(10)}/${hp(15)}`);
+  check('Final Boss is tough on Stage 1 and scales sharply by stage/tier', hp(1) >= 3.5 && hp(1) < hp(5) && hp(5) < hp(10) && hp(10) < hp(15), `${hp(1)}/${hp(5)}/${hp(10)}/${hp(15)}`);
 }
 
 // 9b. Worlds: 10 worlds × 10 stages = 100 stages, each world ends on a boss.
@@ -239,16 +249,16 @@ const pool: EnemyPool = { walkers: ['dog'], fliers: ['falcon'], elites: ['lion']
   check('all 100 stages build 3 waves', Array.from({ length: MAX_STAGE }, (_, i) => buildStageDef(i + 1, pool)).every((d) => d.waves.length === 3));
 }
 
-// 10. Wave runner: waves start in order, boss is announced, clearing all waves wins.
+// 10. Wave runner: waves start in order, every stage spawns a Final Boss, and infinite reinforcements continue while Enemy Fort HP > 0.
 const stageConfig: BattleConfig = { ...config, playerFortHp: 1_000_000, startingPoints: 0 };
-const runStage = (stage: number) => {
+const runStage = (stage: number, maxTicks = 5000) => {
   const def = buildStageDef(stage, pool);
   const s = createStageSession(stageConfig, catalog, def);
-  // Enemies now stay and siege the fort until killed, so defend every lane.
+  // Enemies stay and siege the fort until killed, so defend every lane.
   for (const lane of [0, 1, 2, 3, 4] as const) s.queue({ type: 'summon', monsterId: 'tower', lane });
   const all: BattleEvent[] = [];
   let bossHp = 0;
-  for (let i = 0; i < 20_000 && s.state.outcome === 'ongoing'; i++) {
+  for (let i = 0; i < maxTicks && s.state.outcome === 'ongoing'; i++) {
     all.push(...s.step());
     const boss = s.state.units.find((u) => u.isBoss);
     if (boss) bossHp = Math.max(bossHp, boss.maxHp);
@@ -256,17 +266,20 @@ const runStage = (stage: number) => {
   return { s, def, all, bossHp };
 };
 {
-  const { s, all, bossHp } = runStage(5);
+  const { s, all, bossHp } = runStage(5, 5000);
   const started = all.flatMap((e) => (e.type === 'waveStarted' ? [e.difficulty] : []));
   check('waves start Easy → Medium → Hard to Break', started.join(',') === 'Easy,Medium,Hard to Break', started.join(','));
   const boss = all.find((e) => e.type === 'bossIncoming');
   check('bossIncoming fires on a boss stage', boss?.type === 'bossIncoming' && boss.tier === 1);
   const expectedBossHp = Math.round(catalog.lion!.durability * (bossScale(5).hp ?? 1));
   check('boss spawns with tier-scaled HP', bossHp === expectedBossHp, `maxHp=${bossHp}`);
-  check('clearing all 3 waves → victory', s.state.outcome === 'victory' && all.some((e) => e.type === 'wavesCleared'));
-  check('wave progress ends as cleared', s.state.waves?.status === 'cleared' && s.state.waves.waveIndex === 2);
-  const noBoss = runStage(3).all;
-  check('no bossIncoming on a regular stage', !noBoss.some((e) => e.type === 'bossIncoming'));
+  check(
+    'infinite enemy beasts keep spawning while Enemy Fort has HP',
+    s.state.outcome === 'ongoing' && (s.state.waves?.endlessSpawned ?? 0) >= 5,
+    `endless=${s.state.waves?.endlessSpawned ?? 0}`,
+  );
+  const stage3 = runStage(3, 5000);
+  check('regular stages also spawn a Final Boss', stage3.all.some((e) => e.type === 'bossIncoming'));
 }
 
 // 11. Replays stay exact with waves running.

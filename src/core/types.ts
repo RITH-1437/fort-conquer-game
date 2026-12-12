@@ -112,14 +112,26 @@ export interface FusionRecipe {
 // Economy
 // ---------------------------------------------------------------------------
 
-export type GeneratorLevel = 1 | 2 | 3;
-export const MAX_GENERATOR_LEVEL: GeneratorLevel = 3;
+export type GeneratorLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export const MAX_GENERATOR_LEVEL: GeneratorLevel = 10;
+export type GeneratorUpgradeLevel = Exclude<GeneratorLevel, 1>;
 
-/** Battle points per second for each generator level. */
-export const GENERATOR_RATES: Readonly<Record<GeneratorLevel, number>> = { 1: 2, 2: 3, 3: 5 };
+/** Battle points per second for each generator level (1 → 5 pts/s across 10 levels). */
+export const GENERATOR_RATES: Readonly<Record<GeneratorLevel, number>> = {
+  1: 1,
+  2: 1.2,
+  3: 1.5,
+  4: 2,
+  5: 2.5,
+  6: 3,
+  7: 3.5,
+  8: 4,
+  9: 4.5,
+  10: 5,
+};
 
 /** Cost to upgrade *to* the given level. */
-export type GeneratorUpgradeCosts = Readonly<Record<2 | 3, number>>;
+export type GeneratorUpgradeCosts = Readonly<Record<GeneratorUpgradeLevel, number>>;
 
 export interface StoreItem {
   readonly monsterId: MonsterId;
@@ -152,6 +164,8 @@ export interface UnitScale {
   readonly power?: number;
   /** Divides the attack interval (higher = faster strikes). */
   readonly haste?: number;
+  /** Multiplies movement speed along the lane (default 1). */
+  readonly speed?: number;
 }
 
 export interface WaveSpawn {
@@ -174,6 +188,8 @@ export interface StageDef {
   /** stage / 5 for milestone stages, 0 otherwise (Stage 1 uses its own intro tuning). */
   readonly bossTier: number;
   readonly waves: readonly WaveDef[];
+  /** Enemy pool used for endless reinforcements while Enemy Fort HP > 0. */
+  readonly endlessPool?: EnemyPool;
 }
 
 /**
@@ -209,6 +225,8 @@ export interface WaveProgress {
   spawned: number;
   /** Time the last spawn of the current wave was placed. */
   lastSpawnAtMs: number;
+  /** Count of endless reinforcement spawns placed after Wave 3 finishes while Enemy Fort stands. */
+  endlessSpawned?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,6 +275,8 @@ export interface UnitState {
   readonly power: number;
   /** Divides the attack interval. */
   readonly haste: number;
+  /** Multiplies lane movement speed (wave pacing). */
+  readonly speedMul: number;
   readonly isBoss: boolean;
   /** Simulation time when the unit may attack again. */
   nextAttackAtMs: number;

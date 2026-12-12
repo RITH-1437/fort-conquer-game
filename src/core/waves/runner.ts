@@ -19,9 +19,25 @@ import {
   type BattleConfig,
   type BattleEvent,
   type BattleState,
+  type EnemyPool,
+  type LaneIndex,
   type MonsterCatalog,
+  type MonsterId,
   type StageDef,
 } from '../types.ts';
+import { spawnGapMs, stageScale } from './stages.ts';
+
+const ENDLESS_LANES: readonly LaneIndex[] = [2, 0, 4, 1, 3];
+
+const pickEndlessMonster = (pool: EnemyPool, index: number): MonsterId | undefined => {
+  if (index % 5 === 4 && pool.elites.length > 0) {
+    return pool.elites[Math.floor(index / 5) % pool.elites.length];
+  }
+  if (index % 3 === 2 && pool.fliers.length > 0) {
+    return pool.fliers[Math.floor(index / 3) % pool.fliers.length];
+  }
+  return pool.walkers[index % pool.walkers.length];
+};
 
 /** Pause before each wave, for the HUD banner. */
 export const WAVE_COUNTDOWN_MS = 3000;
@@ -38,6 +54,7 @@ export const startStage = (state: BattleState, stage: StageDef): void => {
     waveStartAtMs: state.timeMs + WAVE_COUNTDOWN_MS,
     spawned: 0,
     lastSpawnAtMs: state.timeMs,
+    endlessSpawned: 0,
   };
 };
 
@@ -88,11 +105,32 @@ export const stepWaves = (
     const isFinal = progress.waveIndex === stage.waves.length - 1;
     const alive = enemiesAlive(state);
     if (isFinal) {
-      if (alive) return;
-      progress.status = 'cleared';
-      state.outcome = 'victory';
-      events.push({ type: 'wavesCleared', stage: stage.stage });
-      events.push({ type: 'outcome', outcome: 'victory' });
+      // Infinite enemy reinforcements while the Enemy Fort still has HP:
+      // victory requires destroying the Enemy Fort (state.forts.enemy.hp <= 0).
+      if (state.forts.enemy.hp > 0 && stage.endlessPool) {
+        const gap = spawnGapMs(stage.stage);
+        if (state.timeMs - progress.lastSpawnAtMs >= gap) {
+          const idx = progress.endlessSpawned ?? 0;
+          const monsterId = pickEndlessMonster(stage.endlessPool, idx);
+          const lane = ENDLESS_LANES[idx % ENDLESS_LANES.length]!;
+          if (monsterId) {
+            const placed = spawnUnit(
+              state,
+              catalog,
+              'enemy',
+              monsterId,
+              lane,
+              events,
+              stageScale(stage.stage, 'final'),
+              false,
+            );
+            if (typeof placed !== 'string') {
+              progress.endlessSpawned = idx + 1;
+              progress.lastSpawnAtMs = state.timeMs;
+            }
+          }
+        }
+      }
       return;
     }
     if (alive && state.timeMs - progress.lastSpawnAtMs < WAVE_TIMEOUT_MS) return;

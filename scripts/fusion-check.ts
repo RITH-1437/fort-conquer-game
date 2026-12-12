@@ -199,7 +199,7 @@ for (const h of HYBRID_MONSTERS) {
 {
   for (const m of BASE_MONSTERS) check(`${m.id} has an unlock stage`, Number.isFinite(storeUnlockStage(m.id)));
   check('a new player owns only the Dog', STARTER_BEASTS.length === 1 && STARTER_BEASTS[0] === 'dog');
-  check('Stage 1 Store offers only weak beasts (cost ≤ 4)', storeBeastsAt(1).every((m) => m.cost <= 4), storeBeastsAt(1).map((m) => m.id).join(','));
+  check('Stage 1 Store offers ONLY Dog (Scout Hound)', storeBeastsAt(1).map((m) => m.id).join(',') === 'dog', storeBeastsAt(1).map((m) => m.id).join(','));
   const s1 = enemyPoolForStage(1);
   const s1ids = [...s1.walkers, ...s1.fliers, ...s1.elites, s1.warden, s1.boss];
   check('Stage 1 enemies are only the Dog', s1ids.every((id) => id === 'dog'), s1ids.join(','));
@@ -255,13 +255,15 @@ for (const h of HYBRID_MONSTERS) {
   check('Hybrid is not a rendered tab', !STORE_TABS.includes('Hybrid'));
   check('store has 4 type tabs', STORE_TABS.length === 4, STORE_TABS.join(','));
 
-  // Generator upgrade path: priced to reach 3/s and 5/s, strictly increasing.
-  check('generator upgrade to L2 is priced', GENERATOR_UPGRADE_COSTS[2] > 0, `${GENERATOR_UPGRADE_COSTS[2]}`);
-  check('generator upgrade to L3 is priced', GENERATOR_UPGRADE_COSTS[3] > 0, `${GENERATOR_UPGRADE_COSTS[3]}`);
+  // Generator upgrade path: priced across all 10 levels (2..10), strictly increasing.
+  const genLevels = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+  for (const lv of genLevels) {
+    check(`generator upgrade to L${lv} is priced`, GENERATOR_UPGRADE_COSTS[lv] > 0, `${GENERATOR_UPGRADE_COSTS[lv]}`);
+  }
   check(
-    'generator upgrades get more expensive',
-    GENERATOR_UPGRADE_COSTS[3] > GENERATOR_UPGRADE_COSTS[2],
-    `${GENERATOR_UPGRADE_COSTS[2]} -> ${GENERATOR_UPGRADE_COSTS[3]}`,
+    'generator upgrades strictly increase across levels 2..10',
+    genLevels.every((lv, i) => i === 0 || GENERATOR_UPGRADE_COSTS[lv] > GENERATOR_UPGRADE_COSTS[genLevels[i - 1]!]),
+    genLevels.map((lv) => GENERATOR_UPGRADE_COSTS[lv]).join(' -> '),
   );
 }
 

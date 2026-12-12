@@ -16,14 +16,14 @@ import { BASE_MONSTERS } from './base.ts';
 /** Beasts a brand-new player owns. */
 export const STARTER_BEASTS: readonly MonsterId[] = ['dog'];
 
-/** First stage at which each base beast can be bought in the Store. Weak first. */
+/** First stage at which each base beast can be bought in the Store. Stage 1 opens ONLY Dog (Scout Hound). */
 export const BEAST_UNLOCK_STAGE: Readonly<Record<MonsterId, number>> = {
   dog: 1,
-  boar: 1,
+  boar: 2,
+  fox: 2,
   bat: 2,
   wasp: 2,
   falcon: 3,
-  fox: 3,
   tiger: 4,
   beetle: 4,
   angel: 5,

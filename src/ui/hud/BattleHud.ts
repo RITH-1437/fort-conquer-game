@@ -460,6 +460,9 @@ export class BattleHud {
       } else if (waves.status === 'cleared') {
         this.waveText.setText('All 3 waves cleared!');
         this.waveText.setColor('#6ee7b7');
+      } else if (kind === 'final' && waves.status === 'clearing') {
+        this.waveText.setText('Wave 3/3 — SIEGE ENEMY FORT!');
+        this.waveText.setColor('#fda4af');
       } else {
         this.waveText.setText(`Wave ${waves.waveIndex + 1}/3 — ${difficulty}`);
         this.waveText.setColor(kind === 'final' ? '#fda4af' : kind === 'mid' ? '#fcd34d' : '#cbd5e1');

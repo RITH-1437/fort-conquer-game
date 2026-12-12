@@ -14,11 +14,19 @@ import type { GeneratorUpgradeCosts, MonsterId, MonsterType, StoreItem } from '.
 import { BASE_MONSTERS } from '../monsters/base.ts';
 
 /**
- * Point generator upgrade path. Tier rates (2/s, 3/s, 5/s) are fixed by
- * `GENERATOR_RATES` in src/core/types.ts; this map owns only what the
- * upgrades cost. Kept in data so balance changes never touch src/core.
+ * Point generator upgrade path across levels 2..10 (1/s → 5/s in `GENERATOR_RATES`).
  */
-export const GENERATOR_UPGRADE_COSTS: GeneratorUpgradeCosts = { 2: 8, 3: 16 };
+export const GENERATOR_UPGRADE_COSTS: GeneratorUpgradeCosts = {
+  2: 6,
+  3: 10,
+  4: 15,
+  5: 22,
+  6: 30,
+  7: 40,
+  8: 52,
+  9: 66,
+  10: 82,
+};
 
 /**
  * Store price for a monster, scaled from its battle cost. A base monster costs

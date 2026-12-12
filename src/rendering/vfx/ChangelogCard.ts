@@ -19,6 +19,17 @@ export interface ChangelogCardHandle {
  */
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: 'v1.0.0',
+    date: 'Dec 12, 2026',
+    title: 'Mobile Play, 10-Lv Generator, Endless Siege & Sell-Back',
+    tag: 'NEW',
+    highlights: [
+      'Responsive Phaser FIT scaling (playable on phones & tablets) + Stage Select unlocked on Home.',
+      '10-level Point Generator (1 → 1.2 → 1.5 → 2 → 2.5 → 3 → 3.5 → 4 → 4.5 → 5/s) & Town Hall Lv1 1000 vs Enemy 2000 HP (×1.5/world).',
+      'Tough Final Boss on every stage, infinite enemy beasts while Enemy Fort stands, Tier-3 cap, Dog-only Stage 1, and beast sell-back.',
+    ],
+  },
+  {
     version: 'v0.9.0',
     date: 'Dec 12, 2026',
     title: 'QA Polish, Army Caps & Lazy Backgrounds',
