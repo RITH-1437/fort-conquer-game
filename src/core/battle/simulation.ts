@@ -92,6 +92,7 @@ export const spawnUnit = (
     maxHp: Math.round(def.durability * (scale.hp ?? 1)),
     power: scale.power ?? 1,
     haste: scale.haste ?? 1,
+    speedMul: scale.speed ?? 1,
     isBoss,
     nextAttackAtMs: state.timeMs,
     activity: 'advancing',
@@ -234,7 +235,7 @@ const updateUnit = (
 
   // 4. Advance.
   unit.activity = 'advancing';
-  const step = (def.speed * state.config.tickMs) / 1000;
+  const step = (def.speed * unit.speedMul * state.config.tickMs) / 1000;
   unit.position = Math.min(1, Math.max(0, unit.position + direction(unit.side) * step));
 };
 

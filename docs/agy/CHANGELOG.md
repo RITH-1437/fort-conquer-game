@@ -7,6 +7,24 @@ All notable changes, art milestones, balance updates, and bug fixes are document
 
 ---
 
+## v1.0.0 — Dec 12, 2026 (Mobile Scaling, 10-Level Generator, Endless Siege, Town Hall Balance & Sell-Back)
+
+- **Mobile & Stage Select (`src/main.ts`, `index.html`, `vercel.json` — PR #54):**
+  - Added responsive `Phaser.Scale.FIT` + `CENTER_BOTH` scaling and `overflow: hidden` so the game fits phones, tablets, and narrow desktop windows cleanly.
+  - Registered `StageSelectScene` (`'stages'`), activating the **STAGES** button on Home.
+  - Added `vercel.json` long-lived `Cache-Control` headers for `/assets/*`.
+- **10-Level Point Generator & Town Hall Rebalance (`src/core/types.ts`, `config.ts`, `store.ts`, `profile.ts` — PR #54):**
+  - Expanded Point Generator to **10 levels**: `1 → 1.2 → 1.5 → 2 → 2.5 → 3 → 3.5 → 4 → 4.5 → 5` pts/s (in-battle and in Store's 2×5 pip grid).
+  - Rebalanced **Player Lv 1 Town Hall = `1,000` HP** (`1,000 → 10,000`) and **Enemy Lv 1 Town Hall = `2,000` HP** scaling `×1.5` per world.
+- **Hard-to-Break Final Boss Every Stage + Infinite Enemy Beasts (`stages.ts`, `runner.ts`, `simulation.ts` — PR #54):**
+  - Every stage (`1–100`) now ends Wave 3 with a tough, steady-speed Final Boss (`3.5×`+ HP scaling steeply by stage/tier).
+  - Wave 1 starts slower & lighter (`0.78×` speed), Wave 2 ramps up, and once Wave 3 spawns finish, **infinite enemy reinforcements** keep marching as long as the Enemy Base still has HP!
+- **Stage 1 Dog-Only Opening, Tier-3 Cap & Sell-Back Economy (`profile.ts`, `unlocks.ts`, `StoreScene.ts` — PR #54):**
+  - New players start at **Storage `1/3`** with 1 Scout Hound (leaving 2 free slots so Stage 1 rewards are never discarded), and Stage 1 Store opens ONLY Dog (`boar` & `fox` unlock at Stage 2).
+  - Capped hybrid upgrades at **Tier 3 MAX** (Blue → Purple → Red) and added **Sell-Back** buttons in Store (`60%` for base beasts, `+20%` profit for hybrids).
+
+---
+
 ## v0.9.0 — Dec 12, 2026 (QA Report Fixes, Army Caps & Changelog)
 
 - **Battle UX & Army Cap Visibility (PR #48):**

@@ -20,26 +20,37 @@
  *   first: see src/data/monsters/unlocks.ts), extra Lab copies, and
  *   generator upgrades. Battles start at the bought generator level.
  */
-import type { FusionRecipe, GeneratorLevel, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
+import type { FusionRecipe, GeneratorLevel, GeneratorUpgradeLevel, MonsterCatalog, MonsterDef, MonsterId, Movement } from '../../core/types.ts';
 import { GENERATOR_RATES, MAX_GENERATOR_LEVEL } from '../../core/types.ts';
 import { MAX_STAGE } from '../../core/waves/worlds.ts';
 import { BASE_MONSTERS } from '../../data/monsters/base.ts';
 import { STARTER_BEASTS, storeUnlockStage } from '../../data/monsters/unlocks.ts';
 import { storePriceFor } from '../../data/store/store.ts';
 
-export const PROFILE_VERSION = 2;
-export const MAX_HYBRID_TIER = 5;
+export const PROFILE_VERSION = 3;
+/** Hybrids upgrade up to 3 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red MAX). */
+export const MAX_HYBRID_TIER = 3;
 /** Battle deck size (keys Q W E R T Y). */
 export const DECK_SIZE = 6;
 
 const STORAGE_KEY = 'fort-conquer.profile';
-/** Copies of each starter beast a new player gets for the Lab. */
-const STARTING_COUNT = 3;
-/** Coin price of each generator upgrade bought in the Store. */
-export const GENERATOR_COIN_PRICES: Readonly<Record<2 | 3, number>> = { 2: 30, 3: 80 };
+/** Copies of each starter beast a new player gets (1 Dog → Storage 1/3, leaving 2 free slots). */
+const STARTING_COUNT = 1;
+/** Coin price of each generator upgrade (levels 2..10) bought in the Store. */
+export const GENERATOR_COIN_PRICES: Readonly<Record<GeneratorUpgradeLevel, number>> = {
+  2: 12,
+  3: 22,
+  4: 35,
+  5: 50,
+  6: 70,
+  7: 95,
+  8: 125,
+  9: 160,
+  10: 200,
+};
 
-/** Player fort (base) HP at each fort level 1..10 (user-specified). */
-export const FORT_HP_BY_LEVEL: readonly number[] = [2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
+/** Player fort (Town Hall) HP at each fort level 1..10 (Lv 1 = 1,000 HP → Lv 10 = 10,000 HP). */
+export const FORT_HP_BY_LEVEL: readonly number[] = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
 export const MAX_FORT_LEVEL = FORT_HP_BY_LEVEL.length;
 /** Coin price to reach fort level 2..10 (index 0 = level 2). */
 export const FORT_COIN_PRICES: readonly number[] = [20, 35, 50, 70, 90, 120, 150, 190, 240];
@@ -219,7 +230,44 @@ export const buyBeast = (p: PlayerProfile, id: MonsterId): PlayerProfile => {
 
 /** Coin price of the next generator level, or null at max. */
 export const generatorPrice = (p: PlayerProfile): number | null =>
-  p.generatorLevel >= MAX_GENERATOR_LEVEL ? null : GENERATOR_COIN_PRICES[(p.generatorLevel + 1) as 2 | 3];
+  p.generatorLevel >= MAX_GENERATOR_LEVEL
+    ? null
+    : GENERATOR_COIN_PRICES[(p.generatorLevel + 1) as GeneratorUpgradeLevel];
+
+/** Sell-back value of a base beast (60% of buy price). */
+export const sellBeastPrice = (id: MonsterId): number => Math.max(1, Math.round(storePriceFor(id) * 0.6));
+
+/** True when the player can sell 1 copy of `id` without leaving their army empty. */
+export const canSellBeast = (p: PlayerProfile, id: MonsterId): boolean =>
+  ownedCount(p, id) > 0 && totalOwnedBeasts(p) > 1;
+
+/** Sells 1 copy of a base beast for coins (60% of buy price), freeing 1 storage slot. */
+export const sellBeast = (p: PlayerProfile, id: MonsterId): PlayerProfile => {
+  if (!canSellBeast(p, id)) return p;
+  const beasts = { ...p.beasts, [id]: ownedCount(p, id) - 1 };
+  return { ...p, beasts, coins: p.coins + sellBeastPrice(id) };
+};
+
+/**
+ * Sell-back value of a fused hybrid: 120% (+20% profit) of its 3 consumed
+ * ingredients' combined buy price, rising +20% per upgrade tier above ★1.
+ */
+export const sellHybridPrice = (p: PlayerProfile, recipe: FusionRecipe): number => {
+  const tier = Math.max(1, hybridTier(p, recipe.result));
+  const ingredientSum = recipe.ingredients.reduce((sum, id) => sum + storePriceFor(id), 0);
+  return Math.round(ingredientSum * (1.2 + (tier - 1) * 0.2));
+};
+
+export const canSellHybrid = (p: PlayerProfile, recipe: FusionRecipe): boolean =>
+  hybridTier(p, recipe.result) > 0 && totalOwnedBeasts(p) > 1;
+
+/** Sells an owned hybrid for coins (+20% profit over its 3 ingredients) and removes it. */
+export const sellHybrid = (p: PlayerProfile, recipe: FusionRecipe): PlayerProfile => {
+  if (!canSellHybrid(p, recipe)) return p;
+  const hybrids = { ...p.hybrids };
+  delete hybrids[recipe.result];
+  return { ...p, hybrids, coins: p.coins + sellHybridPrice(p, recipe) };
+};
 
 export const generatorBlock = (p: PlayerProfile): StoreBlock | null => {
   const price = generatorPrice(p);
@@ -314,11 +362,16 @@ export const battleDeck = (p: PlayerProfile, catalog: MonsterCatalog): MonsterId
 // Storage
 // ---------------------------------------------------------------------------
 
+const clampGeneratorLevel = (v: unknown): GeneratorLevel =>
+  typeof v === 'number' && Number.isInteger(v)
+    ? (Math.max(1, Math.min(MAX_GENERATOR_LEVEL, v)) as GeneratorLevel)
+    : 1;
+
 const isProfile = (v: unknown): v is PlayerProfile => {
   if (!v || typeof v !== 'object') return false;
   const p = v as Partial<PlayerProfile>;
   return (
-    (p.version === PROFILE_VERSION || p.version === (1 as number)) &&
+    (p.version === PROFILE_VERSION || p.version === (2 as number)) &&
     typeof p.stagesCleared === 'number' &&
     typeof p.beasts === 'object' &&
     p.beasts !== null &&
@@ -327,37 +380,34 @@ const isProfile = (v: unknown): v is PlayerProfile => {
   );
 };
 
-/** Loads the saved profile, or a fresh one if none exists or it is unreadable. */
+/** Loads the saved profile, or a fresh Stage-1 Dog-only profile if none exists or stale v1. */
 export const loadProfile = (): PlayerProfile => {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return newProfile();
     const parsed: unknown = JSON.parse(raw);
     if (!isProfile(parsed)) return newProfile();
-    if ((parsed.version as number) === 1) return migrateV1(parsed);
+    // Reset stale v2 saves that inherited pre-Store medium beasts on Stage 1 (stagesCleared === 0).
+    if ((parsed.version as number) === 2 && parsed.stagesCleared === 0 && Array.isArray(parsed.unlocked) && parsed.unlocked.length > 1) {
+      return newProfile();
+    }
+    const clampedHybrids: Record<MonsterId, number> = {};
+    for (const [id, tier] of Object.entries(parsed.hybrids)) {
+      if (typeof tier === 'number' && tier > 0) clampedHybrids[id] = Math.min(MAX_HYBRID_TIER, tier);
+    }
     return {
       ...parsed,
+      version: PROFILE_VERSION,
+      hybrids: clampedHybrids,
       unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_BEASTS],
       coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
-      generatorLevel: [1, 2, 3].includes(parsed.generatorLevel) ? parsed.generatorLevel : 1,
+      generatorLevel: clampGeneratorLevel(parsed.generatorLevel),
       fortLevel: clampFortLevel(parsed.fortLevel),
     };
   } catch {
     return newProfile();
   }
 };
-
-/** Version 1 saves (before the Store) owned all six original beasts: keep them, start with no coins. */
-const migrateV1 = (old: PlayerProfile): PlayerProfile => ({
-  version: PROFILE_VERSION,
-  beasts: old.beasts,
-  hybrids: old.hybrids,
-  stagesCleared: old.stagesCleared,
-  unlocked: ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon'],
-  coins: 0,
-  generatorLevel: 1,
-  fortLevel: 1,
-});
 
 export const saveProfile = (p: PlayerProfile): void => {
   try {

@@ -3,6 +3,7 @@ import {
   MAX_GENERATOR_LEVEL,
   type BattleState,
   type GeneratorLevel,
+  type GeneratorUpgradeLevel,
 } from '../types.ts';
 
 export const generatorRate = (level: GeneratorLevel): number => GENERATOR_RATES[level];
@@ -11,7 +12,7 @@ export const generatorRate = (level: GeneratorLevel): number => GENERATOR_RATES[
 export const nextUpgradeCost = (state: BattleState): number | null => {
   const { generatorLevel } = state.economy;
   if (generatorLevel >= MAX_GENERATOR_LEVEL) return null;
-  return state.config.generatorUpgradeCosts[(generatorLevel + 1) as 2 | 3];
+  return state.config.generatorUpgradeCosts[(generatorLevel + 1) as GeneratorUpgradeLevel];
 };
 
 /**

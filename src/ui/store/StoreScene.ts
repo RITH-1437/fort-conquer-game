@@ -20,6 +20,7 @@ import {
   buyBeast,
   buyFort,
   buyGenerator,
+  canSellBeast,
   fortBlock,
   fortHpFor,
   fortHpOf,
@@ -33,6 +34,8 @@ import {
   nextStage,
   ownedCount,
   saveProfile,
+  sellBeast,
+  sellBeastPrice,
   storageCapacity,
   storageFor,
   totalOwnedBeasts,
@@ -196,7 +199,10 @@ export class StoreScene extends Phaser.Scene {
     const price = beastPrice(this.profile, m.id);
     const canBuy = block === null;
     const label = block === 'storage-full' ? 'FULL' : have > 0 ? `+1 · ${price}` : `BUY · ${price}`;
-    this.button(x + w - 62, y + 62, 104, 40, label, canBuy ? 0x15803d : 0x334155, () => {
+    const sellable = canSellBeast(this.profile, m.id);
+    const buyY = sellable ? y + 40 : y + 62;
+    const buyH = sellable ? 30 : 40;
+    this.button(x + w - 58, buyY, 100, buyH, label, canBuy ? 0x15803d : 0x334155, () => {
       if (block === 'storage-full') {
         showStorageFullPopup(this, totalOwnedBeasts(this.profile), storageCapacity(this.profile));
         return;
@@ -221,6 +227,22 @@ export class StoreScene extends Phaser.Scene {
         );
       }
     }, this.dynamic);
+
+    if (sellable) {
+      const sellVal = sellBeastPrice(m.id);
+      this.button(x + w - 58, y + 76, 100, 26, `SELL +${sellVal}`, 0x9a3412, () => {
+        this.profile = sellBeast(this.profile, m.id);
+        saveProfile(this.profile);
+        this.message = '';
+        this.refresh();
+        showSuccessPopupCard(
+          this,
+          'BEAST SOLD',
+          `+${sellVal} coins`,
+          `Sold 1× ${m.name}. Storage ${totalOwnedBeasts(this.profile)}/${storageCapacity(this.profile)}.`,
+        );
+      }, this.dynamic);
+    }
     void stage;
   }
 
