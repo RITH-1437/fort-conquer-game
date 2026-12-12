@@ -9,6 +9,7 @@ import { addPager, pageCount } from '@ui/common/pager.ts';
 import {
   playStorageUpgradeVfx,
   playStorePurchaseVfx,
+  showChangelogCard,
   showNotEnoughCoinsPopup,
   showStorageFullPopup,
   showSuccessPopupCard,
@@ -66,6 +67,7 @@ export class StoreScene extends Phaser.Scene {
   private dynamic!: Phaser.GameObjects.Container;
   private message = '';
   private page = 0;
+  private changelogOpen = false;
   private static readonly PER_PAGE = 10;
 
   constructor() {
@@ -79,6 +81,7 @@ export class StoreScene extends Phaser.Scene {
   create(): void {
     this.profile = loadProfile();
     this.message = '';
+    this.changelogOpen = false;
     const { width, height } = this.scale;
     this.add.rectangle(width / 2, height / 2, width, height, C.bg);
     this.add
@@ -92,7 +95,16 @@ export class StoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
-    this.input.keyboard?.on('keydown-ESC', () => this.goHome());
+    this.button(222, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
+      if (this.changelogOpen) return;
+      this.changelogOpen = true;
+      showChangelogCard(this, () => {
+        this.changelogOpen = false;
+      });
+    });
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (!this.changelogOpen) this.goHome();
+    });
 
     this.panel(30, 100, 830, 590, 'BEASTS');
     this.panel(880, 100, 370, 285, 'POINT GENERATOR');

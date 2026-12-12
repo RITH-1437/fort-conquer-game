@@ -7,7 +7,7 @@ import { enemyPoolForStage } from '@data/monsters/unlocks.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import type { BattleScene, BattleSceneData } from '@rendering/scenes/BattleScene.ts';
 import { drawWorldBackground, loadWorldBackgroundAsync, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
-import { showErrorPopupCard } from '@rendering/vfx/index.ts';
+import { showChangelogCard, showErrorPopupCard } from '@rendering/vfx/index.ts';
 import {
   battleDeck,
   coinReward,
@@ -51,6 +51,7 @@ export class StageSelectScene extends Phaser.Scene {
   private profile!: PlayerProfile;
   private selectedWorld = 0;
   private dynamic!: Phaser.GameObjects.Container;
+  private changelogOpen = false;
 
   constructor() {
     super('stages');
@@ -64,6 +65,7 @@ export class StageSelectScene extends Phaser.Scene {
   create(data?: StageSelectSceneData): void {
     StageSelectScene.detachWatcher?.();
     this.profile = loadProfile();
+    this.changelogOpen = false;
     const defaultWorld = worldOf(nextStage(this.profile)).index - 1;
     this.selectedWorld =
       data?.worldIndex !== undefined
@@ -91,10 +93,19 @@ export class StageSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.navButton(92, 36, 130, 38, '← HOME', 0x1e293b, () => this.goHome());
+    this.navButton(224, 36, 112, 38, 'UPDATES', 0x0c4a6e, () => {
+      if (this.changelogOpen) return;
+      this.changelogOpen = true;
+      showChangelogCard(this, () => {
+        this.changelogOpen = false;
+      });
+    });
     this.navButton(112, 684, 150, 36, 'STORE [S]', 0x92400e, () => this.scene.start('store'));
     this.navButton(278, 684, 166, 36, 'MONSTER LAB [L]', 0x5b21b6, () => this.scene.start('lab'));
 
-    this.input.keyboard?.on('keydown-ESC', () => this.goHome());
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (!this.changelogOpen) this.goHome();
+    });
     this.input.keyboard?.on('keydown-S', () => this.scene.start('store'));
     this.input.keyboard?.on('keydown-L', () => this.scene.start('lab'));
     this.input.keyboard?.on('keydown-LEFT', () => this.shiftWorld(-1));
