@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { storageCapacity, fortHpOf } from '@ui/profile/profile.ts';
+import { storageCapacity } from '@ui/profile/profile.ts';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const C = {
@@ -10,10 +10,12 @@ const C = {
   muted: '#8aa0b8',
   good: '#6ee7b7',
   gold: '#fcd34d',
+  rowBg: 0x1a2430,
 } as const;
 
 export class StorageScene extends Phaser.Scene {
   private profile!: Phaser.GameObjects.Container;
+  private static readonly PER_PAGE = 12;
 
   constructor() {
     super('storage');
@@ -37,16 +39,20 @@ export class StorageScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const profile = storageCapacity; // we'll access profile in draw
-    // Note: storageCapacity is a function, need profile to call it
-    // Simplified: just show storage concept
-
-    this.backButton(width);
-
     this.add
-      .text(width / 2, height - 40, '← BACK', {
+      .text(width / 2, 70, 'Your collected monsters and hybrids', {
         fontFamily: FONT,
         fontSize: '18px',
+        color: C.muted,
+      })
+      .setOrigin(0.5);
+
+    this.backButton(width, height);
+
+    this.add
+      .text(width / 2, 600, 'BACK to return', {
+        fontFamily: FONT,
+        fontSize: '14px',
         color: C.muted,
       })
       .setOrigin(0.5);
