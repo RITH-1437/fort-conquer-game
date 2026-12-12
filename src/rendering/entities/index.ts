@@ -1,6 +1,7 @@
 export {
   clampFortArtLevel,
   enemyFortTextureKey,
+  ensureFortTexture,
   inferFortLevelFromHp,
   MAX_FORT_ART_LEVEL,
   playerFortTextureKey,

@@ -3,7 +3,7 @@ import type { MonsterDef } from '@core/types.ts';
 import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { storeUnlockStage } from '@data/monsters/unlocks.ts';
 import { stageLabel } from '@core/waves/worlds.ts';
-import { preloadMonsterSprites } from '@rendering/entities/index.ts';
+import { ensureFortTexture, preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
 import {
@@ -278,7 +278,16 @@ export class StoreScene extends Phaser.Scene {
     const x = 900;
     const level = this.profile.fortLevel;
     const hp = fortHpOf(this.profile);
-    this.text(x, 436, `Level ${level} · ${hp.toLocaleString('en-US')} HP · ${storageCapacity(this.profile)} storage`, C.gold, 19, true);
+    this.text(x, 434, `Lv ${level} · ${hp.toLocaleString('en-US')} HP · ${storageCapacity(this.profile)} cap`, C.gold, 17, true);
+
+    // Live Town Hall art preview that evolves Lv 1 -> Lv 10 as you upgrade.
+    const fortKey = ensureFortTexture(this, 'player', level);
+    if (fortKey) {
+      const icon = this.add.image(1216, 434, fortKey);
+      const scale = Math.min(54 / Math.max(1, icon.width), 56 / Math.max(1, icon.height));
+      icon.setScale(scale);
+      this.dynamic.add(icon);
+    }
 
     // Ten level pips (two rows of five) with the HP at each level.
     for (let lv = 1; lv <= MAX_FORT_LEVEL; lv++) {
