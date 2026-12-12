@@ -39,7 +39,6 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 
 - [x] Stage Select marks Stage 1 and every multiple of 5 as boss stages and starts the right battle. *(AGY: `src/ui/stages/StageSelectScene.ts` — 10 Worlds × 10 Stages, Intro Boss & Boss Tier N badges, replayable cleared stages, locked popup feedback, outcome recording.)*
 - [x] Store lists every beast (weak first, locked until its stage) and buying updates the collection. *(CC; AGY upgraded `drawGenerator()` to support 1–10 generator levels dynamically in a 2×5 grid and wired `playStorePurchaseVfx` / `playStorageUpgradeVfx`.)*
-- [x] Clicking a Store beast card opens a full monster sheet (portrait, all stats, tier / element / WALK–FLY, price, storage count) with BUY (or `STORAGE FULL`) inside it; backdrop, ✕ and ESC close it. *(AGY: `src/ui/store/MonsterDetailModal.ts` + `StoreScene.openMonsterDetail`; buying from the sheet reuses `buyBeastById`.)*
 - [x] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect. *(CC; AGY fixed negative Lab counts on `loadRecipe`, duplicate anatomy badges on repeated ingredients, clickable FUSE error popups, and `tierLevel` reveal border.)*
 - [x] `npm run typecheck`, `npm run check:sim`, `npm run check:data`, `npm run build` pass.
 
@@ -70,10 +69,6 @@ Built by CC (home page + Lab):
   - `tieredCatalog(p, MONSTER_CATALOG)`: hybrids scaled by tier (+20% HP and +15% damage per ★)
   - `battleDeck(p, catalog)`: 6 cards, up to 2 unlocked hybrids
   - All rules are pure functions, checked by `npm run check:profile`.
-- **Monster detail sheet (AGY):** `src/ui/store/MonsterDetailModal.ts` → `showMonsterDetailModal(scene, def, info)`.
-  - `info`: `{ owned, price, locked, unlockLabel?, storageLabel?, action?, onClose? }`; `action = { label, enabled, onAction }` renders the footer button and closes the sheet before running (so buy popups / purchase VFX are not hidden by the backdrop).
-  - Store opens it from a card-body click (`card.bg`), for locked beasts too. The sheet adds its own `keydown-ESC`; `StoreScene` tracks `detailOpen` so ESC doesn't also leave to Home.
-  - Reusable from Lab / deck if wanted later — it only needs a `MonsterDef`.
 - **Stage Select (built by AGY):** `src/ui/stages/StageSelectScene.ts` (re-exported from `src/ui/stages/index.ts`), scene key `'stages'`.
   - Renders all **10 Worlds × 10 Stages (100 stages)** with world background tabs (`drawWorldBackground`), `INTRO BOSS` on Stage 1, `BOSS · TIER N` on every `stage % 5 === 0`, win coin reward preview, `CLEARED · REPLAY` / `PLAY NEXT` / `LOCKED` states, and `showErrorPopupCard` on locked stage clicks.
   - Launches `BattleScene` with `catalog: tieredCatalog(...)`, `deck: battleDeck(...)`, `enemyPool: enemyPoolForStage(stage)`, `enemyPoolForStage`, `playerFortLevel`, `enemyFortLevel`, and records battle outcomes via `POST_STEP` watcher matching `HomeScene`.
