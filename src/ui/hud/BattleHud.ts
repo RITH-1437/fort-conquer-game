@@ -10,6 +10,7 @@ import {
   WAVE_ORDER,
   type BattleEvent,
   type FortState,
+  type MonsterCatalog,
   type RejectReason,
 } from '@core/types.ts';
 import {
@@ -22,6 +23,7 @@ export interface BattleHudOptions {
   readonly session: BattleSession;
   readonly audio: AudioManager;
   readonly stageNumber: number;
+  readonly catalog?: MonsterCatalog;
   readonly onRestart?: () => void;
   /** Shows a PAUSE button (and P / Esc keys) that calls this. */
   readonly onPause?: () => void;
@@ -69,9 +71,15 @@ export class BattleHud {
   private readonly scene: Phaser.Scene;
   private readonly session: BattleSession;
   private readonly audio: AudioManager;
+  private readonly catalog?: MonsterCatalog;
   private readonly root: Phaser.GameObjects.Container;
   private readonly playerFortBar: FortBarParts;
   private readonly enemyFortBar: FortBarParts;
+  private readonly bossBarContainer: Phaser.GameObjects.Container;
+  private readonly bossBarFill: Phaser.GameObjects.Rectangle;
+  private readonly bossBarName: Phaser.GameObjects.Text;
+  private readonly bossBarHp: Phaser.GameObjects.Text;
+  private readonly bossBarWidth = 440;
   private readonly waveText: Phaser.GameObjects.Text;
   private readonly wavePips: Phaser.GameObjects.Rectangle[] = [];
   private readonly pointsText: Phaser.GameObjects.Text;
@@ -86,6 +94,7 @@ export class BattleHud {
     this.scene = scene;
     this.session = options.session;
     this.audio = options.audio;
+    this.catalog = options.catalog;
 
     const { width } = scene.scale;
     const stage = options.stageNumber;
@@ -179,6 +188,37 @@ export class BattleHud {
       .setVisible(false);
 
     this.root.add([this.waveText, this.pointsText, pointsBarBg, this.pointsBarFill, this.upgradeTick]);
+
+    // 2b. Dramatic Final Boss HP bar docked below the top HUD whenever a Boss is active.
+    this.bossBarContainer = scene.add.container(width / 2, 102).setVisible(false);
+    const bossBg = scene.add
+      .rectangle(0, 0, this.bossBarWidth + 28, 30, 0x1c0810, 0.94)
+      .setStrokeStyle(1.5, 0xfbbf24, 0.92);
+    const bossTrack = scene.add
+      .rectangle(0, 7, this.bossBarWidth, 8, 0x090d14, 0.96)
+      .setStrokeStyle(1, 0x7f1d1d, 0.9);
+    this.bossBarFill = scene.add
+      .rectangle(-this.bossBarWidth / 2, 7, this.bossBarWidth, 6, 0xf43f5e, 1)
+      .setOrigin(0, 0.5);
+    this.bossBarName = scene.add
+      .text(-this.bossBarWidth / 2, -6, '☠ FINAL BOSS', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        letterSpacing: 0.8,
+      })
+      .setOrigin(0, 0.5);
+    this.bossBarHp = scene.add
+      .text(this.bossBarWidth / 2, -6, '', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fecdd3',
+      })
+      .setOrigin(1, 0.5);
+    this.bossBarContainer.add([bossBg, bossTrack, this.bossBarFill, this.bossBarName, this.bossBarHp]);
+    this.root.add(this.bossBarContainer);
 
     // 3. Utility buttons (far right: Mute + Retry with hover polish).
     const muteBg = scene.add
@@ -347,6 +387,23 @@ export class BattleHud {
     } else {
       this.upgradeTick.setVisible(false);
       this.pointsBarFill.fillColor = 0x38bdf8;
+    }
+
+    // Update live Final Boss HP bar whenever an enemy boss is active on screen.
+    const activeBoss = state.units.find((u) => u.side === 'enemy' && u.isBoss && u.hp > 0);
+    if (activeBoss && state.outcome === 'ongoing') {
+      const defName = (this.catalog?.[activeBoss.defId]?.name ?? activeBoss.defId).toUpperCase();
+      const ratio = activeBoss.maxHp > 0 ? Phaser.Math.Clamp(activeBoss.hp / activeBoss.maxHp, 0, 1) : 0;
+      const enraged = ratio <= 0.5;
+      this.bossBarContainer.setVisible(true);
+      this.bossBarName.setText(`☠ FINAL BOSS · ${defName}${enraged ? ' (ENRAGED)' : ''}`);
+      this.bossBarHp.setText(
+        `${Math.max(0, Math.ceil(activeBoss.hp))} / ${Math.ceil(activeBoss.maxHp)} HP  ·  BREAK ENEMY FORT!`,
+      );
+      this.bossBarFill.width = Math.max(0, this.bossBarWidth * ratio);
+      this.bossBarFill.fillColor = enraged ? 0xf97316 : 0xf43f5e;
+    } else {
+      this.bossBarContainer.setVisible(false);
     }
 
     const waves = state.waves;

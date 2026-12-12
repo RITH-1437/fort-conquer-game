@@ -10,7 +10,7 @@ import {
   type UnitActivity,
 } from './monsterSprites.ts';
 
-const BOSS_SCALE = 1.48;
+const BOSS_SCALE = 1.78;
 
 interface SidePalette {
   readonly primary: number;
@@ -55,7 +55,9 @@ export class UnitView {
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly altitudeTether: Phaser.GameObjects.Graphics | null;
   private readonly bodyContainer: Phaser.GameObjects.Container;
+  private readonly bossHalo: Phaser.GameObjects.Graphics | null;
   private readonly bossAura: Phaser.GameObjects.Arc | null;
+  private bossEnraged = false;
   private readonly bodyGraphics: Phaser.GameObjects.Graphics | null;
   private readonly bodySprite: Phaser.GameObjects.Sprite | null;
   private readonly spriteSpec: MonsterSpriteSpec | null;
@@ -109,7 +111,7 @@ export class UnitView {
     const shadowW = (this.isFly ? 28 : 34) * this.baseScale;
     const shadowH = (this.isFly ? 8 : 10) * this.baseScale;
     this.shadow = scene.add.ellipse(0, 0, shadowW, shadowH, 0x05080f, this.isFly ? 0.32 : 0.55);
-    this.shadow.setStrokeStyle(1.5, palette.primary, this.isFly ? 0.45 : 0.65);
+    this.shadow.setStrokeStyle(this.isBoss ? 2.5 : 1.5, this.isBoss ? 0xfbbf24 : palette.primary, this.isBoss ? 0.92 : this.isFly ? 0.45 : 0.65);
     this.root.add(this.shadow);
 
     // Subtle vertical altitude cue for fly units so elevation reads immediately.
@@ -128,12 +130,25 @@ export class UnitView {
     this.bodyContainer = scene.add.container(0, this.bodyBaseY);
     this.root.add(this.bodyContainer);
 
-    // Boss pulsing aura ring behind the silhouette.
+    // Menacing multi-layered Boss Dread Halo + pulsing fiery aura ring.
     if (this.isBoss) {
-      this.bossAura = scene.add.circle(0, 0, 24, 0xfbbf24, 0.14);
-      this.bossAura.setStrokeStyle(2, 0xfbbf24, 0.78);
+      this.bossHalo = scene.add.graphics();
+      this.bossHalo.lineStyle(2, 0xf43f5e, 0.82);
+      this.bossHalo.strokeCircle(0, 0, 31);
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        const inner = 26;
+        const outer = 37;
+        this.bossHalo.lineStyle(2.5, i % 2 === 0 ? 0xfbbf24 : 0xf43f5e, 0.9);
+        this.bossHalo.lineBetween(Math.cos(a) * inner, Math.sin(a) * inner, Math.cos(a) * outer, Math.sin(a) * outer);
+      }
+      this.bodyContainer.add(this.bossHalo);
+
+      this.bossAura = scene.add.circle(0, 0, 26, 0x9f1239, 0.24);
+      this.bossAura.setStrokeStyle(2.5, 0xfbbf24, 0.9);
       this.bodyContainer.add(this.bossAura);
     } else {
+      this.bossHalo = null;
       this.bossAura = null;
     }
 
@@ -190,34 +205,34 @@ export class UnitView {
       ? -Math.round(this.spriteSpec.displayHeight / 2) + (this.spriteSpec.offsetY ?? 0)
       : -18;
 
-    // Short role/name tag on bosses.
+    // Short menacing crown tag on Final Bosses.
     if (this.isBoss) {
       const bossTag = scene.add
-        .text(0, visualTopY - 18, 'BOSS', {
+        .text(0, visualTopY - 20, '☠ FINAL BOSS', {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '9px',
           fontStyle: 'bold',
           color: '#fef08a',
           backgroundColor: '#7f1d1d',
-          padding: { x: 4, y: 1 },
+          padding: { x: 5, y: 2 },
         })
         .setOrigin(0.5);
       this.bodyContainer.add(bossTag);
     }
 
     // 3. HP bar anchored cleanly above the unit body or custom sprite.
-    this.hpBarWidth = this.isBoss ? 56 : 36;
+    this.hpBarWidth = this.isBoss ? 72 : 36;
     const hpBarY = visualTopY - (this.isBoss ? 7 : 5);
-    const hpBarHeight = this.isBoss ? 6 : 4;
+    const hpBarHeight = this.isBoss ? 7 : 4;
 
     this.hpBg = scene.add
-      .rectangle(0, hpBarY, this.hpBarWidth + 2, hpBarHeight + 2, 0x090d14, 0.88)
+      .rectangle(0, hpBarY, this.hpBarWidth + 2, hpBarHeight + 2, 0x090d14, 0.92)
       .setOrigin(0.5);
     if (this.isBoss) {
-      this.hpBg.setStrokeStyle(1, 0xfbbf24, 0.9);
+      this.hpBg.setStrokeStyle(1.5, 0xfbbf24, 0.95);
     }
     this.hpFill = scene.add
-      .rectangle(-this.hpBarWidth / 2, hpBarY, this.hpBarWidth, hpBarHeight, this.isBoss ? 0xf59e0b : palette.hpFill)
+      .rectangle(-this.hpBarWidth / 2, hpBarY, this.hpBarWidth, hpBarHeight, this.isBoss ? 0xf43f5e : palette.hpFill)
       .setOrigin(0, 0.5);
 
     this.bodyContainer.add(this.hpBg);
@@ -1106,8 +1121,22 @@ export class UnitView {
       this.bodyContainer.y = this.bodyBaseY + offsetY;
     }
 
+    if (this.bossHalo) {
+      this.bossHalo.rotation += (this.bossEnraged ? 2.4 : 1.1) * (deltaMs / 1000);
+    }
     if (this.bossAura) {
-      const pulse = 1 + Math.sin(this.animTime * 4.5) * 0.1;
+      const ratio = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
+      const enraged = ratio <= 0.5;
+      if (enraged !== this.bossEnraged) {
+        this.bossEnraged = enraged;
+        this.bossAura.setFillStyle(enraged ? 0xdc2626 : 0x9f1239, enraged ? 0.34 : 0.24);
+        this.bossAura.setStrokeStyle(2.5, enraged ? 0xf97316 : 0xfbbf24, 0.95);
+        if (this.bodySprite && !this.destroyed) {
+          if (enraged) this.bodySprite.setTint(0xffc2b4);
+          else this.bodySprite.clearTint();
+        }
+      }
+      const pulse = 1 + Math.sin(this.animTime * (this.bossEnraged ? 7.5 : 4.5)) * (this.bossEnraged ? 0.15 : 0.1);
       this.bossAura.setScale(pulse);
     }
 
@@ -1163,7 +1192,11 @@ export class UnitView {
       this.bodySprite.setTintFill(0xffffff);
       this.scene.time.delayedCall(100, () => {
         if (!this.destroyed && this.bodySprite?.active) {
-          this.bodySprite.clearTint();
+          if (this.bossEnraged) {
+            this.bodySprite.setTint(0xffc2b4);
+          } else {
+            this.bodySprite.clearTint();
+          }
         }
       });
     } else {

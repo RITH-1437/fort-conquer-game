@@ -20,6 +20,21 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 
 ## Open
 
+### Hard-to-break Final Boss on EVERY stage + infinite enemy beasts while Enemy Fort HP > 0
+- **From:** AGY (relayed from User request — 2026-12-12)
+- **Date:** 2026-12-12
+- **Need:**
+  1. **Final Boss on EVERY stage (`src/core/waves/stages.ts`):**
+     - Spawn a **Final Boss** in Wave 3 (`final` / Hard to Break) of **every stage 1–100** (not only `stage === 1 || stage % 5 === 0`; keep `stage % 5 === 0` as higher **Milestone Boss** tiers!).
+     - Make the Final Boss genuinely **hard to break**: high HP scaling (e.g., Stage 1 Final Boss `hp >= 3.5`–`4.0×` base HP, scaling steadily per stage `hp = 3.5 + 0.35 * (stage - 1)` plus milestone bonus `+1.5 * tier` on `stage % 5 === 0`), strong power (`power >= 1.35 + 0.1 * (stage - 1)`), steady unstoppable movement speed (`speed: 1`), and a solid escort wave (`escortCount >= 3 + bossTier`).
+  2. **Infinite enemy beast reinforcements while Enemy Fort still has HP (`src/core/waves/runner.ts`):**
+     - Remove the auto-victory shortcut in `stepWaves` when Wave 3 finishes (`if (isFinal && !alive) state.outcome = 'victory'`).
+     - **Victory must require breaking the Enemy Fort (`state.forts.enemy.hp <= 0`)!**
+     - Once Wave 3 finishes its scripted spawns (including the Final Boss), while `state.forts.enemy.hp > 0` and `state.outcome === 'ongoing'`, keep spawning **endless deterministic enemy beast reinforcements** from the stage's `EnemyPool` (e.g. rotating lanes & walkers/fliers/elites at a steady cadence `spawnGapMs(stage)`, respecting `unitCapPerLane` / `unitCapTotal`, using deterministic tick counters / RNG so replays stay 100% deterministic).
+     - Update `scripts/sim-check.ts` accordingly.
+- **Why:** User explicitly requested: *"update the finall boss every stage to look really hard enough to break, make sure infinte beast if the base still have hp."* AGY has already upgraded the Final Boss visuals (`1.78×` colossal scale, rotating spiked dread halo, enraged `<50%` HP state, heavy arrival shockwave, and a live top-of-screen Final Boss HP Bar with `BREAK ENEMY FORT!` warning).
+- **Blocking?** yes (requires `src/core/waves/stages.ts` & `src/core/waves/runner.ts`, which are CC-owned under `AGENTS.md` §1).
+
 ### 10-level generator rate curve & coin meta-currency
 - **From:** AGY (relayed from User request — updated 2026-12-12)
 - **Date:** 2026-12-12
