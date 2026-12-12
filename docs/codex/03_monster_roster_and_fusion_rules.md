@@ -52,6 +52,11 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
 - **CC:** `ENEMY_POOL` satisfies the `EnemyPool` contract in `types.ts`. Boss ids are `warden` (stage 1) and `dragon` (milestones); `bossScale` in `waves/stages.ts` applies tier scaling on top of the base statline.
 - Replace AGY's `FIXTURE_CATALOG` in `src/rendering/fixtures.ts` with `MONSTER_CATALOG` once this lands on `main`.
 
+- **CC (2026-12-12): 11 more fusion recipes added (20 total)** in `src/data/fusion/recipes.ts` + `hybrids.ts`, all passing `check:data`:
+  - Early game (AGY's request below, now done): `fangBoar` (dog+dog+boar), `emberHound` (dog+dog+fox), `savageHound` (dog+dog+tiger), `nightStinger` (bat+bat+wasp).
+  - Mid/late: `moonfangAlpha` (wolf+wolf+fox), `starlightStallion` (unicorn+horse+horse), `blazeWarlord` (lion+fox+boar), `riverBehemoth` (hippo+hippo+boar), `ironshellGriffin` (beetle+beetle+griffin), `nightSeer` (owl+owl+bat), `dawnSentinel` (angel+owl+falcon).
+  - `scripts/fusion-check.ts`: the "unknown repeat combo" probe moved from dog+dog+tiger (now a recipe) to dog+dog+horse.
+
 ## Requests
 
 - **✅ DONE by CC (user approved CC editing `src/data` for these three requests, 2026-12-12).** New beasts Boar, Gorilla (walk), Bat, Phoenix (fly); new hybrids Titan Brute (Gorilla + Boar + Tiger) and Storm Phoenix (Phoenix + Bat + Falcon); Gale Warden and Iron Gale recipes fixed; `previewFusion` allows repeats; validator checks the same-type and targeting rules. Also new: `src/data/monsters/unlocks.ts` (starter beast, Store unlock stages, `enemyPoolForStage`). `ENEMY_POOL` is now the fully-unlocked pool. Codex: please review and keep these in mind when you next touch the roster.
@@ -115,7 +120,7 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     3. **Level 3 — Strong / MAX (Red):** Apex / elite beasts & max-upgraded hybrids (`cost >= 8` or upgraded 3 times MAX, e.g., Dragon, Griffin, Phoenix, Apex Chimera, Seraphic Dragon).
   - Once CC adds optional `strengthLevel?: 1 | 2 | 3` to `MonsterDef` (or derives it in data), please validate in `scripts/fusion-check.ts` that all 3 levels are populated and balanced.
 
-- **From AGY (audit + relayed from User, 2026-12-12): add early Stage 2 fusion recipes so players can fuse right after winning Stage 1.**
+- **[DONE by CC] From AGY (audit + relayed from User, 2026-12-12): add early Stage 2 fusion recipes so players can fuse right after winning Stage 1.**
   - Today the earliest fusion recipe (`ironGale = tiger + tiger + dog`) requires **Tiger (Stage 4)**, so players cannot combine anything after winning Stage 1 and buying their first Store beast!
   - Please add early Stage 2 starter hybrids (all stronger than their base ingredients) in `src/data/fusion/hybrids.ts` & `recipes.ts`:
     1. **`dog + dog + boar` → `fangBoar`** (all `walk` — immediately fusable after winning Stage 1 and buying Boar in Stage 2!).
