@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { BattleSession } from '@core/battle/session.ts';
 import { generatorRate, nextUpgradeCost } from '@core/economy/generator.ts';
-import type { GeneratorLevel, LaneIndex, MonsterCatalog, MonsterId } from '@core/types.ts';
+import { MAX_GENERATOR_LEVEL, type GeneratorLevel, type LaneIndex, type MonsterCatalog, type MonsterId } from '@core/types.ts';
 import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
 import { addMonsterCard, type MonsterCard } from '@ui/common/monsterCard.ts';
 
@@ -94,7 +94,7 @@ export class DeckBar {
     });
 
     this.upgradeTitle = scene.add
-      .text(upgX, dockY - 12, 'GEN LV 1 • 2/s', {
+      .text(upgX, dockY - 12, `GEN LV 1/${MAX_GENERATOR_LEVEL} • 1/s`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '13px',
         fontStyle: 'bold',
@@ -103,7 +103,7 @@ export class DeckBar {
       .setOrigin(0.5);
 
     this.upgradeSub = scene.add
-      .text(upgX, dockY + 9, '[U] Upgrade → 3/s (8 pts)', {
+      .text(upgX, dockY + 9, '[U] → 1.2/s (6 pts)', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
@@ -276,7 +276,7 @@ export class DeckBar {
     const ongoing = state.outcome === 'ongoing';
 
     // Update generator upgrade control (supports any MAX_GENERATOR_LEVEL & fractional rates).
-    this.upgradeTitle.setText(`GEN LV ${level}  •  ${formatRate(rate)}/s`);
+    this.upgradeTitle.setText(`GEN LV ${level}/${MAX_GENERATOR_LEVEL}  •  ${formatRate(rate)}/s`);
     if (nextCost === null) {
       this.upgradeBg.setFillStyle(0x1e293b);
       this.upgradeBg.setStrokeStyle(1.5, 0x475569, 0.7);

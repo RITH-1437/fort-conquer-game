@@ -9,7 +9,7 @@ import { createBattleSession } from '../src/core/battle/session.ts';
 import { spawnUnit } from '../src/core/battle/simulation.ts';
 import { hashBattleState, runReplay } from '../src/core/replay/replay.ts';
 import { createStageSession, stageTickHook } from '../src/core/waves/runner.ts';
-import { bossScale, buildStageDef, lanesCovered } from '../src/core/waves/stages.ts';
+import { bossScale, buildStageDef, lanesCovered, stageScale } from '../src/core/waves/stages.ts';
 import { MAX_STAGE, WORLDS, stageInWorld, stageLabel, worldOf } from '../src/core/waves/worlds.ts';
 import { isBossStage, type BattleConfig, type BattleEvent, type EnemyPool, type MonsterCatalog, type MonsterDef } from '../src/core/types.ts';
 
@@ -237,7 +237,13 @@ const pool: EnemyPool = { walkers: ['dog'], fliers: ['falcon'], elites: ['lion']
   const bossIn = (stage: number) => buildStageDef(stage, pool).waves[2]!.spawns.filter((s) => s.isBoss).length;
   check('every stage has a Final Boss in Wave 3', bossIn(1) === 1 && bossIn(5) === 1 && bossIn(7) === 1);
   const hp = (stage: number) => bossScale(stage).hp ?? 1;
-  check('Final Boss is tough on Stage 1 and scales sharply by stage/tier', hp(1) >= 3.5 && hp(1) < hp(5) && hp(5) < hp(10) && hp(10) < hp(15), `${hp(1)}/${hp(5)}/${hp(10)}/${hp(15)}`);
+  const ratio = (stage: number) => Number(((bossScale(stage).hp ?? 1) / (stageScale(stage, 'final').hp ?? 1)).toFixed(2));
+  const allInRange = Array.from({ length: MAX_STAGE }, (_, i) => ratio(i + 1)).every((r) => r >= 5 && r <= 10.05);
+  check(
+    'every stage Final Boss is 5x to 10x stronger than normal Wave 3 beasts',
+    allInRange && hp(1) < hp(5) && hp(5) < hp(10) && hp(10) < hp(15),
+    `ratios S1=${ratio(1)}x S5=${ratio(5)}x S10=${ratio(10)}x S20=${ratio(20)}x`,
+  );
 }
 
 // 9b. Worlds: 10 worlds × 10 stages = 100 stages, each world ends on a boss.
