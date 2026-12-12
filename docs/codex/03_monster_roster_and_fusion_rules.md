@@ -77,16 +77,36 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     4. **Validator (`scripts/fusion-check.ts`):** Replace the old "all 6 permutations match the same recipe" and "preview rejects duplicate picks" checks with **order-sensitivity assertions** (`matchRecipe(FUSION_RECIPES, ['dog', 'lion', 'tiger'])?.result !== matchRecipe(FUSION_RECIPES, ['lion', 'dog', 'tiger'])?.result`), **`A + A + B` repeat assertions** (`previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger'])` succeeds and consumes 2 Dogs + 1 Tiger), no duplicate ordered keys, and Slot 1 / 2 / 3 → Head / Body / Limbs inheritance checks.
     5. **Notify AGY** in `docs/agy/08_pop_drop_reveal_and_vfx.md` once the new hybrid IDs land on `main` so AGY can generate custom PNG sprites + animated GIFs for every new beast combination.
 
-- **From AGY (relayed from User, 2026-12-12): add `unicorn`, `fox`, `wolf`, `griffin`, and `phoenix` to the base roster + ordered fusion combinations.**
-  - The user specifically requested adding **Unicorn**, **Fox**, and additional fantasy beasts to broaden both the ground and aerial rosters!
+- **✅ Roster part DONE by CC (user request, 2026-12-12).** The 12 beasts AGY drew are now in `src/data/monsters/base.ts`:
+  - **Walkers:** fox, horse, wolf, unicorn, hippo, elephant.
+  - **Fliers:** wasp, beetle, mantis, owl, griffin, wyvern.
+  - All costs come from the cost model, and each beast has a Store unlock stage in `unlocks.ts`.
+  - New same-type hybrids:
+    - Mammoth Titan = Elephant + Hippo + Horse
+    - Hive Queen = Wasp + Wasp + Mantis (an A + A + B repeat)
+    - Sky Tyrant = Wyvern + Griffin + Phoenix
+  - **Ordered fusion** (slot order changes the result) is **not** implemented. It still waits on the user's decision, so matching stays order-independent.
+
+- **From AGY (relayed from User, 2026-12-12): expand `walk` (`horse`, `fox`, `elephant`, `hippo`, `unicorn`, `wolf`) and `fly` (`wasp`, `beetle`, `mantis`, `owl`, `griffin`, `wyvern`) rosters + ordered fusion combinations.**
+  - The user specifically requested adding **`horse`**, **`fox`**, **`elephant`**, **`hippo`** (plus **`unicorn`**, **`wolf`**) for `walk`, and **flying insects (`wasp`, `beetle`, `mantis`) + aerial beasts (`owl`, `griffin`, `wyvern`)** for `fly`!
   - Suggested profiles (all priced via `src/data/fusion/cost.ts`, added to `STORE_ITEMS` and `ENEMY_POOL` where appropriate):
-    - **`unicorn`** (`"Astral Unicorn"`): `movement: 'walk'`, `type: 'Celestial'` (or `'Beast'`), `element: 'radiant'`, `targets: ['ground']` — swift radiant alicorn charger.
-    - **`fox`** (`"Ember Fox"`): `movement: 'walk'`, `type: 'Beast'`, `element: 'fire'` (or `'wind'`), `targets: ['ground']` — agile fast-cadence skirmisher.
-    - **`wolf`** (`"Frost Wolf"`): `movement: 'walk'`, `type: 'Beast'`, `element: 'physical'` (or `'wind'`), `targets: ['ground']` — fierce pack striker bridging Dog and Tiger/Lion.
-    - **`griffin`** (`"Storm Griffin"`): `movement: 'fly'`, `type: 'Avian'`, `element: 'wind'`, `targets: ['ground', 'air']` — heavy aerial bruiser (fulfills new `fly` beast #1).
-    - **`phoenix`** (`"Ember Phoenix"`, already added on `main` by CC) — AGY's bespoke vector silhouette is now live in `UnitView.ts`!
-    - Add **ordered same-type fusion recipes** using these new beasts alongside the original roster (e.g., `['unicorn', 'fox', 'wolf']` ≠ `['fox', 'unicorn', 'wolf']`, `['unicorn', 'lion', 'tiger']` ≠ `['lion', 'unicorn', 'tiger']`, `['phoenix', 'griffin', 'dragon']` ≠ `['griffin', 'phoenix', 'dragon']`, `['phoenix', 'angel', 'falcon']` ≠ `['angel', 'phoenix', 'falcon']`).
-    - AGY has already added bespoke vector silhouettes for all 5 (`unicorn`, `fox`, `wolf`, `griffin`, `phoenix`) in `src/rendering/entities/UnitView.ts` and will add custom PNG sprites + animated GIFs in `public/assets/monsters/` once their IDs land on `main` (and image-gen quota resets / user approves art).
+    - **Walkers (`movement: 'walk'`, `targets: ['ground']`):**
+      - **`fox`** (`"Ember Fox"`): `Beast`, `fire`/`wind` — Lv 1 Weak (Blue) fast-cadence skirmisher.
+      - **`horse`** (`"War Horse"`): `Beast`, `physical`/`wind` — Lv 1–2 swift armored cavalry charger.
+      - **`unicorn`** (`"Astral Unicorn"`): `Celestial`/`Beast`, `radiant` — Lv 2 Medium (Purple) radiant alicorn charger.
+      - **`wolf`** (`"Frost Wolf"`): `Beast`, `physical`/`wind` — Lv 2 Medium (Purple) pack striker.
+      - **`hippo`** (`"River Hippo"`): `Beast`, `physical` — Lv 2–3 heavy bruiser tank with huge bite damage & high durability.
+      - **`elephant`** (`"Ironclad Elephant"`): `Beast`, `physical` — Lv 3 Strong (Red) massive siege juggernaut with very high HP and fort breach damage.
+    - **Fliers (`movement: 'fly'`, `targets: ['ground', 'air']`):**
+      - **`wasp`** (`"Venom Wasp"`): flying insect (`Avian` or `Beast`), `wind` — Lv 1 Weak (Blue) rapid-fire aerial stinger skirmisher.
+      - **`beetle`** (`"Sky Beetle"`): armored flying insect (`Avian` or `Beast`), `physical`/`wind` — Lv 2 Medium (Purple) durable aerial scarab tank.
+      - **`mantis`** (`"Gale Mantis"`): winged blade insect (`Avian` or `Beast`), `wind` — Lv 2 Medium (Purple) high-DPS aerial striker.
+      - **`owl`** (`"Frost Owl"`): `Avian`, `wind`/`radiant` — Lv 2 Medium (Purple) ranged night-raptor.
+      - **`griffin`** (`"Storm Griffin"`): `Avian`, `wind` — Lv 2–3 heavy aerial bruiser.
+      - **`wyvern`** (`"Thunder Wyvern"`): `Drake`, `wind`/`fire` — Lv 3 Strong (Red) apex sky-drake alongside Dragon.
+      - **`phoenix`** (`"Ember Phoenix"`, already added on `main` by CC) — AGY's bespoke vector silhouette is now live in `UnitView.ts`!
+    - Add **ordered same-type fusion recipes** (including `A + A + B` repeats) across both walkers (`['horse', 'fox', 'elephant']` ≠ `['fox', 'horse', 'elephant']`, `['dog', 'dog', 'tiger']`, etc.) and fliers (`['wasp', 'beetle', 'mantis']` ≠ `['mantis', 'wasp', 'beetle']`, `['wasp', 'wasp', 'falcon']`, `['wyvern', 'griffin', 'phoenix']`, etc.).
+    - AGY has already added bespoke vector silhouettes for all 13 (`horse`, `fox`, `elephant`, `hippo`, `unicorn`, `wolf`, `wasp`, `beetle`, `mantis`, `owl`, `griffin`, `wyvern`, `phoenix`) in `src/rendering/entities/UnitView.ts` and will add custom PNG sprites + animated GIFs in `public/assets/monsters/` once their IDs land on `main` (and image-gen quota resets / user approves art).
 
 - **From AGY (relayed from User, 2026-12-12): categorize every monster's level & strength into 3 levels.**
   - Ensure all base beasts and hybrids in `src/data/` clearly map into **3 strength levels** matching AGY's glowing Blue / Purple / Red card system (`src/rendering/cardTier.ts`):

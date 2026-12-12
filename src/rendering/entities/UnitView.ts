@@ -431,6 +431,74 @@ export class UnitView {
         g.fillCircle(9, -3, 2);
         return true;
       }
+      case 'horse': {
+        // Swift War Horse with arched chestnut neck, flowing dark mane, and armored saddle crest.
+        g.fillStyle(0x78350f, 1);
+        g.fillTriangle(-17, -4, -11, -10, -11, 5); // flowing horse tail
+        g.fillStyle(0x451a03, 1);
+        g.fillRect(-10, 6, 4, 10);
+        g.fillRect(5, 6, 4, 10);
+        // Chestnut muscular body + arched neck
+        g.fillStyle(0xb45309, 0.96);
+        g.fillRoundedRect(-12, -7, 22, 14, 5);
+        g.strokeRoundedRect(-12, -7, 22, 14, 5);
+        g.fillTriangle(4, -5, 11, -15, 13, -3);
+        g.fillRoundedRect(9, -15, 10, 7, 3);
+        // Dark flowing mane + armor breastplate
+        g.fillStyle(0x451a03, 0.96);
+        g.fillTriangle(1, -9, 9, -17, 6, -5);
+        g.fillStyle(elementAccent, 0.92);
+        g.fillRoundedRect(-4, -7, 9, 8, 2); // saddle crest
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(14, -12, 1.5);
+        return true;
+      }
+      case 'elephant': {
+        // Heavy Ironclad Elephant with broad ears, curving ivory tusks, and raised trunk.
+        g.fillStyle(0x475569, 1);
+        g.fillRect(-14, 7, 7, 10); // thick pillar legs
+        g.fillRect(4, 7, 7, 10);
+        // Massive grey chassis
+        g.fillStyle(0x64748b, 0.98);
+        g.fillRoundedRect(-16, -13, 28, 22, 7);
+        g.strokeRoundedRect(-16, -13, 28, 22, 7);
+        // Broad flared ear + battle caparison
+        g.fillStyle(0x94a3b8, 0.92);
+        g.fillRoundedRect(1, -11, 9, 12, 4);
+        g.fillStyle(elementAccent, 0.9);
+        g.fillRoundedRect(-11, -13, 12, 9, 3);
+        // Raised curved trunk + sharp ivory tusk
+        g.fillStyle(0x64748b, 1);
+        g.fillRoundedRect(10, -8, 10, 6, 3);
+        g.fillRoundedRect(16, -14, 5, 10, 2);
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(11, -1, 22, -4, 13, 4); // ivory tusk
+        g.fillStyle(0x0f172a, 1);
+        g.fillCircle(10, -7, 1.7);
+        return true;
+      }
+      case 'hippo': {
+        // Armored River Hippo bruiser with barrel torso, wide snapping jaw, and twin tusks.
+        g.fillStyle(0x4c1d95, 0.95);
+        g.fillRect(-13, 7, 6.5, 8);
+        g.fillRect(4, 7, 6.5, 8);
+        // Heavy barrel body
+        g.fillStyle(0x6d28d9, 0.95);
+        g.fillRoundedRect(-16, -10, 27, 19, 7);
+        g.strokeRoundedRect(-16, -10, 27, 19, 7);
+        // Wide blocky snout + small round ears
+        g.fillStyle(0x7c3aed, 0.98);
+        g.fillRoundedRect(8, -7, 13, 13, 4);
+        g.strokeRoundedRect(8, -7, 13, 13, 4);
+        g.fillCircle(8, -10, 2.5);
+        // Twin ivory lower tusks + fierce eye
+        g.fillStyle(0xfefce8, 1);
+        g.fillTriangle(14, 5, 16, 0, 18, 5);
+        g.fillTriangle(18, 5, 20, 1, 21, 5);
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(11, -4, 2);
+        return true;
+      }
       case 'griffin': {
         // Noble Storm Griffin with golden eagle wings, lion hindquarters, and hooked beak.
         g.fillStyle(0xf59e0b, 0.94);
@@ -476,6 +544,104 @@ export class UnitView {
         g.fillStyle(0xfef08a, 1);
         g.fillTriangle(4, -7, 10, -14, 10, -5); // flame crown
         g.fillTriangle(11, -4, 19, -1, 11, 2); // beak
+        return true;
+      }
+      case 'wasp': {
+        // Venom Wasp flying insect with translucent buzz wings, yellow-black striped abdomen, and sharp stinger.
+        g.fillStyle(0xe0f2fe, 0.72);
+        g.fillTriangle(-6, -4, -14, -17, 5, -6); // translucent upper wing
+        g.fillTriangle(-4, -2, -10, -14, 7, -4);
+        // Striped abdomen + sharp rear stinger
+        g.fillStyle(0xfacc15, 0.98);
+        g.fillEllipse(-7, 1, 16, 10);
+        g.strokeEllipse(-7, 1, 16, 10);
+        g.lineStyle(2.5, 0x0f172a, 0.95);
+        g.lineBetween(-11, -3, -11, 5);
+        g.lineBetween(-6, -4, -6, 6);
+        g.fillStyle(0x0f172a, 1);
+        g.fillTriangle(-14, 1, -21, 3, -14, 4); // stinger
+        // Thorax + head + mandibles
+        g.fillStyle(0x1e293b, 1);
+        g.fillCircle(4, -1, 5.5);
+        g.fillCircle(11, -2, 4);
+        g.fillStyle(elementAccent, 1);
+        g.fillCircle(12, -3, 1.8);
+        return true;
+      }
+      case 'beetle': {
+        // Armored Sky Beetle (Scarab) with split iridescent wing shells, fluttering underwings, and rhino horn.
+        g.fillStyle(0xbae6fd, 0.65);
+        g.fillTriangle(-14, -13, 2, -5, -8, 1); // fluttering underwing
+        g.fillTriangle(-12, 11, 1, 4, -7, -1);
+        // Raised metallic wing shell (elytra)
+        g.fillStyle(0x0ea5e9, 0.92);
+        g.fillTriangle(-10, -16, 4, -7, -6, -2);
+        // Heavy iridescent carapace
+        g.fillStyle(0x1d4ed8, 0.98);
+        g.fillRoundedRect(-12, -8, 22, 16, 7);
+        g.strokeRoundedRect(-12, -8, 22, 16, 7);
+        // Curved rhinoceros horn
+        g.fillStyle(0xfacc15, 1);
+        g.fillTriangle(10, -5, 22, -13, 13, 1);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(8, -2, 1.8);
+        return true;
+      }
+      case 'mantis': {
+        // Gale Mantis winged insect assassin with emerald wings and twin curved scythe blades.
+        g.fillStyle(0x86efac, 0.72);
+        g.fillTriangle(-17, -15, 2, -4, -10, 3); // swept insect wing
+        g.fillTriangle(-14, 10, 0, 2, -9, -1);
+        // Slender emerald abdomen & upright thorax
+        g.fillStyle(0x16a34a, 0.98);
+        g.fillRoundedRect(-14, -4, 18, 9, 4);
+        g.strokeRoundedRect(-14, -4, 18, 9, 4);
+        g.fillTriangle(1, -2, 10, -13, 10, 2);
+        // Triangular mantis head + glowing eyes
+        g.fillStyle(0x22c55e, 1);
+        g.fillTriangle(7, -14, 15, -11, 9, -7);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(12, -11, 1.8);
+        // Twin razor scythe forearms
+        g.fillStyle(elementAccent, 1);
+        g.fillTriangle(8, -3, 21, -7, 13, 2);
+        g.fillTriangle(8, 2, 20, 6, 13, 7);
+        return true;
+      }
+      case 'owl': {
+        // Frost Owl silent sky-raptor with broad mottled wings, ear tufts, and golden eyes.
+        g.fillStyle(0xcbd5e1, 0.95);
+        g.fillTriangle(-17, -16, 3, -5, -10, 3); // broad upper wing
+        g.fillTriangle(-16, 15, 3, 4, -9, -2); // broad lower wing
+        g.fillStyle(0x64748b, 0.98);
+        g.fillEllipse(0, 0, 22, 16);
+        g.strokeEllipse(0, 0, 22, 16);
+        // Facial disc + ear tufts + hooked beak
+        g.fillStyle(0xf8fafc, 0.96);
+        g.fillCircle(9, -2, 6);
+        g.fillStyle(0x475569, 1);
+        g.fillTriangle(5, -8, 8, -14, 11, -7);
+        g.fillStyle(0xf59e0b, 1);
+        g.fillCircle(11, -3, 2);
+        g.fillTriangle(14, -3, 20, 0, 14, 2);
+        return true;
+      }
+      case 'wyvern': {
+        // Thunder Wyvern fierce lightning sky-drake with jagged bat-wings and barbed tail.
+        g.fillStyle(0x6366f1, 0.92);
+        g.fillTriangle(-24, 2, -12, -2, -12, 6); // barbed tail tip
+        g.fillStyle(0x4f46e5, 0.96);
+        g.fillTriangle(-17, -19, 4, -6, -11, 3); // jagged upper wing
+        g.fillTriangle(-15, 17, 4, 5, -10, -2); // jagged lower wing
+        // Sleek drake torso & horned head
+        g.fillStyle(0x312e81, 0.98);
+        g.fillRoundedRect(-12, -8, 23, 15, 5);
+        g.strokeRoundedRect(-12, -8, 23, 15, 5);
+        g.fillStyle(0x38bdf8, 1);
+        g.fillTriangle(4, -8, 13, -16, 10, -6); // lightning horn
+        g.fillTriangle(10, -5, 22, -1, 10, 4); // snapping jaw
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(11, -3, 2);
         return true;
       }
       case 'tiger': {

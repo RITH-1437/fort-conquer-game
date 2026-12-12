@@ -133,6 +133,54 @@ export const stormPhoenix = makeHybrid({
   },
 });
 
+/** Mammoth Titan: Elephant + Hippo + Horse (all walk). Head = Elephant, Body = Elephant, Limbs = Horse. (Added by CC.) */
+export const mammothTitan = makeHybrid({
+  id: 'mammothTitan',
+  name: 'Mammoth Titan',
+  type: 'Hybrid',
+  role: 'Living Siege Engine',
+  movement: 'walk',
+  durability: 260,
+  speed: 0.1,
+  attack: { damage: 22, range: 0.03, intervalMs: 700, targets: ['ground'] },
+  breachDamage: 160,
+  element: 'physical',
+});
+
+/** Hive Queen: Wasp + Wasp + Mantis (all fly, A + A + B). Head = Mantis, Body = Mantis, Limbs = Wasp. (Added by CC.) */
+export const hiveQueen = makeHybrid({
+  id: 'hiveQueen',
+  name: 'Hive Queen',
+  type: 'Hybrid',
+  role: 'Swarm Monarch',
+  movement: 'fly',
+  durability: 90,
+  speed: 0.17,
+  attack: { damage: 9, range: 0.06, intervalMs: 400, targets: ['air', 'ground'] },
+  breachDamage: 60,
+  element: 'wind',
+});
+
+/** Sky Tyrant: Wyvern + Griffin + Phoenix (all fly). Head = Wyvern, Body = Wyvern, Limbs = Phoenix. (Added by CC.) */
+export const skyTyrant = makeHybrid({
+  id: 'skyTyrant',
+  name: 'Sky Tyrant',
+  type: 'Hybrid',
+  role: 'Storm Sovereign',
+  movement: 'fly',
+  durability: 240,
+  speed: 0.16,
+  attack: { damage: 24, range: 0.1, intervalMs: 600, targets: ['air', 'ground'] },
+  breachDamage: 150,
+  element: 'fire',
+  skill: {
+    id: 'thunderBreath',
+    name: 'Thunder Breath',
+    description: 'Inherited from the Thunder Wyvern: a breath of fire and storm.',
+    element: 'fire',
+  },
+});
+
 export const HYBRID_MONSTERS: readonly MonsterDef[] = [
   apexChimera,
   seraphicDragon,
@@ -140,4 +188,7 @@ export const HYBRID_MONSTERS: readonly MonsterDef[] = [
   ironGale,
   titanBrute,
   stormPhoenix,
+  mammothTitan,
+  hiveQueen,
+  skyTyrant,
 ];

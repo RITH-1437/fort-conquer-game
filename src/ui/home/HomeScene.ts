@@ -270,13 +270,15 @@ export class HomeScene extends Phaser.Scene {
 
     // Hybrid gallery: unlocked ones in full colour with their ★, locked ones dimmed.
     HYBRID_MONSTERS.forEach((h, i) => {
-      const cx = width / 2 + 40 + i * 52;
+      // Fit all hybrids between x = width/2 + 30 and the panel's right edge.
+      const step = Math.min(52, 300 / Math.max(1, HYBRID_MONSTERS.length - 1));
+      const cx = width / 2 + 40 + i * step;
       const tier = this.profile.hybrids[h.id] ?? 0;
-      addPortrait(this, cx, y + 40, h.id, h, 50, 38).setAlpha(tier > 0 ? 1 : 0.22);
+      addPortrait(this, cx, y + 40, h.id, h, Math.min(50, step - 2), 34).setAlpha(tier > 0 ? 1 : 0.22);
       this.add
-        .text(cx, y + 70, tier > 0 ? `★${tier}` : 'locked', {
+        .text(cx, y + 70, tier > 0 ? `★${tier}` : '🔒', {
           fontFamily: FONT,
-          fontSize: '12px',
+          fontSize: '11px',
           fontStyle: 'bold',
           color: tier > 0 ? '#fcd34d' : '#5b6b80',
         })

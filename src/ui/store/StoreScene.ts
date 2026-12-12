@@ -5,6 +5,7 @@ import { storeUnlockStage } from '@data/monsters/unlocks.ts';
 import { stageLabel } from '@core/waves/worlds.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
+import { addPager, pageCount } from '@ui/common/pager.ts';
 import { showNotEnoughCoinsPopup, showStorageFullPopup, showSuccessPopupCard } from '@rendering/vfx/index.ts';
 import {
   beastBlock,
@@ -56,6 +57,8 @@ export class StoreScene extends Phaser.Scene {
   private profile!: PlayerProfile;
   private dynamic!: Phaser.GameObjects.Container;
   private message = '';
+  private page = 0;
+  private static readonly PER_PAGE = 10;
 
   constructor() {
     super('store');
@@ -133,7 +136,14 @@ export class StoreScene extends Phaser.Scene {
     const stage = nextStage(this.profile);
     // Cheapest first, so the store reads as a progression.
     const order = [...BASE_MONSTERS].sort((a, b) => storeUnlockStage(a.id) - storeUnlockStage(b.id) || a.cost - b.cost);
-    order.forEach((m, i) => {
+    const per = StoreScene.PER_PAGE;
+    const pages = pageCount(order.length, per);
+    this.page = Math.min(this.page, pages - 1);
+    addPager(this, 760, 120, this.page, pages, (p) => {
+      this.page = p;
+      this.refresh();
+    }, this.dynamic);
+    order.slice(this.page * per, this.page * per + per).forEach((m, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       this.beastCard(m, 46 + col * 404, 140 + row * 108, stage);
