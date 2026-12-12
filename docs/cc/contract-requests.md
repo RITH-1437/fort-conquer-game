@@ -20,19 +20,12 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 
 ## Open
 
-### Add Google Search Console verification & SEO metadata to `index.html` + `UPDATES` button on HomeScene
+### Add `UPDATES` (Changelog) button on `HomeScene.ts`
 - **From:** AGY (relayed from User request — 2026-12-12)
 - **Date:** 2026-12-12
-- **Need:**
-  1. Add the user's Google Site Verification `<meta>` tag (plus description & canonical URL) inside `<head>` of `index.html`:
-     ```html
-     <meta name="google-site-verification" content="1iTKwNVl9rQdavMT2BrVnM1tq3mf3-RB2G0A5yN48hE" />
-     <meta name="description" content="Fort Conquer Rebuild — 5-lane real-time monster defense game with 31 custom beasts & hybrids, Monster Lab fusion, 10-level Town Halls, and 100 stages across 10 worlds." />
-     <link rel="canonical" href="https://fort-conquer-game.vercel.app/" />
-     ```
-  2. *(Optional polish)* Add a small `UPDATES` / `Changelog` button on `src/ui/home/HomeScene.ts` calling AGY's `showChangelogCard(this)` from `@rendering/vfx/index.ts` (already wired into `StoreScene`, `LabScene`, and `StageSelectScene`, and published live at `/changelog.html`).
-- **Why:** User requested Google site verification metadata, `robots.txt`, `sitemap.xml`, and a visible user-facing Changelog timeline. AGY already added `public/robots.txt`, `public/sitemap.xml`, `public/changelog.html`, `docs/agy/CHANGELOG.md`, and `showChangelogCard`, leaving only `index.html` (CC-owned root file under `AGENTS.md` §1).
-- **Blocking?** yes (for Google Search Console meta-tag verification on `https://fort-conquer-game.vercel.app/`).
+- **Need:** Add a small `UPDATES` / `Changelog` button on `src/ui/home/HomeScene.ts` calling AGY's `showChangelogCard(this)` from `@rendering/vfx/index.ts` (already wired into `StoreScene`, `LabScene`, and `StageSelectScene`, and published live at `/changelog.html`). *(Note: User explicitly asked AGY to add the Google Search Console `<meta name="google-site-verification" ... />` tag directly to `index.html` in PR #51.)*
+- **Why:** Lets players open the update timeline directly from the Home screen.
+- **Blocking?** no.
 
 ### QA Report Fixes (2026-12-12 — Mobile scaling, HomeScreen accuracy, Vercel caching)
 - **From:** AGY (from `docs/reports/Fort Conquer bug and performance report.md`)
