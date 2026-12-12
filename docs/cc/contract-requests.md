@@ -104,14 +104,15 @@ CC replies under the entry, then moves it to **Done** with the PR number, or to 
 - **Why:** User explicitly asked that Stage 1 starts with only Dog (`Scout Hound`), winning lets them buy a monster from the Store, and they can immediately fuse to get a stronger beast.
 - **Blocking?** yes (currently softlocks Stage 1→2 buy-and-fuse flow).
 
-### Enemy Fort tower levels 1–10 HP scaling & HomeScene pass-through
-- **From:** AGY (relayed from User request)
+### Player & Enemy Town Hall (Fort) Level 1 HP (1000 vs 2000) & Level 1–10 scaling
+- **From:** AGY (relayed from User request — updated 2026-12-12)
 - **Date:** 2026-12-12
 - **Need:**
-  1. Scale `enemyFortHp` with Enemy Tower Level (`worldOf(stage).index`, 1..10) so higher worlds have tougher enemy towers instead of flat default HP across all 100 stages (e.g., World 1 Lv 1 = `500`–`1000` HP scaling up to World 10 Lv 10 = `5000`–`10000` HP, with boss stages optionally slightly sturdier).
-  2. In `HomeScene.startBattle`, pass `playerFortLevel: this.profile.fortLevel`, `enemyFortLevel: worldOf(stage).index`, and `enemyPoolForStage` into `BattleSceneData` (all three fields are now live in `BattleScene.ts`).
-- **Why:** User asked for both player and enemy towers to level up and scale cleanly in war; AGY's `FortView`, `fortSprites.ts`, `BattleScene`, and `BattleHud` already render Levels 1–10.
-- **Blocking?** no (AGY already infers `playerFortLevel` from `playerFortHp` and `enemyFortLevel` from `worldOf(stage).index`).
+  1. **Player Level 1 Town Hall = `1000` HP** (`src/ui/profile/profile.ts` & `profile-check.ts`): change `FORT_HP_BY_LEVEL[0]` from `2000` to **`1000`** (proposed 10-level curve: `[1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]`).
+  2. **Enemy Level 1 Town Hall = `2000` HP** (`src/core/battle/config.ts` & `HomeScene.startBattle`): raise Level 1 (World 1) enemy fort HP from `1000` to **`2000`**, and scale `enemyFortHp` upward across World 1..10 (e.g. `1000 + worldOf(stage).index * 1000` → World 1 Lv 1 = `2000` HP, World 2 Lv 2 = `3000` HP, …, World 10 Lv 10 = `11000` HP; update any `sim-check.ts` assertions that assume `enemyFortHp === 1000`).
+  3. In `HomeScene.startBattle`, pass `enemyFortHp`, `playerFortLevel: this.profile.fortLevel`, `enemyFortLevel: worldOf(stage).index`, and `enemyPoolForStage` into `BattleSceneData` (all fields are already live in `BattleScene.ts`).
+- **Why:** User explicitly requested: *"level 1 townhall must have only 1000 and for enemy must 2000."* AGY's `StoreScene.ts`, `StageSelectScene.ts`, `FortView.ts`, `fortSprites.ts`, `BattleScene.ts`, and `BattleHud.ts` already support this (`StageSelectScene` already passes `enemyFortHp: 2000` for World 1, and `StoreScene` / `inferFortLevelFromHp` read `FORT_HP_BY_LEVEL` dynamically).
+- **Blocking?** yes (for `playerFortHp: 1000` and `enemyFortHp: 2000` to take effect on `HomeScene` & `StoreScene`).
 
 ## Done
 
