@@ -25,7 +25,7 @@ Drive enemy pressure through 3 escalating waves per lane and Critical / Final Bo
 - **Boss stages:** `isBossStage(stage)` → `stage === 1 || stage % 5 === 0`.
   - **Stage 1:** The pool's `warden` at base stats with 1 escort: a moderate, learnable boss.
   - **Milestones:** `tier = stage / 5`. The pool's `boss` gets HP × (1 + 0.75·tier), damage × (1 + 0.25·tier), attack speed × (1 + 0.1·tier), with `2 + tier` escorts.
-  - The boss always spawns in lane 2, at least `BOSS_WARNING_MS` (3 s) after the final wave starts.
+  - The boss spawns in `bossLaneOf(stage)` (varies by stage, deterministic; escorts flank it), at least `BOSS_WARNING_MS` (3 s) after the final wave starts. Read the lane from the `bossIncoming` event, never assume lane 2.
 
 ### Wave runner (`src/core/waves/runner.ts`)
 
