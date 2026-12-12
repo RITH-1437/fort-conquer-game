@@ -1,5 +1,6 @@
 export { isCloudConfigured } from './supabaseClient.ts';
 export { showCloudAccountModal, showSaveConflictModal } from './CloudModals.ts';
+export { createGoogleSignInButton, type GoogleSignInButtonHandle } from './GoogleSignInButton.ts';
 export {
   getCloudState,
   initCloudSync,
