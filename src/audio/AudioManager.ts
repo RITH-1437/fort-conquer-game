@@ -33,6 +33,7 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   summonWalk: { freqStart: 190, freqEnd: 120, durationSec: 0.11, type: 'triangle', gain: 0.14 },
   summonFly: { freqStart: 420, freqEnd: 680, durationSec: 0.13, type: 'sine', gain: 0.11 },
   attack: { freqStart: 280, freqEnd: 150, durationSec: 0.055, type: 'square', gain: 0.045 },
+  heroArrow: { freqStart: 780, freqEnd: 340, durationSec: 0.09, type: 'triangle', gain: 0.11 },
   unitDied: { freqStart: 240, freqEnd: 95, durationSec: 0.12, type: 'sawtooth', gain: 0.07 },
   fortDamaged: { freqStart: 130, freqEnd: 55, durationSec: 0.22, type: 'sawtooth', gain: 0.18 },
   fortSiege: { freqStart: 165, freqEnd: 95, durationSec: 0.08, type: 'triangle', gain: 0.07 },

@@ -1145,6 +1145,11 @@ export class UnitView {
     this.shadow.setScale(shadowScale, shadowScale);
   }
 
+  /** Current screen coordinates of the unit's body center (for arrow/projectile targeting). */
+  getImpactPosition(): { readonly x: number; readonly y: number } {
+    return { x: this.root.x, y: this.root.y + this.bodyBaseY };
+  }
+
   /** Visual strike lunge + slash/energy burst when core emits an `attack` event for this unit. */
   playAttackBurst(): void {
     if (this.destroyed) return;

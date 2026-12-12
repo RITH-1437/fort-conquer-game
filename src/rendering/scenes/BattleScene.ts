@@ -24,6 +24,7 @@ import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import {
   clampFortArtLevel,
+  DefenderHeroView,
   FortView,
   inferFortLevelFromHp,
   preloadFortSprites,
@@ -114,6 +115,7 @@ export class BattleScene extends Phaser.Scene {
 
   private readonly unitViews = new Map<number, UnitView>();
   private forts!: Record<Side, FortView>;
+  private defenderHero: DefenderHeroView | null = null;
   private outcomeBannerShown = false;
 
   constructor() {
@@ -276,6 +278,8 @@ export class BattleScene extends Phaser.Scene {
       this.activeFusionReveal = null;
       this.battleUi?.destroy();
       this.battleUi = null;
+      this.defenderHero?.destroy();
+      this.defenderHero = null;
       for (const view of this.unitViews.values()) view.destroy(false);
       this.unitViews.clear();
       if (this.ownsAudio) {
@@ -293,6 +297,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.battleUi?.handleEvents(events);
+    this.defenderHero?.update(clampedDelta);
     this.syncUnits(clampedDelta);
     this.forts.player.sync(this.session.state.forts.player);
     this.forts.enemy.sync(this.session.state.forts.enemy);
@@ -393,6 +398,32 @@ export class BattleScene extends Phaser.Scene {
         this.session.state.forts.enemy,
       ),
     };
+
+    // Player Tower Defender Hero: illustrated archer standing guard atop the Player Fort.
+    const heroCfg = this.config.defenderHero;
+    if (heroCfg && heroCfg.range > 0) {
+      this.defenderHero = new DefenderHeroView(this, FORT_LEFT_X + 10, 206);
+
+      // Subtle dashed short-range arrow defense line so players see the Hero's coverage zone.
+      const rangeX = this.laneX(heroCfg.range);
+      const guide = this.add.graphics().setDepth(4);
+      guide.lineStyle(1.5, 0x38bdf8, 0.24);
+      for (let y = BOARD_TOP_Y + 8; y < BOARD_BOTTOM_Y - 12; y += 16) {
+        guide.lineBetween(rangeX, y, rangeX, Math.min(BOARD_BOTTOM_Y - 8, y + 8));
+      }
+      this.add
+        .text(rangeX, BOARD_BOTTOM_Y - 8, 'HERO ARROW RANGE', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color: '#7dd3fc',
+        })
+        .setOrigin(0.5, 1)
+        .setAlpha(0.5)
+        .setDepth(5);
+    } else {
+      this.defenderHero = null;
+    }
   }
 
   private handleEvent(event: BattleEvent): void {
@@ -434,6 +465,19 @@ export class BattleScene extends Phaser.Scene {
           const elem = def?.element ?? 'physical';
           this.vfx.playAttackProjectile(attackerX, attackerY, targetX, impactY, elem, attacker.side);
           this.vfx.playElementalImpact(targetX, impactY, elem, attacker.side);
+        }
+        break;
+      }
+      case 'heroAttack': {
+        const targetView = this.unitViews.get(event.target);
+        targetView?.playHit(event.damage);
+        if (this.defenderHero) {
+          const bow = this.defenderHero.getBowOrigin();
+          const impact = targetView
+            ? targetView.getImpactPosition()
+            : { x: this.laneX(0.14), y: this.laneCenterY(event.lane) };
+          this.defenderHero.playShoot(impact.x, impact.y);
+          this.vfx.playHeroArrow(bow.x, bow.y, impact.x, impact.y);
         }
         break;
       }

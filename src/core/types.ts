@@ -233,6 +233,23 @@ export interface WaveProgress {
 // Battle configuration
 // ---------------------------------------------------------------------------
 
+export interface DefenderHeroConfig {
+  /** Short attack range from the player fort line (`position <= range`, e.g. 0.26). */
+  readonly range: number;
+  /** Base arrow damage per shot. */
+  readonly damage: number;
+  /** Milliseconds between shots. */
+  readonly intervalMs: number;
+  /** Unit layers the hero's arrows can hit (ground & air). */
+  readonly targets: readonly Layer[];
+}
+
+export interface DefenderHeroState {
+  nextAttackAtMs: number;
+  targetUid: UnitUid | null;
+  shotsFired: number;
+}
+
 export interface BattleConfig {
   readonly seed: number;
   /** Fixed simulation step. */
@@ -254,6 +271,8 @@ export interface BattleConfig {
   readonly unitCapTotal: number;
   /** Damage varies by ±this fraction, rolled from the seeded RNG. */
   readonly damageVariance: number;
+  /** Optional short-range Archer Defender Hero stationed at the Player Tower. */
+  readonly defenderHero?: DefenderHeroConfig;
 }
 
 // ---------------------------------------------------------------------------
@@ -316,6 +335,8 @@ export interface BattleState {
   cardReadyAtMs: Record<MonsterId, number>;
   /** Null in free battles; set by the wave system for stage battles. */
   waves: WaveProgress | null;
+  /** Short-range Archer Defender Hero stationed at the Player Tower. */
+  defenderHero: DefenderHeroState;
   outcome: BattleOutcome;
 }
 
@@ -340,6 +361,7 @@ export type BattleEvent =
   | { readonly type: 'unitSpawned'; readonly uid: UnitUid; readonly side: Side; readonly defId: MonsterId; readonly lane: LaneIndex }
   | { readonly type: 'actionRejected'; readonly action: BattleAction; readonly reason: RejectReason }
   | { readonly type: 'attack'; readonly attacker: UnitUid; readonly target: UnitUid; readonly damage: number }
+  | { readonly type: 'heroAttack'; readonly target: UnitUid; readonly lane: LaneIndex; readonly damage: number }
   | { readonly type: 'unitDied'; readonly uid: UnitUid; readonly side: Side; readonly lane: LaneIndex }
   | {
       readonly type: 'fortDamaged';

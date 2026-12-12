@@ -8,6 +8,8 @@ export {
   preloadFortSprites,
   resolveFortTextureKey,
 } from './fortSprites.ts';
+export { DefenderHeroView } from './DefenderHeroView.ts';
+export { ensureHeroTextures, HERO_IDLE_KEY, HERO_SHOOT_KEY } from './heroArt.ts';
 export { FortView, type FortLayout } from './FortView.ts';
 export {
   MONSTER_SPRITES,

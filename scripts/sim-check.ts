@@ -300,5 +300,26 @@ const runStage = (stage: number, maxTicks = 5000) => {
   check('replay with waves reproduces the run exactly', hashBattleState(replayed.state) === hashBattleState(s.state), `tick=${s.state.tick}`);
 }
 
+// 12. Player Tower Defender Hero: short-range arrow attack hits ground & air enemies near the tower only.
+{
+  const s = createBattleSession({ ...config, startingPoints: 0 }, catalog);
+  const farEnemy = spawnUnit(s.state, catalog, 'enemy', 'wall', 2, []);
+  if (typeof farEnemy !== 'string') farEnemy.position = 0.6;
+  const earlyEvents: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(1500); i++) earlyEvents.push(...s.step());
+  check('defender hero ignores enemies outside short range', !earlyEvents.some((e) => e.type === 'heroAttack'));
+
+  const nearFly = spawnUnit(s.state, catalog, 'enemy', 'falcon', 4, []);
+  if (typeof nearFly !== 'string') nearFly.position = 0.2;
+  const nearEvents: BattleEvent[] = [];
+  for (let i = 0; i < ticksFor(2000); i++) nearEvents.push(...s.step());
+  const heroHits = nearEvents.filter((e) => e.type === 'heroAttack');
+  check(
+    'defender hero fires short-range arrows at nearby enemies (incl. air)',
+    heroHits.length >= 2 && s.state.defenderHero.shotsFired >= 2,
+    `shots=${s.state.defenderHero.shotsFired}`,
+  );
+}
+
 console.log(failures === 0 ? '\nAll simulation checks passed.' : `\n${failures} check(s) failed.`);
 if (failures > 0) throw new Error(`${failures} simulation check(s) failed`);
