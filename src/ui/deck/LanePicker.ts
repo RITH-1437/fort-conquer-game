@@ -19,6 +19,7 @@ interface LaneSlot {
   readonly highlight: Phaser.GameObjects.Rectangle;
   readonly tabBg: Phaser.GameObjects.Rectangle;
   readonly tabLabel: Phaser.GameObjects.Text;
+  readonly chevron: Phaser.GameObjects.Text;
 }
 
 const LANE_KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'] as const;
@@ -74,6 +75,17 @@ export class LanePicker {
         .setOrigin(0.5)
         .setDepth(211);
 
+      const chevron = scene.add
+        .text(tabX + 20, centerY, '▶', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#7dd3fc',
+        })
+        .setOrigin(0.5)
+        .setDepth(211)
+        .setVisible(false);
+
       const bindPointer = (obj: Phaser.GameObjects.Rectangle): void => {
         obj.on('pointerover', () => {
           this.hoveredLane = lane;
@@ -91,7 +103,7 @@ export class LanePicker {
       bindPointer(hitZone);
       bindPointer(tabBg);
 
-      this.slots.push({ lane, hitZone, highlight, tabBg, tabLabel });
+      this.slots.push({ lane, hitZone, highlight, tabBg, tabLabel, chevron });
     }
 
     this.bindKeyboard();
@@ -128,6 +140,7 @@ export class LanePicker {
       slot.tabBg.setFillStyle(active ? 0x0369a1 : hovered ? 0x1e293b : 0x0f172a, 0.95);
       slot.tabBg.setStrokeStyle(1.5, active ? 0x7dd3fc : hovered ? 0x38bdf8 : 0x334155, 1);
       slot.tabLabel.setColor(active ? '#f8fafc' : hovered ? '#bae6fd' : '#94a3b8');
+      slot.chevron.setVisible(active);
     }
   }
 
@@ -144,6 +157,7 @@ export class LanePicker {
       slot.highlight.destroy();
       slot.tabBg.destroy();
       slot.tabLabel.destroy();
+      slot.chevron.destroy();
     }
     this.slots.length = 0;
   }
