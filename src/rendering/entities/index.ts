@@ -18,6 +18,7 @@ export {
   monsterTextureKey,
   preloadMonsterSprites,
   registerMonsterSpriteAnims,
+  resolveMonsterSprite,
   type ImageMonsterSpriteSpec,
   type MonsterSpriteRegistry,
   type MonsterSpriteSpec,

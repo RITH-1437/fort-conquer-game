@@ -43,6 +43,32 @@ export const monsterTextureKey = (id: MonsterId): string => `monster-${id}`;
 export const monsterAnimKey = (id: MonsterId, activity: UnitActivity): string =>
   `monster-${id}-${activity}`;
 
+const EVOLVED_SUFFIX_RE = /^(.+)__s([23])$/;
+
+/**
+ * Resolves the best registered sprite id and spec for any base, hybrid, or
+ * evolved ★2/★3 beast (`dog__s2` → custom `dog-s2.png`; `dog__s3` → `dog-s2.png`;
+ * other evolved beasts without custom ★2 art fall back to their base sprite).
+ */
+export const resolveMonsterSprite = (
+  id: MonsterId,
+  registry: MonsterSpriteRegistry = MONSTER_SPRITES,
+): { readonly spriteId: MonsterId; readonly spec: MonsterSpriteSpec } | null => {
+  const direct = registry[id];
+  if (direct) return { spriteId: id, spec: direct };
+  const match = EVOLVED_SUFFIX_RE.exec(id);
+  if (!match) return null;
+  const baseId = match[1]!;
+  const star = Number(match[2]);
+  if (star === 3) {
+    const s2Id = `${baseId}__s2`;
+    const s2 = registry[s2Id];
+    if (s2) return { spriteId: s2Id, spec: s2 };
+  }
+  const base = registry[baseId];
+  return base ? { spriteId: baseId, spec: base } : null;
+};
+
 /**
  * Custom character sprite & animation registry.
  *
@@ -318,6 +344,37 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     kind: 'image',
     path: '/assets/monsters/dawnSentinel.png',
     displayHeight: 74,
+    offsetY: -6,
+  },
+  // Evolved ★2 beasts (A + A + A → A ★2; also reused for A ★3)
+  dog__s2: {
+    kind: 'image',
+    path: '/assets/monsters/dog-s2.png',
+    displayHeight: 46,
+    offsetY: -4,
+  },
+  boar__s2: {
+    kind: 'image',
+    path: '/assets/monsters/boar-s2.png',
+    displayHeight: 52,
+    offsetY: -6,
+  },
+  tiger__s2: {
+    kind: 'image',
+    path: '/assets/monsters/tiger-s2.png',
+    displayHeight: 58,
+    offsetY: -9,
+  },
+  lion__s2: {
+    kind: 'image',
+    path: '/assets/monsters/lion-s2.png',
+    displayHeight: 68,
+    offsetY: -14,
+  },
+  falcon__s2: {
+    kind: 'image',
+    path: '/assets/monsters/falcon-s2.png',
+    displayHeight: 58,
     offsetY: -6,
   },
 };
