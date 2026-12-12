@@ -1,0 +1,12 @@
+{
+  "name": "Fort Conquer Rebuild",
+  "short_name": "Fort Conquer",
+  "description": "5-lane real-time monster defense game.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#11151c",
+  "theme_color": "#11151c",
+  "icons": [{ "src": "/favicon.png", "type": "image/png", "sizes": "any" }]
+}

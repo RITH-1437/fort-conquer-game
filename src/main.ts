@@ -6,8 +6,9 @@ import { PauseScene } from '@ui/pause/PauseScene.ts';
 import { StageSelectScene } from '@ui/stages/index.ts';
 import { StoreScene } from '@ui/store/StoreScene.ts';
 import { StorageScene } from '@ui/store/StorageScene.ts';
+import { setupMobile } from './mobile.ts';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: 1280,
@@ -17,6 +18,14 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  input: {
+    // Allow multi-touch so a second finger never cancels the first tap.
+    activePointers: 3,
+  },
+  // Long-press on touch screens must not open the browser menu over the game.
+  disableContextMenu: true,
   // The first scene in the list starts first: the home page.
   scene: [HomeScene, StageSelectScene, LabScene, StoreScene, StorageScene, BattleScene, PauseScene],
 });
+
+setupMobile(game);
