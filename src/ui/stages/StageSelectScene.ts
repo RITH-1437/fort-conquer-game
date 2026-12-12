@@ -392,6 +392,8 @@ export class StageSelectScene extends Phaser.Scene {
         ...DEFAULT_BATTLE_CONFIG,
         startingGeneratorLevel: this.profile.generatorLevel,
         playerFortHp: fortHpOf(this.profile),
+        // Enemy Town Hall starts at 2000 HP in World 1 and scales +1000 per world.
+        enemyFortHp: 1000 + world.index * 1000,
       },
       catalog,
       enemyPool: enemyPoolForStage(stage),
