@@ -1,5 +1,11 @@
 export { BattleVfx, type BattlefieldBounds } from './BattleVfx.ts';
 export {
+  CHANGELOG_ENTRIES,
+  showChangelogCard,
+  type ChangelogCardHandle,
+  type ChangelogEntry,
+} from './ChangelogCard.ts';
+export {
   assignPartsBySlot,
   playFusionReveal,
   playFusionRevealFromPreview,

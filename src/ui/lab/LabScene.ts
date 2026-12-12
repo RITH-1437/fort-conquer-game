@@ -6,7 +6,7 @@ import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { elementColor } from '@data/monsters/elements.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
-import { assignPartsBySlot, playFusionReveal, showErrorPopupCard } from '@rendering/vfx/index.ts';
+import { assignPartsBySlot, playFusionReveal, showChangelogCard, showErrorPopupCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
@@ -59,6 +59,7 @@ export class LabScene extends Phaser.Scene {
   private tip?: Phaser.GameObjects.Container;
   private message = '';
   private busy = false;
+  private changelogOpen = false;
 
   constructor() {
     super('lab');
@@ -78,6 +79,7 @@ export class LabScene extends Phaser.Scene {
     this.picks = [];
     this.message = 'Pick 3 beasts, or choose a recipe from the book.';
     this.busy = false;
+    this.changelogOpen = false;
     this.cameras.main.fadeIn(250, 11, 16, 24);
 
     const { width, height } = this.scale;
@@ -94,7 +96,16 @@ export class LabScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.button(90, 36, 130, 40, '← HOME', 0x1e293b, () => this.goHome());
-    this.input.keyboard?.on('keydown-ESC', () => this.goHome());
+    this.button(222, 36, 114, 40, 'UPDATES', 0x0c4a6e, () => {
+      if (this.busy || this.changelogOpen) return;
+      this.changelogOpen = true;
+      showChangelogCard(this, () => {
+        this.changelogOpen = false;
+      });
+    });
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (!this.changelogOpen) this.goHome();
+    });
 
     this.panel(30, 100, 400, 590, 'YOUR BEASTS');
     this.panel(450, 100, 380, 590, 'FUSION');

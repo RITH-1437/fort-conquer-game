@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Changelog &amp; Timeline — Fort Conquer Rebuild</title>
+    <meta
+      name="description"
+      content="Full update timeline and version changelog for Fort Conquer Rebuild: 100-stage 5-lane monster defense, Monster Lab fusion, 31 custom sprites, 10-level Town Halls, and performance updates."
+    />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="canonical" href="https://fort-conquer-game.vercel.app/changelog.html" />
+    <style>
+      :root {
+        --bg: #0b1018;
+        --panel: #101a27;
+        --card: #142133;
+        --line: #24344a;
+        --text: #e8eef5;
+        --muted: #8aa0b8;
+        --gold: #fcd34d;
+        --sky: #38bdf8;
+        --emerald: #34d399;
+        --rose: #fb7185;
+        --violet: #a78bfa;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at top, #132136 0%, var(--bg) 52%);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        line-height: 1.55;
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 32px 20px 72px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 28px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .brand img {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(1.5rem, 3vw, 2.1rem);
+        letter-spacing: 0.02em;
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .play-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 8px;
+        background: #1d4ed8;
+        border: 1.5px solid var(--gold);
+        color: #ffffff;
+        font-weight: 700;
+        text-decoration: none;
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .play-btn:hover {
+        background: #2563eb;
+        transform: translateY(-1px);
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 28px;
+      }
+      .filter-btn {
+        background: var(--panel);
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .filter-btn.active {
+        background: #0c4a6e;
+        color: #e0f2fe;
+        border-color: var(--sky);
+      }
+      .timeline {
+        position: relative;
+        padding-left: 28px;
+      }
+      .timeline::before {
+        content: '';
+        position: absolute;
+        left: 8px;
+        top: 6px;
+        bottom: 6px;
+        width: 2px;
+        background: linear-gradient(180deg, var(--gold), var(--sky) 45%, var(--line));
+      }
+      .release {
+        position: relative;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px 22px;
+        margin-bottom: 20px;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      }
+      .release::before {
+        content: '';
+        position: absolute;
+        left: -25px;
+        top: 24px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--gold);
+        border: 2px solid var(--bg);
+        box-shadow: 0 0 0 3px rgba(252, 211, 77, 0.25);
+      }
+      .release-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .release-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .ver {
+        font-weight: 800;
+        font-size: 1.05rem;
+        color: var(--gold);
+      }
+      .name {
+        font-weight: 700;
+        font-size: 1.05rem;
+        color: var(--text);
+      }
+      .date {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .badge {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        padding: 3px 9px;
+        border-radius: 999px;
+        text-transform: uppercase;
+      }
+      .badge.new { background: #064e3b; color: #6ee7b7; }
+      .badge.art { background: #4c1d95; color: #ddd6fe; }
+      .badge.perf { background: #0c4a6e; color: #7dd3fc; }
+      .badge.fix { background: #7c2d12; color: #fdba74; }
+      ul {
+        margin: 10px 0 0;
+        padding-left: 20px;
+      }
+      li {
+        margin: 6px 0;
+        color: #dbe6f3;
+      }
+      li strong {
+        color: #ffffff;
+      }
+      .pr-meta {
+        margin-top: 12px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      footer {
+        margin-top: 40px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      footer a {
+        color: var(--sky);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <img src="/favicon.png" alt="Fort Conquer icon" />
+          <div>
+            <h1>Fort Conquer — Changelog</h1>
+            <p class="subtitle">Release timeline, gameplay milestones, art upgrades, and bug fixes</p>
+          </div>
+        </div>
+        <a class="play-btn" href="/">◀ Back to Game</a>
+      </header>
+
+      <div class="filters" role="group" aria-label="Filter updates">
+        <button class="filter-btn active" data-filter="all">All Updates</button>
+        <button class="filter-btn" data-filter="new">Features</button>
+        <button class="filter-btn" data-filter="art">Art &amp; VFX</button>
+        <button class="filter-btn" data-filter="perf">Performance &amp; UX</button>
+      </div>
+
+      <main class="timeline" id="timeline">
+        <article class="release" data-tags="perf new">
+          <div class="release-head">
+            <div class="release-title">
+              <span class="badge perf">PERF</span>
+              <span class="ver">v0.9.0</span>
+              <span class="name">QA Polish, Army Cap HUD, Lazy Backgrounds &amp; Changelog</span>
+            </div>
+            <span class="date">Dec 12, 2026</span>
+          </div>
+          <ul>
+            <li>Added a live <strong>ARMY X / 20</strong> cap pill beneath the Player Fort HP bar and live per-lane unit counts (<strong>0/6 → FULL</strong>) on every lane tab.</li>
+            <li>Visually spread out stacked units sieging a fort so multiple beasts remain visible instead of collapsing into 1 sprite.</li>
+            <li>Extended rejection warning popups (<code>LANE FULL</code>, <code>ARMY CAP REACHED</code>) to <strong>2.6 seconds</strong> and updated victory/defeat reward text to honestly warn when storage is full.</li>
+            <li>Lazy-loaded world backgrounds so new players only download World 1 on first visit (~3.6 MB saved).</li>
+            <li>Launched this web Changelog timeline, in-game <strong>UPDATES</strong> modal, <code>robots.txt</code>, and <code>sitemap.xml</code>.</li>
+          </ul>
+          <div class="pr-meta">PR #48, PR #49</div>
+        </article>
+
+        <article class="release" data-tags="art">
+          <div class="release-head">
+            <div class="release-title">
+              <span class="badge art">ART &amp; VFX</span>
+              <span class="ver">v0.8.0</span>
+              <span class="name">Colossal Final Bosses &amp; Zero-404 10-Level Town Halls</span>
+            </div>
+            <span class="date">Dec 12, 2026</span>
+          </div>
+          <ul>
+            <li>Upgraded Final Bosses to <strong>1.78× colossal scale</strong> with a rotating 8-spike crimson-gold dread halo, enraged <code>&lt;= 50%</code> HP state, heavy triple-shockwave arrival VFX, and a pinned top-of-screen <strong>Final Boss HP Bar</strong>.</li>
+            <li>Replaced untracked <code>/assets/bases/*.png</code> 404 requests with instant 2× Canvas2D 2.5D illustrated <strong>Player Town Halls (Lv 1–10)</strong> and <strong>Enemy Dark Citadels (Lv 1–10)</strong>.</li>
+            <li>Added a live evolving Town Hall preview right inside the Monster Store's <strong>YOUR FORT</strong> panel, plus siege damage cracks below 60% and 30% HP.</li>
+          </ul>
+          <div class="pr-meta">PR #41, PR #45, PR #46, PR #47</div>
+        </article>
+
+        <article class="release" data-tags="new">
+          <div class="release-head">
+            <div class="release-title">
+              <span class="badge new">NEW</span>
+              <span class="ver">v0.7.0</span>
+              <span class="name">100-Stage Select, Lab Fixes &amp; Elemental Projectiles</span>
+            </div>
+            <span class="date">Dec 12, 2026</span>
+          </div>
+          <ul>
+            <li>Built the 100-stage <strong>Stage Select</strong> screen (10 Worlds × 10 Stages) with world background tabs, <code>INTRO BOSS</code> &amp; <code>BOSS · TIER N</code> badges, coin previews, and replayable stages.</li>
+            <li>Fixed Monster Lab negative counts on recipe preview, duplicate <code>HEAD/BODY/LIMBS</code> tags on repeat recipes, and silent blocked <code>FUSE</code> clicks.</li>
+            <li>Upgraded Store generator panel to dynamically render up to 10 levels (2×5 grid) and wired store purchase &amp; storage upgrade VFX.</li>
+            <li>Added elemental ranged attack projectiles (Fire, Wind, Radiant, Physical) and battle outcome coin reward pills.</li>
+          </ul>
+          <div class="pr-meta">PR #38, PR #39, PR #43, PR #44</div>
+        </article>
+
+        <article class="release" data-tags="art">
+          <div class="release-head">
+            <div class="release-title">
+              <span class="badge art">ART &amp; VFX</span>
+              <span class="ver">v0.6.0</span>
+              <span class="name">31 / 31 Custom Monster Sprites, GIFs &amp; Strength Borders</span>
+            </div>
+            <span class="date">Dec 12, 2026</span>
+          </div>
+          <ul>
+            <li>Completed custom transparent 2D PNG sprites and 24-frame animated GIF previews for all <strong>31 monsters</strong> (22 base beasts + 9 hybrids).</li>
+            <li>Added glowing 3-level card borders (<strong>Blue</strong> Weak → <strong>Purple</strong> Medium → <strong>Red</strong> Strong MAX) and reusable <code>PopupCard</code> notifications across Store, Lab, and Battle.</li>
+            <li>Added custom Fort Conquer <code>favicon.png</code> and polished Battle HUD point gauge, 3-wave progress pills, and drag-to-lane reticle.</li>
+          </ul>
+          <div class="pr-meta">PR #17, PR #19, PR #20, PR #24, PR #31, PR #36, PR #40, PR #42</div>
+        </article>
+
+        <article class="release" data-tags="new">
+          <div class="release-head">
+            <div class="release-title">
+              <span class="badge new">NEW</span>
+              <span class="ver">v0.5.0</span>
+              <span class="name">100-Stage Campaign, Store, Fort Lv 1–10 &amp; 15 New Monsters</span>
+            </div>
+            <span class="date">Dec 11, 2026</span>
+          </div>
+          <ul>
+            <li>Expanded campaign to <strong>10 Worlds × 10 Stages (100 stages)</strong> with 10 unique world battlefield backgrounds.</li>
+            <li>Added <strong>Monster Store</strong>, Coin rewards, <strong>Fort Lv 1–10</strong> upgrades, and tied <strong>Storage capacity (3 → 25 beasts)</strong>.</li>
+            <li>Added 12 new Walk/Fly beasts (Fox, Horse, Wolf, Unicorn, Hippo, Elephant, Wasp, Beetle, Mantis, Owl, Griffin, Wyvern) and 3 new hybrids (Mammoth Titan, Hive Queen, Sky Tyrant).</li>
+            <li>Added drag-to-lane summoning, shared monster cards, and instant battle result persistence.</li>
+          </ul>
+          <div class="pr-meta">PR #26, PR #28, PR #29, PR #30, PR #33, PR #34, PR #35, PR #37</div>
+        </article>
+
+        <article class="release" data-tags="new">
+          <div class="release-head">
+            <div class="release-title">
+              <span class="badge new">NEW</span>
+              <span class="ver">v0.1.0 – v0.4.0</span>
+              <span class="name">Core 5-Lane Simulation, Monster Lab &amp; Audio/VFX Foundation</span>
+            </div>
+            <span class="date">Dec 11, 2026</span>
+          </div>
+          <ul>
+            <li>Built deterministic headless 5-lane battle engine, Walk/Fly combat separation, fort sieging, seeded RNG replays, and 3-wave stage runner.</li>
+            <li>Built Phaser 5-lane renderer, procedural Web Audio SFX engine, Battle HUD, Deck Bar, 5-Lane Picker, Pause Menu, Home Menu, and 3-slot Monster Lab with hybrid ★ tier upgrades.</li>
+          </ul>
+          <div class="pr-meta">PR #1 – PR #25</div>
+        </article>
+      </main>
+
+      <footer>
+        Fort Conquer Rebuild · <a href="/">Play Now</a> · <a href="/sitemap.xml">Sitemap</a>
+      </footer>
+    </div>
+
+    <script>
+      const buttons = document.querySelectorAll('.filter-btn');
+      const items = document.querySelectorAll('.release');
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          buttons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const filter = btn.dataset.filter;
+          items.forEach((el) => {
+            const tags = (el.dataset.tags || '').split(' ');
+            el.style.display = filter === 'all' || tags.includes(filter) ? '' : 'none';
+          });
+        });
+      });
+    </script>
+  </body>
+</html>
