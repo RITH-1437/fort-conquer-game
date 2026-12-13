@@ -20,6 +20,8 @@ export type AudioCue =
   | 'fortDamaged'
   | 'fortSiege'
   | 'generatorUpgraded'
+  | 'lightningStrike'
+  | 'fireballStrike'
   | 'waveEasy'
   | 'waveMedium'
   | 'waveHard'
@@ -141,6 +143,12 @@ export const mapBattleEventToAudio = (
       return {
         cue: 'generatorUpgraded',
         context: { level: event.level },
+      };
+    }
+    case 'skillCast': {
+      return {
+        cue: event.skill === 'lightning' ? 'lightningStrike' : 'fireballStrike',
+        context: { damage: event.hits[0]?.damage },
       };
     }
     case 'waveStarted': {

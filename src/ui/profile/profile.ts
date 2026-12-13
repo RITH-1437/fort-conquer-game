@@ -29,8 +29,8 @@ import { STARTER_BEASTS, storeUnlockStage } from '../../data/monsters/unlocks.ts
 import { storePriceFor } from '../../data/store/store.ts';
 
 export const PROFILE_VERSION = 3;
-/** Hybrids upgrade up to 3 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red MAX). */
-export const MAX_HYBRID_TIER = 3;
+/** Hybrids upgrade up to 5 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red → Lv 4 Gold → Lv 5 Cyan MAX). */
+export const MAX_HYBRID_TIER = 5;
 /** Base beasts can star-evolve up to ★3 (A+A+A → A★2, A★2+A+A or A★2+A★2+A★2 → A★3). */
 export const MAX_BEAST_STAR = 3;
 export type BeastStar = 1 | 2 | 3;
@@ -407,13 +407,15 @@ export const resolveLabFusion = (
   // Case 2: Exact ordered cross-species recipe match (evolved ★2/★3 beasts count as their base species).
   // Slots are Head / Body / Limbs, so the ingredients are never sorted.
   const key = baseTriple.join('+');
-  let recipe = recipes.find((r) => r.ingredients.join('+') === key) ?? null;
+  const exact = recipes.find((r) => r.ingredients.join('+') === key) ?? null;
+  // A maxed signature hybrid must not lock its triple: fall through to the
+  // universal matcher so the same 3 cards can still forge another (unmaxed)
+  // same-type hybrid, or upgrade a hybrid used as an ingredient.
+  const exactMaxed = exact !== null && hybridTier(p, exact.result) >= MAX_HYBRID_TIER;
 
   // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly beasts/hybrids can combine!
-  if (!recipe) {
-    recipe = matchUniversalSameTypeRecipe(p, baseTriple, recipes);
-  }
-  if (!recipe) return { ok: false, reason: 'no-recipe' };
+  const recipe = exact !== null && !exactMaxed ? exact : matchUniversalSameTypeRecipe(p, baseTriple, recipes);
+  if (!recipe) return { ok: false, reason: exactMaxed ? 'max-tier' : 'no-recipe' };
 
   const currentTier = hybridTier(p, recipe.result);
   if (currentTier >= MAX_HYBRID_TIER) return { ok: false, reason: 'max-tier' };

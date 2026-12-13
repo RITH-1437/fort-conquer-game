@@ -40,6 +40,7 @@ export const REJECT_LABELS: Readonly<Record<RejectReason, string>> = {
   'lane-cap': 'Lane is full',
   'total-cap': 'Army cap reached',
   'generator-max': 'Generator at max level',
+  'skill-cooldown': 'Skill recharging',
 };
 
 const REJECT_DETAILS: Readonly<Record<RejectReason, { readonly tone: PopupCardTone; readonly tag: string; readonly detail: string }>> = {
@@ -50,6 +51,7 @@ const REJECT_DETAILS: Readonly<Record<RejectReason, { readonly tone: PopupCardTo
   'lane-cap': { tone: 'warning', tag: 'LANE FULL', detail: 'Pick another lane (1–5) to summon.' },
   'total-cap': { tone: 'warning', tag: 'ARMY CAP', detail: 'Wait for active units to clear before summoning.' },
   'generator-max': { tone: 'info', tag: 'GENERATOR MAX', detail: 'Point generator is already at maximum level.' },
+  'skill-cooldown': { tone: 'warning', tag: 'SKILL COOLING DOWN', detail: 'Wait for the coin skill to recharge before casting again.' },
 };
 
 interface FortBarParts {

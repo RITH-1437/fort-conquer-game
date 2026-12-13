@@ -362,6 +362,224 @@ export class BattleVfx {
     }
   }
 
+  /**
+   * Dragon breath: a fire cone for Fire drakes, an ice-shard cone otherwise.
+   */
+  playDragonBreath(fromX: number, fromY: number, toX: number, toY: number, element: Element): void {
+    const fire = element === 'fire';
+    const main = fire ? 0xf97316 : 0x7dd3fc;
+    const core = fire ? 0xfef08a : 0xe0f2fe;
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const len = Math.hypot(dx, dy) || 1;
+    const spread = 12;
+
+    const cone = this.scene.add.graphics().setDepth(233);
+    cone.fillStyle(main, 0.55);
+    cone.fillTriangle(fromX, fromY, toX - (dy / len) * spread, toY + (dx / len) * spread, toX + (dy / len) * spread, toY - (dx / len) * spread);
+    cone.fillStyle(core, 0.9);
+    cone.fillCircle(toX, toY, 7);
+    this.scene.tweens.add({
+      targets: cone,
+      alpha: 0,
+      duration: fire ? 240 : 300,
+      ease: 'Quad.easeOut',
+      onComplete: () => cone.destroy(),
+    });
+
+    // Embers (fire) or ice shards (freeze) spraying past the impact point.
+    for (let i = 0; i < 6; i++) {
+      const t = 0.35 + i * 0.1;
+      const px = fromX + dx * t;
+      const py = fromY + dy * t;
+      const shard = this.scene.add
+        .rectangle(px, py, fire ? 5 : 3, fire ? 5 : 9, i % 2 === 0 ? main : core, 0.95)
+        .setAngle(i * 37)
+        .setDepth(234);
+      this.scene.tweens.add({
+        targets: shard,
+        x: px + dx * 0.16 + (i - 3) * 4,
+        y: py + dy * 0.16 - (fire ? 10 : 4),
+        alpha: 0,
+        scale: 0.2,
+        duration: 260 + i * 24,
+        ease: 'Quad.easeOut',
+        onComplete: () => shard.destroy(),
+      });
+    }
+  }
+
+  /** Tiger maul: a tiger-head burst plus three claw rakes on the target. */
+  playTigerMaul(fromX: number, fromY: number, toX: number, toY: number, side: Side): void {
+    const dir = side === 'player' ? 1 : -1;
+    const head = this.scene.add
+      .graphics()
+      .setPosition(toX, toY - 4)
+      .setDepth(236)
+      .setScale(0.45)
+      .setAlpha(0.95);
+    head.fillStyle(0xf59e0b, 0.95);
+    head.fillCircle(0, 0, 12);
+    head.fillTriangle(-12, -10, -4, -17, -2, -5);
+    head.fillTriangle(12, -10, 4, -17, 2, -5);
+    head.fillStyle(0x7c2d12, 0.9);
+    head.fillRect(-6, -9, 3, 11);
+    head.fillRect(3, -9, 3, 11);
+    head.fillRect(-9, 1, 18, 2);
+    head.fillStyle(0x111827, 1);
+    head.fillCircle(-4, -1, 2);
+    head.fillCircle(4, -1, 2);
+    head.fillStyle(0xfde68a, 1);
+    head.fillEllipse(0, 6, 11, 6);
+    this.scene.tweens.add({
+      targets: head,
+      scale: 1.35,
+      alpha: 0,
+      duration: 280,
+      ease: 'Back.easeOut',
+      onComplete: () => head.destroy(),
+    });
+
+    const rake = this.scene.add.graphics().setDepth(235);
+    rake.lineStyle(3, 0xfbbf24, 0.95);
+    for (let i = 0; i < 3; i++) {
+      const off = (i - 1) * 7;
+      rake.lineBetween(toX - 16 * dir, toY - 12 + off, toX + 4 * dir, toY + 4 + off);
+    }
+    rake.lineStyle(1.5, 0xfff7ed, 0.9);
+    rake.lineBetween(fromX + dir * 10, fromY, toX - dir * 6, toY - 2);
+    this.scene.tweens.add({
+      targets: rake,
+      alpha: 0,
+      duration: 220,
+      ease: 'Quad.easeOut',
+      onComplete: () => rake.destroy(),
+    });
+  }
+
+  /** Two-foot melee claw swipe: three fast parallel talon arcs. */
+  playClawSwipe(fromX: number, fromY: number, toX: number, toY: number, side: Side): void {
+    const dir = side === 'player' ? 1 : -1;
+    const claw = this.scene.add.graphics().setDepth(235);
+    claw.lineStyle(3, 0xe2e8f0, 0.95);
+    for (let i = 0; i < 3; i++) {
+      const off = (i - 1) * 6;
+      claw.beginPath();
+      claw.moveTo(toX - 18 * dir, toY - 10 + off);
+      claw.lineTo(toX, toY + off);
+      claw.lineTo(toX + 8 * dir, toY + 10 + off);
+      claw.strokePath();
+    }
+    claw.lineStyle(1.5, 0x7dd3fc, 0.8);
+    claw.lineBetween(fromX + dir * 8, fromY - 2, toX - dir * 10, toY);
+    this.scene.tweens.add({
+      targets: claw,
+      x: 6 * dir,
+      alpha: 0,
+      duration: 200,
+      ease: 'Quad.easeOut',
+      onComplete: () => claw.destroy(),
+    });
+  }
+
+  /** ⚡ Lightning skill: sky bolts spear down onto each hit point. */
+  playLightningStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
+    points.forEach((point, idx) => {
+      this.scene.time.delayedCall(idx * 55, () => {
+        if (!this.scene.scene.isActive()) return;
+        const bolt = this.scene.add.graphics().setDepth(236);
+        bolt.lineStyle(4, 0xfef08a, 1);
+        bolt.beginPath();
+        bolt.moveTo(point.x - 8, point.y - 150);
+        let x = point.x - 8;
+        for (let seg = 1; seg <= 5; seg++) {
+          x += seg % 2 === 0 ? -9 : 13;
+          bolt.lineTo(x, point.y - 150 + seg * 30);
+        }
+        bolt.lineTo(point.x, point.y);
+        bolt.strokePath();
+        bolt.lineStyle(1.5, 0xffffff, 0.95);
+        bolt.lineBetween(point.x - 3, point.y - 150, point.x + 2, point.y);
+
+        const flash = this.scene.add
+          .circle(point.x, point.y, 10, 0xfef9c3, 0.8)
+          .setStrokeStyle(2, 0xffffff, 0.95)
+          .setDepth(237);
+        this.scene.tweens.add({
+          targets: flash,
+          scale: 2.4,
+          alpha: 0,
+          duration: 230,
+          ease: 'Quad.easeOut',
+          onComplete: () => flash.destroy(),
+        });
+        this.scene.tweens.add({
+          targets: bolt,
+          alpha: 0,
+          duration: 220,
+          ease: 'Quad.easeOut',
+          onComplete: () => bolt.destroy(),
+        });
+      });
+    });
+  }
+
+  /** 🔥 Fireball skill: a meteor falls onto each hit point and detonates. */
+  playFireballStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
+    points.forEach((point, idx) => {
+      this.scene.time.delayedCall(idx * 70, () => {
+        if (!this.scene.scene.isActive()) return;
+        const meteor = this.scene.add
+          .circle(point.x - 24, point.y - 150, 9, 0xf97316, 1)
+          .setStrokeStyle(2, 0xfef08a, 0.95)
+          .setDepth(236);
+        const trail = this.scene.add
+          .rectangle(point.x - 40, point.y - 168, 30, 5, 0xfbbf24, 0.6)
+          .setAngle(45)
+          .setDepth(235);
+        this.scene.tweens.add({
+          targets: [meteor, trail],
+          x: point.x,
+          y: point.y,
+          duration: 240,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            meteor.destroy();
+            trail.destroy();
+            const blast = this.scene.add
+              .circle(point.x, point.y, 14, 0xf97316, 0.7)
+              .setStrokeStyle(2, 0xfef08a, 0.95)
+              .setDepth(237);
+            this.scene.tweens.add({
+              targets: blast,
+              scale: 2.2,
+              alpha: 0,
+              duration: 260,
+              ease: 'Quad.easeOut',
+              onComplete: () => blast.destroy(),
+            });
+            for (let i = 0; i < 5; i++) {
+              const angle = (Math.PI * 2 * i) / 5;
+              const spark = this.scene.add
+                .circle(point.x, point.y, 4, i % 2 === 0 ? 0xfde047 : 0xf97316, 0.95)
+                .setDepth(237);
+              this.scene.tweens.add({
+                targets: spark,
+                x: point.x + Math.cos(angle) * 28,
+                y: point.y + Math.sin(angle) * 20,
+                alpha: 0,
+                scale: 0.3,
+                duration: 300,
+                ease: 'Quad.easeOut',
+                onComplete: () => spark.destroy(),
+              });
+            }
+          },
+        });
+      });
+    });
+  }
+
   /** Wave escalation sweep across all 5 lanes (Easy -> Medium -> Hard to Break). */
   playWaveEscalation(kind: WaveKind, bounds: BattlefieldBounds): void {
     const spanH = bounds.bottomY - bounds.topY;
