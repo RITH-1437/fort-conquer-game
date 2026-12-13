@@ -15,9 +15,9 @@ import { addPager, pageCount } from '@ui/common/pager.ts';
 import { showMonsterDetailModal } from '@ui/store/MonsterDetailModal.ts';
 import {
   playStorageUpgradeVfx,
-  playStorePurchaseVfx,
   showArcherHeroIntro,
   showChangelogCard,
+  showMonsterIntro,
   showNotEnoughCoinsPopup,
   showStorageFullPopup,
   showSuccessPopupCard,
@@ -662,7 +662,7 @@ export class StoreScene extends Phaser.Scene {
     this.message = '';
     this.refresh();
     if (!wasUnlocked) {
-      playStorePurchaseVfx(this, m);
+      showMonsterIntro(this, m);
     } else {
       showSuccessPopupCard(
         this,

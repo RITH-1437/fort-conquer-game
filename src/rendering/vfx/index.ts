@@ -9,6 +9,7 @@ export {
   markArcherIntroSeen,
   shouldAutoPlayArcherIntro,
   showArcherHeroIntro,
+  showMonsterIntro,
   showWizardHeroIntro,
 } from './HeroIntroOverlay.ts';
 export {

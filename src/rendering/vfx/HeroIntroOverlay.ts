@@ -1,5 +1,12 @@
 import Phaser from 'phaser';
-import { hasHeroRankSprite, heroRankTextureKey } from '@rendering/entities/index.ts';
+import type { Element, MonsterDef } from '@core/types.ts';
+import { elementColor } from '@data/monsters/elements.ts';
+import {
+  hasHeroRankSprite,
+  heroRankTextureKey,
+  monsterTextureKey,
+  resolveMonsterSprite,
+} from '@rendering/entities/index.ts';
 import { heroRankFor, wizardRankFor } from '@ui/profile/profile.ts';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
@@ -416,4 +423,205 @@ export const showWizardHeroIntro = (
     scene.input.keyboard?.on('keydown-SPACE', finish);
     scene.input.keyboard?.on('keydown-ENTER', finish);
   });
+};
+
+const ELEMENT_HEX: Readonly<Record<Element, { readonly primary: number; readonly bg: number; readonly text: string }>> = {
+  fire: { primary: 0xf97316, bg: 0x160705, text: '#fdba74' },
+  wind: { primary: 0x38bdf8, bg: 0x05111a, text: '#7dd3fc' },
+  radiant: { primary: 0xfacc15, bg: 0x161205, text: '#fef08a' },
+  physical: { primary: 0x94a3b8, bg: 0x090d14, text: '#cbd5e1' },
+};
+
+/**
+ * Plays a short, skippable element-themed animated intro cutscene for ANY
+ * monster (all 22 base beasts, all 30 hybrids, and evolved ★2/★3 forms).
+ */
+export const showMonsterIntro = (
+  scene: Phaser.Scene,
+  def: MonsterDef,
+  onComplete?: () => void,
+): void => {
+  if (!scene.scene.isActive()) return;
+
+  const { width, height } = scene.scale;
+  const palette = ELEMENT_HEX[def.element] ?? ELEMENT_HEX.physical;
+  const accentCss = elementColor(def.element);
+  const centerX = width / 2 - 175;
+  const centerY = height / 2 + 8;
+  const isFly = def.movement === 'fly';
+  const root = scene.add.container(0, 0).setDepth(500);
+
+  const bg = scene.add.rectangle(width / 2, height / 2, width, height, palette.bg, 0.96).setInteractive();
+  const topBar = scene.add.rectangle(width / 2, 34, width, 68, 0x020408, 1);
+  const botBar = scene.add.rectangle(width / 2, height - 34, width, 68, 0x020408, 1);
+
+  // Rotating elemental crest ring behind the monster
+  const ring = scene.add.graphics().setPosition(centerX, centerY);
+  ring.lineStyle(2.5, palette.primary, 0.78);
+  ring.strokeCircle(0, 0, 146);
+  ring.lineStyle(1.5, 0xffffff, 0.25);
+  ring.strokeCircle(0, 0, 114);
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6;
+    ring.lineStyle(2, palette.primary, 0.7);
+    ring.lineBetween(Math.cos(a) * 114, Math.sin(a) * 114, Math.cos(a) * 154, Math.sin(a) * 154);
+  }
+
+  const auraCore = scene.add.circle(centerX, centerY, 110, palette.primary, 0.22);
+  const shockwave = scene.add
+    .circle(centerX, centerY, 34, palette.primary, 0.36)
+    .setStrokeStyle(3, 0xffffff, 0.85)
+    .setAlpha(0);
+
+  // Elemental slash / energy streaks slicing across the canvas
+  const slash = scene.add.graphics();
+  slash.lineStyle(4, palette.primary, 0.88);
+  slash.lineBetween(centerX - 30, centerY - 22, width - 70, centerY - 22);
+  slash.lineStyle(2, 0xffffff, 0.75);
+  slash.lineBetween(centerX, centerY + 18, width - 110, centerY + 18);
+  slash.setAlpha(0);
+
+  const children: Phaser.GameObjects.GameObject[] = [bg, topBar, botBar, auraCore, ring, shockwave, slash];
+
+  // Monster sprite (supports base, hybrid, and evolved ★2/★3 sprites)
+  const resolved = resolveMonsterSprite(def.id);
+  const texKey = monsterTextureKey(resolved?.spriteId ?? def.id);
+  if (scene.textures.exists(texKey)) {
+    const startX = isFly ? centerX - 110 : centerX - 140;
+    const startY = isFly ? centerY - 90 : centerY + 24;
+    const spr = scene.add.image(startX, startY, texKey).setAlpha(0);
+    const scale = Math.min(310 / Math.max(1, spr.width), 310 / Math.max(1, spr.height));
+    spr.setScale(scale * 0.78);
+    children.push(spr);
+    scene.tweens.add({
+      targets: spr,
+      x: centerX,
+      y: centerY,
+      alpha: 1,
+      scale,
+      duration: 580,
+      ease: 'Back.Out',
+      onComplete: () => {
+        if (spr.active && isFly) {
+          scene.tweens.add({
+            targets: spr,
+            y: centerY - 10,
+            duration: 900,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.InOut',
+          });
+        }
+      },
+    });
+  }
+
+  scene.tweens.add({
+    targets: shockwave,
+    alpha: 0.85,
+    scale: 4.5,
+    delay: 280,
+    duration: 480,
+    ease: 'Quad.Out',
+    onComplete: () => {
+      if (shockwave.active) shockwave.setAlpha(0);
+    },
+  });
+  scene.tweens.add({
+    targets: slash,
+    alpha: 0.9,
+    delay: 360,
+    duration: 180,
+    yoyo: true,
+    hold: 150,
+  });
+  scene.tweens.add({
+    targets: ring,
+    angle: isFly ? -360 : 360,
+    duration: 6400,
+    repeat: -1,
+  });
+  scene.tweens.add({
+    targets: auraCore,
+    scale: 1.12,
+    duration: 900,
+    yoyo: true,
+    repeat: -1,
+  });
+
+  const eyebrow = scene.add
+    .text(width / 2 + 30, height / 2 - 100, `${def.type.toUpperCase()}  ·  ${def.movement.toUpperCase()}  ·  ${def.element.toUpperCase()}`, {
+      fontFamily: FONT,
+      fontSize: '14px',
+      fontStyle: 'bold',
+      color: accentCss,
+      letterSpacing: 2.5,
+    })
+    .setAlpha(0);
+
+  const heading = scene.add
+    .text(width / 2 + 30, height / 2 - 68, def.name.toUpperCase(), {
+      fontFamily: FONT,
+      fontSize: def.name.length > 16 ? '36px' : '44px',
+      fontStyle: 'bold',
+      color: '#f8fafc',
+      wordWrap: { width: 540 },
+    })
+    .setAlpha(0);
+
+  const skillLine = def.skill ? `Skill: ${def.skill.name} — ${def.skill.description}` : def.role;
+  const statsLine = `HP ${def.durability}  ·  DMG ${def.attack.damage}  ·  Cost ${def.cost} pts`;
+  const sub = scene.add
+    .text(width / 2 + 30, height / 2 + 2, `${def.role}\n${skillLine}\n${statsLine}`, {
+      fontFamily: FONT,
+      fontSize: '15px',
+      color: palette.text,
+      lineSpacing: 8,
+      wordWrap: { width: 520 },
+    })
+    .setAlpha(0);
+
+  const skipHint = scene.add
+    .text(width - 28, height - 34, 'CLICK OR PRESS ESC TO SKIP  ▶', {
+      fontFamily: FONT,
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#fcd34d',
+    })
+    .setOrigin(1, 0.5);
+
+  children.push(eyebrow, heading, sub, skipHint);
+  root.add(children);
+
+  scene.tweens.add({ targets: [eyebrow, heading], alpha: 1, delay: 180, duration: 400, ease: 'Quad.Out' });
+  scene.tweens.add({ targets: sub, alpha: 1, delay: 420, duration: 400, ease: 'Quad.Out' });
+
+  let closed = false;
+  const finish = (): void => {
+    if (closed) return;
+    closed = true;
+    autoTimer.remove(false);
+    scene.input.keyboard?.off('keydown-ESC', finish);
+    scene.input.keyboard?.off('keydown-SPACE', finish);
+    scene.input.keyboard?.off('keydown-ENTER', finish);
+    if (root.active) {
+      scene.tweens.add({
+        targets: root,
+        alpha: 0,
+        duration: 220,
+        onComplete: () => {
+          if (root.active) root.destroy(true);
+          onComplete?.();
+        },
+      });
+    } else {
+      onComplete?.();
+    }
+  };
+
+  const autoTimer = scene.time.delayedCall(3800, finish);
+  bg.on('pointerdown', finish);
+  scene.input.keyboard?.on('keydown-ESC', finish);
+  scene.input.keyboard?.on('keydown-SPACE', finish);
+  scene.input.keyboard?.on('keydown-ENTER', finish);
 };

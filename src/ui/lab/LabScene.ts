@@ -6,7 +6,7 @@ import { BASE_MONSTERS } from '@data/monsters/base.ts';
 import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { elementColor } from '@data/monsters/elements.ts';
 import { preloadMonsterSprites } from '@rendering/entities/index.ts';
-import { assignPartsBySlot, playFusionReveal, showChangelogCard, showErrorPopupCard } from '@rendering/vfx/index.ts';
+import { assignPartsBySlot, playFusionReveal, showChangelogCard, showErrorPopupCard, showMonsterIntro } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import { addMonsterCard } from '@ui/common/monsterCard.ts';
 import { addPager, pageCount } from '@ui/common/pager.ts';
@@ -461,6 +461,9 @@ export class LabScene extends Phaser.Scene {
       const tierLabel = previewRes.resultStar >= MAX_BEAST_STAR ? 'STAR EVOLUTION · ★3 MAX' : 'STAR EVOLUTION · ★2 (FUSEABLE)';
 
       this.portrait(640, y + 42, previewRes.resultId, 230, 88, 1);
+      if (result) {
+        this.button(786, y + 20, 74, 24, '▶ INTRO', 0x0c4a6e, () => showMonsterIntro(this, result), !this.busy, this.dynamic);
+      }
       this.text(640, y + 92, result?.name ?? previewRes.resultId, C.gold, 22, true).setOrigin(0.5, 0);
       this.text(640, y + 120, tierLabel, C.good, 13, true).setOrigin(0.5, 0);
       y += 140;
@@ -500,6 +503,9 @@ export class LabScene extends Phaser.Scene {
 
       // The new monster these three make (slots above show which gives HEAD / BODY / LIMBS).
       this.portrait(640, y + 42, previewRes.recipe.result, 230, 88, tier === 0 ? 0.92 : 1);
+      if (result) {
+        this.button(786, y + 20, 74, 24, '▶ INTRO', 0x0c4a6e, () => showMonsterIntro(this, result), !this.busy, this.dynamic);
+      }
       this.text(640, y + 92, result?.name ?? previewRes.recipe.result, C.gold, 22, true).setOrigin(0.5, 0);
       this.text(640, y + 120, tierLabel, previewRes.tierGain > 1 ? C.gold : tier === 0 ? C.good : C.text, 14, true).setOrigin(0.5, 0);
       y += 140;
