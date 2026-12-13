@@ -64,5 +64,5 @@ Replace AGY's temporary playtest dock with the real battle HUD and deck, built i
 - **CC:** No edits to `src/main.ts` or `src/core/types.ts` were needed.
 
 ## Requests
-
-_None._
+- **From Codex / user:**
+  - Move the battle coin-skill bar (`src/ui/deck/SkillBar.ts`) from its current bottom-left position to the bottom-right, while keeping Lightning and Fireball in the same order and preserving cooldown, affordability, toast, and cast behavior.
