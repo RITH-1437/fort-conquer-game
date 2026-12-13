@@ -109,7 +109,7 @@ ok(
   P.ownedCount(soldDog, 'dog') === 2 && soldDog.coins === fullRich.coins + P.sellBeastPrice('dog'),
 );
 
-// Lab fusion with a full collection (max tier = 5: Blue → Purple → Red → Gold → Cyan MAX).
+// Lab fusion with a full collection (max tier = 7: Blue → Purple → Red → Gold → Cyan → Rose → Prismatic MAX).
 const all = ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon', 'boar', 'gorilla', 'bat', 'phoenix'];
 let p = P.addBeasts({ ...fresh, unlocked: all }, { tiger: 3, lion: 3, dog: 2 });
 ok('can fuse Apex Chimera with ingredients', P.fuseBlock(p, apex) === null);
@@ -129,12 +129,26 @@ p = P.fuse(p, apex);
 ok('fourth fusion reaches ★4 (Gold)', P.hybridTier(p, 'apexChimera') === 4);
 p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
 p = P.fuse(p, apex);
-ok('fifth fusion reaches ★5 MAX and blocks further upgrades', P.hybridTier(p, 'apexChimera') === 5 && P.fuseBlock(p, apex) === 'max-tier');
+ok('fifth fusion reaches ★5 (Cyan) and is not tier-capped', P.hybridTier(p, 'apexChimera') === 5 && P.fuseBlock(p, apex) !== 'max-tier');
+p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
+p = P.fuse(p, apex);
+ok('sixth fusion reaches ★6 (Rose) and is not tier-capped', P.hybridTier(p, 'apexChimera') === 6 && P.fuseBlock(p, apex) !== 'max-tier');
+p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
+p = P.fuse(p, apex);
+ok('seventh fusion reaches ★7 MAX and blocks further upgrades', P.hybridTier(p, 'apexChimera') === 7 && P.fuseBlock(p, apex) === 'max-tier');
 const blocked = P.fuse(p, apex);
 ok('blocked fuse changes nothing', blocked === p);
 const cat = P.tieredCatalog(p, MONSTER_CATALOG);
-ok('★5 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 1.8) && cat.apexChimera!.name.endsWith('★5'));
+ok('★7 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 2.2) && cat.apexChimera!.name.endsWith('★7'));
 ok('base beasts untouched by tiers', cat.dog === MONSTER_CATALOG.dog);
+
+// A ★7 MAX hybrid cannot be used as an ingredient to fuse again.
+const withMaxedHybrid = P.addBeasts(p, { dog: 2 });
+const refusionAttempt = P.resolveLabFusion(withMaxedHybrid, ['apexChimera', 'dog', 'dog'], FUSION_RECIPES, true);
+ok(
+  '★7 MAX hybrid is locked from re-fusion as an ingredient',
+  !refusionAttempt.ok && refusionAttempt.reason === 'max-tier' && P.applyLabFusion(withMaxedHybrid, ['apexChimera', 'dog', 'dog'], FUSION_RECIPES) === withMaxedHybrid,
+);
 
 // A maxed signature recipe must not lock its 3 cards: they can still forge another walk hybrid.
 const maxedPicks = P.addBeasts(p, { tiger: 1, lion: 1, dog: 1 });

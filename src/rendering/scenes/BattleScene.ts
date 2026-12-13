@@ -40,6 +40,7 @@ import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
   playFusionReveal,
+  showBossIntro,
   type BattlefieldBounds,
   type FusionRevealHandle,
 } from '@rendering/vfx/index.ts';
@@ -131,6 +132,7 @@ export class BattleScene extends Phaser.Scene {
   private forts!: Record<Side, FortView>;
   private defenderHero: DefenderHeroView | null = null;
   private outcomeBannerShown = false;
+  private bossIntroActive = false;
 
   constructor() {
     super('battle');
@@ -147,6 +149,7 @@ export class BattleScene extends Phaser.Scene {
     this.disableBattleUi = data?.disableBattleUi ?? false;
     this.onExitToMenu = data?.onExitToMenu;
     this.outcomeBannerShown = false;
+    this.bossIntroActive = false;
     this.activeFusionReveal = null;
     this.battleUi = null;
     this.skillBar = null;
@@ -319,6 +322,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.bossIntroActive) return;
     const clampedDelta = Math.min(delta, 100);
     const events = this.session.advance(clampedDelta);
 
@@ -618,6 +622,10 @@ export class BattleScene extends Phaser.Scene {
           event.tier,
         );
         this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2800);
+        this.bossIntroActive = true;
+        showBossIntro(this, def, event.stage, event.tier, event.lane, () => {
+          this.bossIntroActive = false;
+        });
         break;
       }
       case 'wavesCleared': {

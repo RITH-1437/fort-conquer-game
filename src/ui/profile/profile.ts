@@ -29,8 +29,8 @@ import { STARTER_BEASTS, storeUnlockStage } from '../../data/monsters/unlocks.ts
 import { storePriceFor } from '../../data/store/store.ts';
 
 export const PROFILE_VERSION = 3;
-/** Hybrids upgrade up to 5 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red → Lv 4 Gold → Lv 5 Cyan MAX). */
-export const MAX_HYBRID_TIER = 5;
+/** Hybrids upgrade up to 7 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red → Lv 4 Gold → Lv 5 Cyan → Lv 6 Rose → Lv 7 Prismatic MAX; ★7 cannot fuse again). */
+export const MAX_HYBRID_TIER = 7;
 /** Base beasts can star-evolve up to ★3 (A+A+A → A★2, A★2+A+A or A★2+A★2+A★2 → A★3). */
 export const MAX_BEAST_STAR = 3;
 export type BeastStar = 1 | 2 | 3;
@@ -376,6 +376,11 @@ export const resolveLabFusion = (
   checkOwnership = true,
 ): LabFusionResolution => {
   if (mixesMovement(picks)) return { ok: false, reason: 'mixed-movement' };
+
+  // 7-star (MAX) hybrids are permanently locked and cannot be fused again as ingredients.
+  if (picks.some((id) => isHybridId(id) && hybridTier(p, id) >= MAX_HYBRID_TIER)) {
+    return { ok: false, reason: 'max-tier' };
+  }
 
   const parsed = picks.map(parseBeastKey);
   const baseTriple: readonly [MonsterId, MonsterId, MonsterId] = [parsed[0]!.baseId, parsed[1]!.baseId, parsed[2]!.baseId];

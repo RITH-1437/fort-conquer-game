@@ -625,3 +625,217 @@ export const showMonsterIntro = (
   scene.input.keyboard?.on('keydown-SPACE', finish);
   scene.input.keyboard?.on('keydown-ENTER', finish);
 };
+
+/**
+ * Dramatic, skippable Final Boss entrance cutscene triggered when the Final Boss
+ * enters the battlefield on any stage. Auto-dismisses after ~2.4s or immediately
+ * on click / ESC / SPACE / ENTER.
+ */
+export const showBossIntro = (
+  scene: Phaser.Scene,
+  def: MonsterDef | undefined,
+  stage: number,
+  tier: number,
+  lane: number,
+  onComplete?: () => void,
+): void => {
+  const { width, height } = scene.scale;
+  const root = scene.add.container(0, 0).setDepth(2100);
+  const isMilestone = tier > 0;
+
+  // Crimson-black battle backdrop
+  const bg = scene.add
+    .rectangle(width / 2, height / 2, width, height, 0x110408, 0.84)
+    .setInteractive({ useHandCursor: true });
+
+  // Top & bottom crimson warning bars with gold danger trim
+  const topBar = scene.add.rectangle(width / 2, 42, width, 84, 0x450a0a, 0.96);
+  const topTrim = scene.add.rectangle(width / 2, 84, width, 4, 0xfbbf24, 0.95);
+  const botBar = scene.add.rectangle(width / 2, height - 42, width, 84, 0x450a0a, 0.96);
+  const botTrim = scene.add.rectangle(width / 2, height - 84, width, 4, 0xfbbf24, 0.95);
+
+  const centerX = width * 0.72;
+  const centerY = height * 0.5;
+
+  // Pulsing crimson boss aura & rotating crest ring
+  const auraCore = scene.add.circle(centerX, centerY, 150, 0xdc2626, 0.24);
+  const ring = scene.add.graphics({ x: centerX, y: centerY });
+  ring.lineStyle(3, 0xfbbf24, 0.9);
+  ring.strokeCircle(0, 0, 140);
+  ring.lineStyle(2, 0xef4444, 0.7);
+  ring.strokeCircle(0, 0, 162);
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI * 2 * i) / 8;
+    ring.lineStyle(2, 0xfde047, 0.8);
+    ring.lineBetween(Math.cos(a) * 124, Math.sin(a) * 124, Math.cos(a) * 168, Math.sin(a) * 168);
+  }
+
+  const shockwave = scene.add.circle(centerX, centerY, 44, 0xef4444, 0).setStrokeStyle(5, 0xfbbf24, 0.95).setAlpha(0);
+
+  // Diagonal crimson slash across the screen
+  const slash = scene.add.graphics();
+  slash.lineStyle(7, 0xef4444, 0.85);
+  slash.lineBetween(width - 80, centerY - 90, 90, centerY + 70);
+  slash.lineStyle(2.5, 0xfef08a, 0.9);
+  slash.lineBetween(width - 80, centerY - 90, 90, centerY + 70);
+  slash.setAlpha(0);
+
+  const children: Phaser.GameObjects.GameObject[] = [
+    bg,
+    topBar,
+    topTrim,
+    botBar,
+    botTrim,
+    auraCore,
+    ring,
+    shockwave,
+    slash,
+  ];
+
+  // Boss sprite enters aggressively from the right, facing left toward Player Fort
+  if (def) {
+    const resolved = resolveMonsterSprite(def.id);
+    const texKey = monsterTextureKey(resolved?.spriteId ?? def.id);
+    if (scene.textures.exists(texKey)) {
+      const spr = scene.add.image(centerX + 180, centerY + 12, texKey).setFlipX(true).setAlpha(0);
+      const scale = Math.min(340 / Math.max(1, spr.width), 340 / Math.max(1, spr.height));
+      spr.setScale(scale * 0.82);
+      children.push(spr);
+      scene.tweens.add({
+        targets: spr,
+        x: centerX,
+        y: centerY,
+        alpha: 1,
+        scale,
+        duration: 460,
+        ease: 'Back.Out',
+      });
+    }
+  }
+
+  scene.cameras.main.shake(220, 0.008);
+
+  scene.tweens.add({
+    targets: shockwave,
+    alpha: 0.92,
+    scale: 5.2,
+    delay: 180,
+    duration: 440,
+    ease: 'Quad.Out',
+    onComplete: () => {
+      if (shockwave.active) shockwave.setAlpha(0);
+    },
+  });
+  scene.tweens.add({
+    targets: slash,
+    alpha: 0.95,
+    delay: 240,
+    duration: 160,
+    yoyo: true,
+    hold: 140,
+  });
+  scene.tweens.add({
+    targets: ring,
+    angle: -360,
+    duration: 5200,
+    repeat: -1,
+  });
+  scene.tweens.add({
+    targets: auraCore,
+    scale: 1.18,
+    duration: 640,
+    yoyo: true,
+    repeat: -1,
+  });
+
+  const dangerTag = scene.add
+    .text(width / 2, 42, isMilestone ? `⚠  STAGE ${stage} MILESTONE BOSS  ·  TIER ${tier}  ⚠` : `⚠  STAGE ${stage} FINAL BOSS INCOMING  ⚠`, {
+      fontFamily: FONT,
+      fontSize: '20px',
+      fontStyle: 'bold',
+      color: '#fde047',
+      letterSpacing: 3,
+    })
+    .setOrigin(0.5);
+
+  const eyebrow = scene.add
+    .text(72, height / 2 - 96, isMilestone ? `☠ MILESTONE BOSS · TIER ${tier}` : `☠ STAGE ${stage} FINAL BOSS`, {
+      fontFamily: FONT,
+      fontSize: '16px',
+      fontStyle: 'bold',
+      color: '#fca5a5',
+      letterSpacing: 2.5,
+    })
+    .setAlpha(0);
+
+  const bossName = (def?.name ?? 'FINAL BOSS').toUpperCase();
+  const heading = scene.add
+    .text(72, height / 2 - 60, bossName, {
+      fontFamily: FONT,
+      fontSize: bossName.length > 16 ? '40px' : '50px',
+      fontStyle: 'bold',
+      color: '#fff1f2',
+      stroke: '#7f1d1d',
+      strokeThickness: 6,
+      wordWrap: { width: 560 },
+    })
+    .setAlpha(0);
+
+  const statsPart = def
+    ? `HP ${def.durability}  ·  DMG ${def.attack.damage}  ·  ${def.movement.toUpperCase()}  ·  ${def.element.toUpperCase()}`
+    : 'HEAVY BOSS UNIT';
+  const sub = scene.add
+    .text(72, height / 2 + 18, `LANE ${lane + 1} ASSAULT  ·  ${statsPart}\nBreak the Enemy Fort to stop reinforcements!`, {
+      fontFamily: FONT,
+      fontSize: '16px',
+      fontStyle: 'bold',
+      color: '#fde68a',
+      lineSpacing: 8,
+      wordWrap: { width: 540 },
+    })
+    .setAlpha(0);
+
+  const skipHint = scene.add
+    .text(width - 28, height - 42, 'CLICK OR PRESS ESC TO FIGHT  ▶', {
+      fontFamily: FONT,
+      fontSize: '14px',
+      fontStyle: 'bold',
+      color: '#fde047',
+    })
+    .setOrigin(1, 0.5);
+
+  children.push(dangerTag, eyebrow, heading, sub, skipHint);
+  root.add(children);
+
+  scene.tweens.add({ targets: [eyebrow, heading], alpha: 1, delay: 120, duration: 320, ease: 'Quad.Out' });
+  scene.tweens.add({ targets: sub, alpha: 1, delay: 300, duration: 320, ease: 'Quad.Out' });
+
+  let closed = false;
+  const finish = (): void => {
+    if (closed) return;
+    closed = true;
+    autoTimer.remove(false);
+    scene.input.keyboard?.off('keydown-ESC', finish);
+    scene.input.keyboard?.off('keydown-SPACE', finish);
+    scene.input.keyboard?.off('keydown-ENTER', finish);
+    if (root.active) {
+      scene.tweens.add({
+        targets: root,
+        alpha: 0,
+        duration: 200,
+        onComplete: () => {
+          if (root.active) root.destroy(true);
+          onComplete?.();
+        },
+      });
+    } else {
+      onComplete?.();
+    }
+  };
+
+  const autoTimer = scene.time.delayedCall(2400, finish);
+  bg.on('pointerdown', finish);
+  scene.input.keyboard?.on('keydown-ESC', finish);
+  scene.input.keyboard?.on('keydown-SPACE', finish);
+  scene.input.keyboard?.on('keydown-ENTER', finish);
+};
