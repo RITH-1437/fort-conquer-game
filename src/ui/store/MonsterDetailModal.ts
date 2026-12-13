@@ -31,6 +31,8 @@ export interface MonsterDetailAction {
   readonly label: string;
   /** Colours the button; a blocked action still runs so it can explain why (coins / storage). */
   readonly enabled: boolean;
+  /** Optional fill for the button (e.g. orange for SELL). Defaults to the green BUY fill. */
+  readonly tint?: number;
   readonly onAction: () => void;
 }
 
@@ -47,6 +49,8 @@ export interface MonsterDetailInfo {
   readonly storageLabel?: string;
   /** Optional primary button (usually BUY). */
   readonly action?: MonsterDetailAction;
+  /** Optional second button (usually SELL), drawn to the left of the primary action. */
+  readonly secondaryAction?: MonsterDetailAction;
   /** Called once when the modal closes, after any action has run. */
   readonly onClose?: () => void;
 }
@@ -252,27 +256,30 @@ export const showMonsterDetailModal = (
   text(left + 10, footerY - 28, infoLines[0] ?? '', 15, info.locked ? C.bad : C.gold, true);
   if (infoLines[1]) text(left + 10, footerY + 2, infoLines[1], 12, C.muted);
 
-  if (info.action) {
-    const btnW = 190;
+  const actions = [info.action, info.secondaryAction].filter(
+    (a): a is MonsterDetailAction => a !== undefined,
+  );
+  actions.forEach((action, i) => {
+    const btnW = actions.length > 1 ? 150 : 190;
     const btnH = 48;
-    const bx = rightEdge - btnW / 2 - 10;
+    const bx = rightEdge - btnW / 2 - 10 - i * (btnW + 10);
     const by = footerY + 4;
     const btn = scene.add
-      .rectangle(bx, by, btnW, btnH, info.action.enabled ? 0x15803d : 0x334155)
+      .rectangle(bx, by, btnW, btnH, action.enabled ? (action.tint ?? 0x15803d) : 0x334155)
       .setStrokeStyle(1.5, 0x475569)
       .setInteractive({ useHandCursor: true });
     const btnLabel = scene.add
-      .text(bx, by, info.action.label, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#ffffff' })
+      .text(bx, by, action.label, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#ffffff' })
       .setOrigin(0.5);
     btn.on('pointerover', () => btn.setAlpha(0.85));
     btn.on('pointerout', () => btn.setAlpha(1));
     btn.on('pointerdown', () => {
-      // Close first so the buy popup / purchase VFX is not hidden by the backdrop.
+      // Close first so the buy/sell popup or VFX is not hidden by the backdrop.
       dismiss(true);
-      info.action?.onAction();
+      action.onAction();
     });
     root.add([btn, btnLabel]);
-  }
+  });
 
   text(rightEdge - 10, H / 2 - 22, 'Click outside or press ESC to close', 11, '#64748b').setOrigin(1, 0.5);
 

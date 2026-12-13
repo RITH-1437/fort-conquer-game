@@ -1,101 +1,13 @@
 import Phaser from 'phaser';
 import { popUp } from '@rendering/motion/index.ts';
+import { CHANGELOG_ENTRIES, type ChangelogEntry } from '@core/changelog.ts';
+import { APP_VERSION_LABEL } from '@core/version.ts';
 
-export interface ChangelogEntry {
-  readonly version: string;
-  readonly date: string;
-  readonly title: string;
-  readonly tag: 'NEW' | 'FIX' | 'ART' | 'PERF';
-  readonly highlights: readonly string[];
-}
+export { CHANGELOG_ENTRIES, type ChangelogEntry };
 
 export interface ChangelogCardHandle {
   readonly dismiss: (immediate?: boolean) => void;
 }
-
-/**
- * Curated player-facing timeline shown inside the in-game Changelog modal.
- * Kept in sync with `docs/agy/CHANGELOG.md` and `/changelog.html`.
- */
-export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
-  {
-    version: 'v1.0.0',
-    date: 'Dec 12, 2026',
-    title: 'Mobile Play, 10-Lv Generator, Endless Siege & Sell-Back',
-    tag: 'NEW',
-    highlights: [
-      'Responsive Phaser FIT scaling (playable on phones & tablets) + Stage Select unlocked on Home.',
-      '10-level Point Generator (1 → 1.2 → 1.5 → 2 → 2.5 → 3 → 3.5 → 4 → 4.5 → 5/s) & Town Hall Lv1 1000 vs Enemy 2000 HP (×1.5/world).',
-      'Tough Final Boss on every stage, infinite enemy beasts while Enemy Fort stands, Tier-3 cap, Dog-only Stage 1, and beast sell-back.',
-    ],
-  },
-  {
-    version: 'v0.9.0',
-    date: 'Dec 12, 2026',
-    title: 'QA Polish, Army Caps & Lazy Backgrounds',
-    tag: 'PERF',
-    highlights: [
-      'Added live Army X/20 cap indicator in Battle HUD and per-lane 0/6..FULL counts.',
-      'Spread stacked units visually at forts and extended warning popups to 2.6s.',
-      'Lazy-loaded world backgrounds (cuts ~3.6 MB on first visit) & added Changelog timeline.',
-    ],
-  },
-  {
-    version: 'v0.8.0',
-    date: 'Dec 12, 2026',
-    title: 'Colossal Final Bosses & 10-Level Town Halls',
-    tag: 'ART',
-    highlights: [
-      'Upgraded Final Bosses to 1.78× scale with dread halo, enraged <50% HP state, and Boss HP Bar.',
-      'Replaced 404 base PNG fetches with instant 2.5D illustrated Town Halls (Player & Enemy Lv 1–10).',
-      'Added live evolving Town Hall preview inside the Monster Store.',
-    ],
-  },
-  {
-    version: 'v0.7.0',
-    date: 'Dec 12, 2026',
-    title: 'Stage Select, Lab Fixes & Ranged Projectiles',
-    tag: 'NEW',
-    highlights: [
-      'Built 100-stage Stage Select screen across all 10 Worlds with Intro & Tier Boss badges.',
-      'Fixed Monster Lab negative counts, duplicate anatomy tags on repeat recipes, and blocked FUSE popups.',
-      'Added elemental ranged attack projectiles and victory coin reward pills.',
-    ],
-  },
-  {
-    version: 'v0.6.0',
-    date: 'Dec 12, 2026',
-    title: '31 Custom Monster Sprites & Animated GIFs',
-    tag: 'ART',
-    highlights: [
-      'Completed custom 2D transparent PNG sprites and animated GIF previews for all 31 monsters.',
-      'Added glowing 3-level strength card borders (Blue Weak → Purple Medium → Red Strong).',
-      'Polished Battle HUD gauges, 3-wave progress pills, and drag-to-lane summoning.',
-    ],
-  },
-  {
-    version: 'v0.5.0',
-    date: 'Dec 11, 2026',
-    title: '100-Stage Campaign, Store, Fort & Storage',
-    tag: 'NEW',
-    highlights: [
-      'Expanded campaign to 10 Worlds × 10 Stages (100 stages) with unique world backgrounds.',
-      'Added Monster Store, Coins, Fort Lv 1–10 upgrades, and tied Storage capacity (3 → 25 beasts).',
-      'Added 12 new Walk/Fly beasts, 3 hybrids, PopupCard notifications, and Pause menu.',
-    ],
-  },
-  {
-    version: 'v0.1.0 – v0.4.0',
-    date: 'Dec 11, 2026',
-    title: 'Core Engine, 5-Lane Arena & Monster Lab',
-    tag: 'NEW',
-    highlights: [
-      'Built deterministic 5-lane headless battle simulation, Walk/Fly combat rules, and fort sieging.',
-      'Built Phaser 5-lane renderer, Battle VFX, procedural Web Audio SFX, and 3-slot Monster Lab.',
-      'Added 3-wave escalating stage runner, replay verification, and Home menu.',
-    ],
-  },
-];
 
 const TAG_STYLE: Readonly<Record<ChangelogEntry['tag'], { readonly bg: number; readonly fg: string }>> = {
   NEW: { bg: 0x065f46, fg: '#6ee7b7' },
@@ -147,7 +59,7 @@ export const showChangelogCard = (
     .setOrigin(0, 0.5);
 
   const sub = scene.add
-    .text(-cardW / 2 + 24, -cardH / 2 + 52, 'Fort Conquer Rebuild · Latest updates & milestones', {
+    .text(-cardW / 2 + 24, -cardH / 2 + 52, `Fort Conquer Rebuild ${APP_VERSION_LABEL} · Latest updates & milestones`, {
       fontFamily: FONT,
       fontSize: '12px',
       color: '#94a3b8',

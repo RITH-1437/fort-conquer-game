@@ -5,6 +5,8 @@
 import * as P from './profile.ts';
 import { FUSION_RECIPES } from '../../data/fusion/recipes.ts';
 import { MONSTER_CATALOG } from '../../data/monsters/catalog.ts';
+import { CHANGELOG_ENTRIES } from '../../core/changelog.ts';
+import { APP_VERSION_LABEL } from '../../core/version.ts';
 import type { FusionRecipe } from '../../core/types.ts';
 
 let fails = 0;
@@ -13,7 +15,6 @@ const ok = (name: string, cond: boolean, d = ''): void => {
   if (!cond) fails++;
 };
 const apex = FUSION_RECIPES.find((r: FusionRecipe) => r.result === 'apexChimera')!;
-
 // Fresh player: only 1 Dog (Storage 1/3, leaving 2 free slots!), no coins, generator Lv 1, fort Lv 1 = 1000 HP.
 const fresh = P.newProfile();
 ok(
@@ -101,7 +102,7 @@ ok(
   P.ownedCount(soldDog, 'dog') === 2 && soldDog.coins === fullRich.coins + P.sellBeastPrice('dog'),
 );
 
-// Lab fusion with a full collection (max tier = 3: Blue → Purple → Red MAX).
+// Lab fusion with a full collection (max tier = 5: Blue → Purple → Red → Gold → Cyan MAX).
 const all = ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon', 'boar', 'gorilla', 'bat', 'phoenix'];
 let p = P.addBeasts({ ...fresh, unlocked: all }, { tiger: 3, lion: 3, dog: 2 });
 ok('can fuse Apex Chimera with ingredients', P.fuseBlock(p, apex) === null);
@@ -115,12 +116,28 @@ ok(
 p = P.fuse(p, apex);
 ok('second fusion upgrades to ★2', P.hybridTier(p, 'apexChimera') === 2);
 p = P.fuse(p, apex);
-ok('third fusion reaches ★3 MAX and blocks further upgrades', P.hybridTier(p, 'apexChimera') === 3 && P.fuseBlock(p, apex) === 'max-tier');
+ok('third fusion reaches ★3 and is not tier-capped', P.hybridTier(p, 'apexChimera') === 3 && P.fuseBlock(p, apex) !== 'max-tier');
+p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
+p = P.fuse(p, apex);
+ok('fourth fusion reaches ★4 (Gold)', P.hybridTier(p, 'apexChimera') === 4);
+p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
+p = P.fuse(p, apex);
+ok('fifth fusion reaches ★5 MAX and blocks further upgrades', P.hybridTier(p, 'apexChimera') === 5 && P.fuseBlock(p, apex) === 'max-tier');
 const blocked = P.fuse(p, apex);
 ok('blocked fuse changes nothing', blocked === p);
 const cat = P.tieredCatalog(p, MONSTER_CATALOG);
-ok('★3 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 1.4) && cat.apexChimera!.name.endsWith('★3'));
+ok('★5 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 1.8) && cat.apexChimera!.name.endsWith('★5'));
 ok('base beasts untouched by tiers', cat.dog === MONSTER_CATALOG.dog);
+
+// A maxed signature recipe must not lock its 3 cards: they can still forge another walk hybrid.
+const maxedPicks = P.addBeasts(p, { tiger: 1, lion: 1, dog: 1 });
+const fallbackFusion = P.resolveLabFusion(maxedPicks, ['dog', 'tiger', 'lion'], FUSION_RECIPES, true);
+ok(
+  'maxed signature combo falls through to another same-type hybrid',
+  fallbackFusion.ok &&
+    fallbackFusion.kind === 'hybrid' &&
+    fallbackFusion.recipe.result !== 'apexChimera',
+);
 const q = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
 const deck = P.battleDeck(q, cat);
 ok('deck holds only beasts in storage plus hybrids', deck.join(',') === 'dog,tiger,lion,apexChimera', deck.join(','));
@@ -182,6 +199,13 @@ ok(
     normalized.hybrids.bad === undefined,
 );
 ok('normalizeProfile rejects invalid payloads', P.normalizeProfile(null) === null && P.normalizeProfile({}) === null);
+
+// Version drift guard: the newest in-game update entry must match APP_VERSION.
+const versionEntry = CHANGELOG_ENTRIES[0];
+ok(
+  'latest changelog entry matches APP_VERSION (bump both on every update)',
+  versionEntry !== undefined && versionEntry.version === APP_VERSION_LABEL,
+);
 
 let syncedCount = 0;
 P.setProfileSyncListener(() => {

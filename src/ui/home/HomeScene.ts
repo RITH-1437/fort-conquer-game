@@ -41,6 +41,7 @@ import {
   tieredCatalog,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
+import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@core/pwa.ts';
 
 /**
  * Home / Splash screen: clean, uncluttered landing screen focused on
@@ -87,6 +88,9 @@ export class HomeScene extends Phaser.Scene {
   private modalOpen = false;
   private resetArmed = false;
   private cloudButton: GoogleSignInButtonHandle | null = null;
+  private installButton: Phaser.GameObjects.Container | null = null;
+  private onPwaInstallable = (): void => {};
+  private onPwaInstalled = (): void => {};
 
   constructor() {
     super('home');
@@ -142,8 +146,18 @@ export class HomeScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsubCloud();
       unsubApplied();
+      window.removeEventListener('pwa-installable', this.onPwaInstallable);
+      window.removeEventListener('pwa-installed', this.onPwaInstalled);
     });
     applyCloudUi(getCloudState());
+
+    // PWA install prompt handling.
+    this.onPwaInstallable = () => this.updateInstallButton();
+    this.onPwaInstalled = () => this.updateInstallButton();
+    window.addEventListener('pwa-installable', this.onPwaInstallable);
+    window.addEventListener('pwa-installed', this.onPwaInstalled);
+    registerPwa();
+    this.updateInstallButton();
 
     const keyboard = this.input.keyboard;
     keyboard?.on('keydown-ENTER', () => {
@@ -248,10 +262,12 @@ export class HomeScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Compact right utility pills: Google Cloud Save, ? GUIDE & UPDATES.
-    this.cloudButton = createGoogleSignInButton(this, width - 384, 36, 206, 36, () => this.handleCloudButtonClick());
-    this.pillButton(width - 210, 36, 118, 34, '? GUIDE', 0x162235, () => this.openGuide());
-    this.pillButton(width - 82, 36, 114, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
+    // Compact right utility pills: Google Cloud Save, ? GUIDE, UPDATES & 📥 INSTALL.
+    this.cloudButton = createGoogleSignInButton(this, width - 520, 36, 206, 36, () => this.handleCloudButtonClick());
+    this.pillButton(width - 346, 36, 118, 34, '? GUIDE', 0x162235, () => this.openGuide());
+    this.pillButton(width - 220, 36, 114, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
+    this.installButton = this.pillButton(width - 96, 36, 80, 34, '📥 INSTALL', 0x0f766e, () => this.promptInstall());
+    this.installButton?.setVisible(false);
   }
 
   private refreshCloudPill(cloud: CloudSyncState): void {
@@ -293,14 +309,17 @@ export class HomeScene extends Phaser.Scene {
     });
   }
 
-  private pillButton(x: number, y: number, w: number, h: number, label: string, fill: number, onClick: () => void): void {
-    const bg = this.add.rectangle(x, y, w, h, fill, 0.92).setStrokeStyle(1, 0x3b4d68).setInteractive({ useHandCursor: true });
+  private pillButton(x: number, y: number, w: number, h: number, label: string, fill: number, onClick: () => void): Phaser.GameObjects.Container {
+    const container = this.add.container(x, y);
+    const bg = this.add.rectangle(0, 0, w, h, fill, 0.92).setStrokeStyle(1, 0x3b4d68).setInteractive({ useHandCursor: true });
     this.add
-      .text(x, y, label, { fontFamily: FONT, fontSize: '12px', fontStyle: 'bold', color: '#e2e8f0' })
+      .text(0, 0, label, { fontFamily: FONT, fontSize: '12px', fontStyle: 'bold', color: '#e2e8f0' })
       .setOrigin(0.5);
+    container.add(bg);
     bg.on('pointerover', () => bg.setAlpha(1).setStrokeStyle(1, C.gold));
     bg.on('pointerout', () => bg.setAlpha(0.92).setStrokeStyle(1, 0x3b4d68));
     bg.on('pointerdown', onClick);
+    return container;
   }
 
   private drawHero(): void {
@@ -537,6 +556,19 @@ export class HomeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(50);
     this.tweens.add({ targets: toast, alpha: 0, delay: 3200, duration: 500, onComplete: () => toast.destroy() });
+  }
+
+  private updateInstallButton(): void {
+    this.installButton?.setVisible(isPwaInstallable());
+  }
+
+  private async promptInstall(): Promise<void> {
+    if (!(await triggerPwaInstall())) {
+      this.showToast('Install not available');
+    } else {
+      this.showToast('Installed! 🎉');
+      this.updateInstallButton();
+    }
   }
 
   // ---------------------------------------------------------------------------

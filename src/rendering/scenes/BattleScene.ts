@@ -2,12 +2,14 @@ import Phaser from 'phaser';
 import { AudioManager } from '@audio/index.ts';
 import { DEFAULT_BATTLE_CONFIG } from '@core/battle/config.ts';
 import type { BattleSession } from '@core/battle/session.ts';
+import { BATTLE_SKILLS } from '@core/battle/skills.ts';
 import {
   isBossStage,
   LANE_COUNT,
   LANES,
   type BattleConfig,
   type BattleEvent,
+  type BattleSkillId,
   type EnemyPool,
   type FusionRecipe,
   type LaneIndex,
@@ -33,7 +35,7 @@ import {
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
-import { coinReward, FORT_HP_BY_LEVEL, loadProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
+import { coinReward, FORT_HP_BY_LEVEL, loadProfile, saveProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -42,6 +44,7 @@ import {
   type FusionRevealHandle,
 } from '@rendering/vfx/index.ts';
 import { mountBattleUi, type BattleHudController } from '@ui/hud/index.ts';
+import { SkillBar, type SkillCastResult } from '@ui/deck/index.ts';
 import { drawStageBackground, preloadStageBackground } from './worldBackground.ts';
 
 export interface BattleSceneData {
@@ -78,6 +81,8 @@ const DEFAULT_PLAYER_DECK: readonly MonsterId[] = ['dog'];
 
 const BOARD_TOP_Y = 86;
 const BOARD_BOTTOM_Y = 626;
+/** Walk units that fight on two feet get the talon swipe attack flair. */
+const TWO_FOOT_ATTACKERS: ReadonlySet<string> = new Set(['gorilla']);
 const FORT_WIDTH = 86;
 const FORT_LEFT_X = 66;
 const FORT_RIGHT_X = 1214;
@@ -118,6 +123,8 @@ export class BattleScene extends Phaser.Scene {
   private ownsAudio = true;
   private vfx!: BattleVfx;
   private battleUi: BattleHudController | null = null;
+  private skillBar: SkillBar | null = null;
+  private runProfile = loadProfile();
   private activeFusionReveal: FusionRevealHandle | null = null;
 
   private readonly unitViews = new Map<number, UnitView>();
@@ -142,6 +149,8 @@ export class BattleScene extends Phaser.Scene {
     this.outcomeBannerShown = false;
     this.activeFusionReveal = null;
     this.battleUi = null;
+    this.skillBar = null;
+    this.runProfile = loadProfile();
     this.unitViews.clear();
 
     if (data?.audio) {
@@ -269,6 +278,13 @@ export class BattleScene extends Phaser.Scene {
         getLaneBounds: () => this.getLaneBounds(),
         restartStage: (stage) => this.restartStage(stage),
       });
+
+      // Bottom-left coin skills: ⚡ Lightning (30) / 🔥 Fireball (50).
+      this.skillBar = new SkillBar(this, {
+        session: this.session,
+        getCoins: () => this.runProfile.coins,
+        onCast: (skill) => this.castSkill(skill),
+      });
     }
 
     // Intro stage banner using `reveal` preset.
@@ -290,6 +306,8 @@ export class BattleScene extends Phaser.Scene {
       this.activeFusionReveal = null;
       this.battleUi?.destroy();
       this.battleUi = null;
+      this.skillBar?.destroy();
+      this.skillBar = null;
       this.defenderHero?.destroy();
       this.defenderHero = null;
       for (const view of this.unitViews.values()) view.destroy(false);
@@ -314,6 +332,25 @@ export class BattleScene extends Phaser.Scene {
     this.forts.player.sync(this.session.state.forts.player);
     this.forts.enemy.sync(this.session.state.forts.enemy);
     this.battleUi?.sync();
+    this.skillBar?.sync();
+  }
+
+  /**
+   * Pays a coin skill from the saved profile, then queues the cast. The
+   * headless sim re-checks the cooldown and applies the damage.
+   */
+  private castSkill(skill: BattleSkillId): SkillCastResult {
+    const state = this.session.state;
+    if (state.outcome !== 'ongoing') return 'over';
+    if (state.timeMs < state.skillReadyAtMs[skill]) return 'cooldown';
+
+    const cost = BATTLE_SKILLS[skill].coinCost;
+    if (this.runProfile.coins < cost) return 'coins';
+
+    this.runProfile = { ...this.runProfile, coins: this.runProfile.coins - cost };
+    saveProfile(this.runProfile);
+    this.session.queue({ type: 'castSkill', skill });
+    return 'ok';
   }
 
   private laneHeight(): number {
@@ -479,6 +516,16 @@ export class BattleScene extends Phaser.Scene {
           const elem = def?.element ?? 'physical';
           this.vfx.playAttackProjectile(attackerX, attackerY, targetX, impactY, elem, attacker.side);
           this.vfx.playElementalImpact(targetX, impactY, elem, attacker.side);
+
+          // Monster-specific attack flair (dragon breath, tiger maul, two-foot claw).
+          const defId = def?.id;
+          if (defId === 'dragon' || def?.type === 'Drake') {
+            this.vfx.playDragonBreath(attackerX, attackerY, targetX, impactY, elem);
+          } else if (defId === 'tiger') {
+            this.vfx.playTigerMaul(attackerX, attackerY, targetX, impactY, attacker.side);
+          } else if (def?.movement === 'walk' && TWO_FOOT_ATTACKERS.has(defId ?? '')) {
+            this.vfx.playClawSwipe(attackerX, attackerY, targetX, impactY, attacker.side);
+          }
         }
         break;
       }
@@ -523,6 +570,22 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'generatorUpgraded': {
         this.vfx.playGeneratorUpgrade(FORT_LEFT_X, BOARD_TOP_Y, BOARD_BOTTOM_Y, event.level);
+        break;
+      }
+      case 'skillCast': {
+        const points = event.hits
+          .map((hit) => this.session.state.units.find((u) => u.uid === hit.uid))
+          .filter((u): u is NonNullable<typeof u> => u !== undefined)
+          .map((unit) => ({
+            x: this.laneX(unit.position),
+            y: this.laneFloorY(unit.lane) + (unit.layer === 'air' ? -FLY_ELEVATION_PX : WALK_BASE_Y),
+          }));
+        if (event.skill === 'lightning') {
+          this.vfx.playLightningStrike(points);
+        } else {
+          this.vfx.playFireballStrike(points);
+        }
+        this.cameras.main.shake(160, 0.005);
         break;
       }
       case 'waveStarted': {
