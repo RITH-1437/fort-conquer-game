@@ -4,7 +4,7 @@ import { heroRankFor } from '@ui/profile/profile.ts';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const INTRO_SEEN_KEY = 'fort-conquer.archerIntroSeen';
-const GOOGLE_FLOW_VIDEO_URL = '/assets/videos/archer-intro.mp4';
+const GOOGLE_FLOW_VIDEO_URL = (import.meta.env.VITE_ARCHER_INTRO_VIDEO_URL ?? '').trim();
 
 /** True once per browser until the player has watched/skipped the short Archer Hero intro. */
 export const shouldAutoPlayArcherIntro = (): boolean => {
@@ -24,14 +24,7 @@ export const markArcherIntroSeen = (): void => {
 };
 
 const tryPlayGoogleFlowVideo = async (onComplete: () => void): Promise<boolean> => {
-  if (typeof globalThis.document === 'undefined' || typeof globalThis.fetch !== 'function') return false;
-  try {
-    const res = await fetch(GOOGLE_FLOW_VIDEO_URL, { method: 'HEAD' });
-    const ct = res.headers.get('content-type') ?? '';
-    if (!res.ok || !ct.toLowerCase().includes('video')) return false;
-  } catch {
-    return false;
-  }
+  if (!GOOGLE_FLOW_VIDEO_URL || typeof globalThis.document === 'undefined') return false;
 
   const host = globalThis.document.getElementById('game');
   if (!host) return false;

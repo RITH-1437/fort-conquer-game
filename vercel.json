@@ -1,6 +1,19 @@
 {
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)\\.(js|css)",
       "headers": [
         {
@@ -10,11 +23,11 @@
       ]
     },
     {
-      "source": "/assets/(monsters|backgrounds)/(.*)",
+      "source": "/assets/(monsters|backgrounds|heroes)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
+          "value": "public, max-age=2592000, stale-while-revalidate=31536000"
         }
       ]
     }

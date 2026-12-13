@@ -6,7 +6,12 @@ import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { enemyPoolForStage } from '@data/monsters/unlocks.ts';
 import { HYBRID_MONSTERS } from '@data/fusion/hybrids.ts';
 import { MAX_STAGE, WORLDS, stageLabel, worldOf } from '@core/waves/worlds.ts';
-import { ensureFortTexture, preloadHeroSprites, preloadMonsterSprites } from '@rendering/entities/index.ts';
+import {
+  ensureFortTexture,
+  MONSTER_SPRITES,
+  preloadHeroSprite,
+  preloadMonsterSprites,
+} from '@rendering/entities/index.ts';
 import { drawWorldBackground, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
 import { popUp } from '@rendering/motion/index.ts';
@@ -99,12 +104,21 @@ export class HomeScene extends Phaser.Scene {
   }
 
   preload(): void {
-    preloadMonsterSprites(this);
-    preloadHeroSprites(this);
+    // Load only a tiny starter subset on Home so first-load payload stays under ~0.6 MB
+    // (Battle, Store, and Lab preload the full roster on demand).
+    const profile = loadProfile();
+    preloadMonsterSprites(this, {
+      dog: MONSTER_SPRITES.dog,
+      boar: MONSTER_SPRITES.boar,
+      falcon: MONSTER_SPRITES.falcon,
+      tiger: MONSTER_SPRITES.tiger,
+    });
+    preloadHeroSprite(this, profile.heroLevel, 'archer');
     preloadWorldBackgrounds(this);
   }
 
   create(data?: HomeSceneData): void {
+    globalThis.document?.getElementById('fc-boot-splash')?.remove();
     HomeScene.detachWatcher?.();
     initCloudSync();
     this.profile = loadProfile();
