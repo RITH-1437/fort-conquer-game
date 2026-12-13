@@ -29,13 +29,31 @@ import { STARTER_BEASTS, storeUnlockStage } from '../../data/monsters/unlocks.ts
 import { storePriceFor } from '../../data/store/store.ts';
 
 export const PROFILE_VERSION = 3;
-/** Hybrids upgrade up to 7 tiers (Lv 1 Blue → Lv 2 Purple → Lv 3 Red → Lv 4 Gold → Lv 5 Cyan → Lv 6 Rose → Lv 7 Prismatic MAX; ★7 cannot fuse again). */
-export const MAX_HYBRID_TIER = 7;
+/** Hybrids upgrade up to 10 tiers (★1–★5 via normal fusion; ★5→★6→★7→★8→★9→★10 MAX via 3× identical same-star copies only; ★10 cannot fuse again). */
+export const MAX_HYBRID_TIER = 10;
+/** Starting at ★5, only 3 identical same-star hybrids (A★5+A★5+A★5 → A★6, …, A★9+A★9+A★9 → A★10) can ascend further. */
+export const SAME_STAR_MIN_TIER = 5;
 /** Base beasts can star-evolve up to ★3 (A+A+A → A★2, A★2+A+A or A★2+A★2+A★2 → A★3). */
 export const MAX_BEAST_STAR = 3;
 export type BeastStar = 1 | 2 | 3;
 
 const EVOLVED_KEY_RE = /^(.+)__s([23])$/;
+const HYBRID_COPY_KEY_RE = /^(.+)__h([5-9]|10)$/;
+
+/** Builds the canonical copy-bucket key for a high-star hybrid (`★5`..`★10`). */
+export const hybridCopyKey = (hybridId: MonsterId, star: number): MonsterId => `${hybridId}__h${star}`;
+
+/** Parses a high-star hybrid copy key (`apexChimera__h5`..`__h10`), or returns null. */
+export const parseHybridCopyKey = (
+  id: MonsterId,
+): { readonly hybridId: MonsterId; readonly star: number } | null => {
+  const match = HYBRID_COPY_KEY_RE.exec(id);
+  if (!match) return null;
+  return { hybridId: match[1]!, star: Number(match[2]) };
+};
+
+/** True when `id` is a high-star hybrid copy bucket key (`<hybridId>__h5`..`__h10`). */
+export const isHybridCopyId = (id: MonsterId): boolean => HYBRID_COPY_KEY_RE.test(id);
 
 /** Splits a beast key (`dog`, `dog__s2`, `dog__s3`) into its base monster id and star tier. */
 export const parseBeastKey = (id: MonsterId): { readonly baseId: MonsterId; readonly star: BeastStar } => {
@@ -147,8 +165,10 @@ export interface PlayerProfile {
   readonly beasts: Readonly<Record<MonsterId, number>>;
   /** Owned evolved ★2/★3 base beasts (`<baseId>__s2`, `<baseId>__s3`), usable in battle and Lab fusion. */
   readonly evolvedBeasts: Readonly<Record<MonsterId, number>>;
-  /** Unlocked hybrids and their tier (1..MAX_HYBRID_TIER). */
+  /** Unlocked hybrids and their highest tier (1..MAX_HYBRID_TIER). */
   readonly hybrids: Readonly<Record<MonsterId, number>>;
+  /** Owned copies of high-star hybrids (`<hybridId>__h5`..`__h10`) used for 3× same-star ascension (A★5+A★5+A★5 → A★6 … ★10). */
+  readonly hybridCopies?: Readonly<Record<MonsterId, number>>;
   /** Highest stage won (0 = none). */
   readonly stagesCleared: number;
   /** Base beasts the player owns (bought in the Store); only these join the battle deck. */
@@ -172,6 +192,7 @@ export const newProfile = (): PlayerProfile => ({
   beasts: Object.fromEntries(STARTER_BEASTS.map((id) => [id, STARTING_COUNT])),
   evolvedBeasts: {},
   hybrids: {},
+  hybridCopies: {},
   stagesCleared: 0,
   unlocked: [...STARTER_BEASTS],
   coins: 0,
@@ -185,18 +206,31 @@ export const newProfile = (): PlayerProfile => ({
 /** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
 export const nextStage = (p: PlayerProfile): number => Math.min(MAX_STAGE, p.stagesCleared + 1);
 
-export const ownedCount = (p: PlayerProfile, id: MonsterId): number =>
-  isHybridId(id)
-    ? hybridTier(p, id) > 0
-      ? 1
-      : 0
-    : isEvolvedBeastId(id)
-      ? (p.evolvedBeasts[id] ?? 0)
-      : (p.beasts[id] ?? 0);
+/** Owned copy count for a specific high-star hybrid tier (`★5`..`★10`). */
+export const hybridCopyCount = (p: PlayerProfile, hybridId: MonsterId, star: number): number => {
+  if (star < SAME_STAR_MIN_TIER || star > MAX_HYBRID_TIER) return 0;
+  const key = hybridCopyKey(hybridId, star);
+  const explicit = p.hybridCopies?.[key];
+  if (explicit !== undefined) return Math.max(0, explicit);
+  // Backward compatibility: legacy saves with `hybrids[id] >= 5` and no `hybridCopies` own 1 copy at their current tier.
+  const hasAnyBucket = Object.keys(p.hybridCopies ?? {}).some((k) => k.startsWith(`${hybridId}__h`));
+  return !hasAnyBucket && hybridTier(p, hybridId) === star ? 1 : 0;
+};
+
+export const ownedCount = (p: PlayerProfile, id: MonsterId): number => {
+  const copy = parseHybridCopyKey(id);
+  if (copy) return hybridCopyCount(p, copy.hybridId, copy.star);
+  if (isHybridId(id)) {
+    const t = hybridTier(p, id);
+    if (t >= SAME_STAR_MIN_TIER) return hybridCopyCount(p, id, t);
+    return t > 0 ? 1 : 0;
+  }
+  return isEvolvedBeastId(id) ? (p.evolvedBeasts[id] ?? 0) : (p.beasts[id] ?? 0);
+};
 
 export const hybridTier = (p: PlayerProfile, id: MonsterId): number => p.hybrids[id] ?? 0;
 
-export type FuseBlock = 'mixed-movement' | 'missing-ingredients' | 'max-tier';
+export type FuseBlock = 'mixed-movement' | 'missing-ingredients' | 'max-tier' | 'same-star-only';
 
 const HYBRID_BY_ID: Readonly<Record<MonsterId, MonsterDef>> = Object.fromEntries(HYBRID_MONSTERS.map((m) => [m.id, m]));
 
@@ -208,8 +242,11 @@ const MOVEMENT_OF: Readonly<Record<MonsterId, Movement>> = Object.fromEntries([
   ...HYBRID_MONSTERS.map((m) => [m.id, m.movement] as const),
 ]);
 
-/** Movement of a base, evolved, or hybrid beast (undefined for unknown ids). */
-export const movementOf = (id: MonsterId): Movement | undefined => MOVEMENT_OF[parseBeastKey(id).baseId];
+/** Movement of a base, evolved, hybrid, or high-star hybrid copy beast (undefined for unknown ids). */
+export const movementOf = (id: MonsterId): Movement | undefined => {
+  const copy = parseHybridCopyKey(id);
+  return MOVEMENT_OF[copy ? copy.hybridId : parseBeastKey(id).baseId];
+};
 
 /** Ground beasts that walk upright on two legs (apes, birds-of-prey on foot, etc.). */
 const TWO_FOOT_IDS: ReadonlySet<MonsterId> = new Set(['gorilla']);
@@ -243,15 +280,37 @@ export const fuseBlock = (p: PlayerProfile, recipe: FusionRecipe): FuseBlock | n
   return null;
 };
 
-/** Consumes the 3 ingredients and unlocks (tier 1) or upgrades (+1 tier) the hybrid. */
+/**
+ * Consumes the 3 ingredients and unlocks (★1) or upgrades (+1 tier up to ★5).
+ * Once a hybrid has reached ★5..★9, forging its recipe again mints +1 extra ★5
+ * copy so the player can collect 3× ★5 to ascend A★5+A★5+A★5 → A★6 (… → ★10 MAX).
+ */
 export const fuse = (p: PlayerProfile, recipe: FusionRecipe): PlayerProfile => {
   if (fuseBlock(p, recipe)) return p;
   const beasts = { ...p.beasts };
   for (const id of recipe.ingredients) beasts[id] = (beasts[id] ?? 0) - 1;
+  const cur = hybridTier(p, recipe.result);
+  const copies = { ...(p.hybridCopies ?? {}) };
+  if (cur < SAME_STAR_MIN_TIER) {
+    const next = cur + 1;
+    if (next === SAME_STAR_MIN_TIER) {
+      const k5 = hybridCopyKey(recipe.result, SAME_STAR_MIN_TIER);
+      copies[k5] = hybridCopyCount(p, recipe.result, SAME_STAR_MIN_TIER) + 1;
+    }
+    return {
+      ...p,
+      beasts,
+      hybrids: { ...p.hybrids, [recipe.result]: next },
+      hybridCopies: copies,
+    };
+  }
+  // Already ★5..★9: normal recipe cannot jump past ★5 — mint +1 extra ★5 copy for same-star ascension.
+  const k5 = hybridCopyKey(recipe.result, SAME_STAR_MIN_TIER);
+  copies[k5] = hybridCopyCount(p, recipe.result, SAME_STAR_MIN_TIER) + 1;
   return {
     ...p,
     beasts,
-    hybrids: { ...p.hybrids, [recipe.result]: hybridTier(p, recipe.result) + 1 },
+    hybridCopies: copies,
   };
 };
 
@@ -275,6 +334,12 @@ export type LabFusionResolution =
       readonly tierGain: number;
       readonly nextTier: number;
       readonly picks: readonly [MonsterId, MonsterId, MonsterId];
+      /** True when 3× identical same-star hybrids (★5..★9) ascended to the next star (★6..★10). */
+      readonly sameStarAscend?: boolean;
+      /** Source star tier consumed when `sameStarAscend` is true (5..9). */
+      readonly fromStar?: number;
+      /** Set to 5 when a normal recipe minted an extra ★5 copy for same-star ascension. */
+      readonly forgedCopyStar?: number;
     };
 
 const canonicalTriple = (ids: readonly [MonsterId, MonsterId, MonsterId]): string => [...ids].sort().join('+');
@@ -363,11 +428,26 @@ const matchUniversalSameTypeRecipe = (
   return best;
 };
 
+const hybridPickInfo = (
+  p: PlayerProfile,
+  id: MonsterId,
+): { readonly hybridId: MonsterId; readonly star: number } | null => {
+  const copy = parseHybridCopyKey(id);
+  if (copy) return copy;
+  if (isHybridId(id)) return { hybridId: id, star: hybridTier(p, id) };
+  return null;
+};
+
 /**
  * Resolves any 3-beast Lab fusion:
- * 1. Same base species (A + A + A → A ★2; A ★2 + A + A or A ★2 + A ★2 + A ★2 → A ★3) across all types (2-foot, 4-foot, fly).
- * 2. Exact cross-species recipe (A/A★2 + B/B★2 + C/C★2 → signature Hybrid, with bonus ★ tier for evolved ingredients).
- * 3. Universal same-type fusion: ANY 3 WALK or ANY 3 FLY beasts/hybrids can combine into a stronger same-type Hybrid!
+ * 1. High-star same-star ascension (★5..★9): ONLY 3 identical same-star hybrids
+ *    can fuse together (`A★5+A★5+A★5 → A★6`, …, `A★9+A★9+A★9 → A★10 MAX`).
+ *    `★10` MAX hybrids are permanently locked and cannot fuse again.
+ * 2. Same base species (`A+A+A → A★2`; `A★2+A+A → A★3`) across all types.
+ * 3. Exact cross-species recipe (`A+B+C → signature Hybrid`, upgrading up to ★5,
+ *    or forging +1 extra ★5 copy once already ★5..★9).
+ * 4. Universal same-type fusion: ANY 3 WALK or ANY 3 FLY base/★1..★4 beasts
+ *    combine into a same-type Hybrid (up to ★5).
  */
 export const resolveLabFusion = (
   p: PlayerProfile,
@@ -377,9 +457,48 @@ export const resolveLabFusion = (
 ): LabFusionResolution => {
   if (mixesMovement(picks)) return { ok: false, reason: 'mixed-movement' };
 
-  // 7-star (MAX) hybrids are permanently locked and cannot be fused again as ingredients.
-  if (picks.some((id) => isHybridId(id) && hybridTier(p, id) >= MAX_HYBRID_TIER)) {
+  const hybridInfos = picks.map((id) => hybridPickInfo(p, id));
+
+  // ★10 (MAX) hybrids are permanently locked and cannot be fused again.
+  if (hybridInfos.some((info) => info !== null && info.star >= MAX_HYBRID_TIER)) {
     return { ok: false, reason: 'max-tier' };
+  }
+
+  // From ★5 onward, ONLY 3 identical same-star hybrids (A★5+A★5+A★5 → A★6, …, A★9+A★9+A★9 → A★10) can fuse!
+  if (hybridInfos.some((info) => info !== null && info.star >= SAME_STAR_MIN_TIER)) {
+    const [h0, h1, h2] = hybridInfos;
+    if (
+      !h0 ||
+      !h1 ||
+      !h2 ||
+      h0.hybridId !== h1.hybridId ||
+      h1.hybridId !== h2.hybridId ||
+      h0.star !== h1.star ||
+      h1.star !== h2.star
+    ) {
+      return { ok: false, reason: 'same-star-only' };
+    }
+    if (checkOwnership && hybridCopyCount(p, h0.hybridId, h0.star) < 3) {
+      return { ok: false, reason: 'missing-ingredients' };
+    }
+    const baseRecipe = recipes.find((r) => r.result === h0.hybridId);
+    const ascendRecipe: FusionRecipe = baseRecipe ?? {
+      id: `${h0.hybridId}__ascend_${h0.star + 1}`,
+      ingredients: [h0.hybridId, h0.hybridId, h0.hybridId],
+      result: h0.hybridId,
+      anatomy: { head: h0.hybridId, body: h0.hybridId, limbs: h0.hybridId },
+    };
+    return {
+      ok: true,
+      kind: 'hybrid',
+      recipe: ascendRecipe,
+      resultId: h0.hybridId,
+      tierGain: 1,
+      nextTier: h0.star + 1,
+      picks,
+      sameStarAscend: true,
+      fromStar: h0.star,
+    };
   }
 
   const parsed = picks.map(parseBeastKey);
@@ -413,23 +532,37 @@ export const resolveLabFusion = (
   // Slots are Head / Body / Limbs, so the ingredients are never sorted.
   const key = baseTriple.join('+');
   const exact = recipes.find((r) => r.ingredients.join('+') === key) ?? null;
-  // A maxed signature hybrid must not lock its triple: fall through to the
-  // universal matcher so the same 3 cards can still forge another (unmaxed)
-  // same-type hybrid, or upgrade a hybrid used as an ingredient.
+  // A ★10 MAX signature hybrid must not lock its triple: fall through to the
+  // universal matcher so the same 3 cards can still forge another same-type hybrid.
   const exactMaxed = exact !== null && hybridTier(p, exact.result) >= MAX_HYBRID_TIER;
 
-  // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly beasts/hybrids can combine!
+  // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly base/★1..★4 beasts can combine!
   const recipe = exact !== null && !exactMaxed ? exact : matchUniversalSameTypeRecipe(p, baseTriple, recipes);
   if (!recipe) return { ok: false, reason: exactMaxed ? 'max-tier' : 'no-recipe' };
 
   const currentTier = hybridTier(p, recipe.result);
   if (currentTier >= MAX_HYBRID_TIER) return { ok: false, reason: 'max-tier' };
 
+  // Once a hybrid is ★5..★9, normal base-beast fusion mints +1 extra ★5 copy
+  // (it cannot jump directly to ★6+; ★6..★10 require 3× same-star hybrids).
+  if (currentTier >= SAME_STAR_MIN_TIER) {
+    return {
+      ok: true,
+      kind: 'hybrid',
+      recipe,
+      resultId: recipe.result,
+      tierGain: 0,
+      nextTier: SAME_STAR_MIN_TIER,
+      picks,
+      forgedCopyStar: SAME_STAR_MIN_TIER,
+    };
+  }
+
   const starBonus =
     parsed.reduce((sum, entry) => sum + (entry.star - 1), 0) +
     picks.reduce((sum, id) => sum + (isHybridId(id) ? Math.max(0, hybridTier(p, id) - 1) : 0), 0);
   const rawGain = 1 + (starBonus > 0 ? Math.min(2, starBonus) : 0);
-  const nextTier = Math.min(MAX_HYBRID_TIER, currentTier + rawGain);
+  const nextTier = Math.min(SAME_STAR_MIN_TIER, currentTier + rawGain);
   return {
     ok: true,
     kind: 'hybrid',
@@ -441,7 +574,7 @@ export const resolveLabFusion = (
   };
 };
 
-/** Applies a resolved 3-beast Lab fusion (star evolution, cross-species hybrid, or hybrid re-fusion). */
+/** Applies a resolved 3-beast Lab fusion (star evolution, cross-species hybrid, ★5 copy forge, or ★5→★10 same-star ascension). */
 export const applyLabFusion = (
   p: PlayerProfile,
   picks: readonly [MonsterId, MonsterId, MonsterId],
@@ -453,6 +586,19 @@ export const applyLabFusion = (
   const beasts = { ...p.beasts };
   const evolvedBeasts = { ...p.evolvedBeasts };
   const hybrids = { ...p.hybrids };
+  const hybridCopies: Record<MonsterId, number> = { ...(p.hybridCopies ?? {}) };
+
+  if (res.kind === 'hybrid' && res.sameStarAscend && res.fromStar !== undefined) {
+    const srcKey = hybridCopyKey(res.resultId, res.fromStar);
+    const dstKey = hybridCopyKey(res.resultId, res.nextTier);
+    const left = hybridCopyCount(p, res.resultId, res.fromStar) - 3;
+    if (left > 0) hybridCopies[srcKey] = left;
+    else delete hybridCopies[srcKey];
+    hybridCopies[dstKey] = hybridCopyCount(p, res.resultId, res.nextTier) + 1;
+    hybrids[res.resultId] = Math.max(hybrids[res.resultId] ?? 0, res.nextTier);
+    return { ...p, beasts, evolvedBeasts, hybrids, hybridCopies };
+  }
+
   for (const id of picks) {
     if (isHybridId(id)) {
       delete hybrids[id];
@@ -467,15 +613,27 @@ export const applyLabFusion = (
 
   if (res.kind === 'evolve') {
     evolvedBeasts[res.resultId] = (evolvedBeasts[res.resultId] ?? 0) + 1;
-    return { ...p, beasts, evolvedBeasts, hybrids };
+    return { ...p, beasts, evolvedBeasts, hybrids, hybridCopies };
+  }
+
+  if (res.forgedCopyStar === SAME_STAR_MIN_TIER) {
+    const k5 = hybridCopyKey(res.recipe.result, SAME_STAR_MIN_TIER);
+    hybridCopies[k5] = hybridCopyCount(p, res.recipe.result, SAME_STAR_MIN_TIER) + 1;
+    hybrids[res.recipe.result] = Math.max(hybrids[res.recipe.result] ?? 0, SAME_STAR_MIN_TIER);
+    return { ...p, beasts, evolvedBeasts, hybrids, hybridCopies };
   }
 
   hybrids[res.recipe.result] = res.nextTier;
+  if (res.nextTier === SAME_STAR_MIN_TIER) {
+    const k5 = hybridCopyKey(res.recipe.result, SAME_STAR_MIN_TIER);
+    hybridCopies[k5] = hybridCopyCount(p, res.recipe.result, SAME_STAR_MIN_TIER) + 1;
+  }
   return {
     ...p,
     beasts,
     evolvedBeasts,
     hybrids,
+    hybridCopies,
   };
 };
 
@@ -615,7 +773,11 @@ export const sellHybrid = (p: PlayerProfile, recipe: FusionRecipe): PlayerProfil
   if (!canSellHybrid(p, recipe)) return p;
   const hybrids = { ...p.hybrids };
   delete hybrids[recipe.result];
-  return { ...p, hybrids, coins: p.coins + sellHybridPrice(p, recipe) };
+  const hybridCopies: Record<MonsterId, number> = { ...(p.hybridCopies ?? {}) };
+  for (const key of Object.keys(hybridCopies)) {
+    if (key.startsWith(`${recipe.result}__h`)) delete hybridCopies[key];
+  }
+  return { ...p, hybrids, hybridCopies, coins: p.coins + sellHybridPrice(p, recipe) };
 };
 
 export const generatorBlock = (p: PlayerProfile): StoreBlock | null => {
@@ -796,10 +958,16 @@ export const scaleForTier = (def: MonsterDef, tier: number): MonsterDef => {
   };
 };
 
-/** Resolves a MonsterDef for any base, hybrid, or evolved ★2/★3 beast id. */
+/** Resolves a MonsterDef for any base, hybrid, high-star hybrid copy (`__h5`..`__h10`), or evolved ★2/★3 beast id. */
 export const resolveMonsterDef = (id: MonsterId, catalog: MonsterCatalog): MonsterDef | undefined => {
   const direct = catalog[id];
   if (direct) return direct;
+  const copy = parseHybridCopyKey(id);
+  if (copy) {
+    const baseHybrid = catalog[copy.hybridId];
+    if (!baseHybrid) return undefined;
+    return { ...scaleForTier(baseHybrid, copy.star), id };
+  }
   const { baseId, star } = parseBeastKey(id);
   if (star <= 1) return undefined;
   const baseDef = catalog[baseId];
@@ -905,6 +1073,21 @@ export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
       clampedHybrids[id] = Math.min(MAX_HYBRID_TIER, Math.floor(tier));
     }
   }
+  const clampedHybridCopies: Record<MonsterId, number> = {};
+  if (parsed.hybridCopies && typeof parsed.hybridCopies === 'object') {
+    for (const [id, count] of Object.entries(parsed.hybridCopies)) {
+      if (isHybridCopyId(id) && typeof count === 'number' && Number.isFinite(count) && count > 0) {
+        clampedHybridCopies[id] = Math.floor(count);
+      }
+    }
+  }
+  // Seed legacy saves that have a ★5..★10 hybrid without explicit `hybridCopies`.
+  for (const [id, tier] of Object.entries(clampedHybrids)) {
+    if (tier >= SAME_STAR_MIN_TIER) {
+      const hasAny = Object.keys(clampedHybridCopies).some((k) => k.startsWith(`${id}__h`));
+      if (!hasAny) clampedHybridCopies[hybridCopyKey(id, tier)] = 1;
+    }
+  }
   const stagesCleared = Number.isFinite(parsed.stagesCleared)
     ? Math.max(0, Math.min(MAX_STAGE, Math.floor(parsed.stagesCleared)))
     : 0;
@@ -913,6 +1096,7 @@ export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
     beasts: clampedBeasts,
     evolvedBeasts: clampedEvolved,
     hybrids: clampedHybrids,
+    hybridCopies: clampedHybridCopies,
     stagesCleared,
     unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? [...parsed.unlocked] : [...STARTER_BEASTS],
     coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : 0,
@@ -943,7 +1127,8 @@ export const profilesEqual = (a: PlayerProfile, b: PlayerProfile): boolean =>
   [...a.unlocked].sort().join(',') === [...b.unlocked].sort().join(',') &&
   positiveEntriesKey(a.beasts) === positiveEntriesKey(b.beasts) &&
   positiveEntriesKey(a.evolvedBeasts) === positiveEntriesKey(b.evolvedBeasts) &&
-  positiveEntriesKey(a.hybrids) === positiveEntriesKey(b.hybrids);
+  positiveEntriesKey(a.hybrids) === positiveEntriesKey(b.hybrids) &&
+  positiveEntriesKey(a.hybridCopies ?? {}) === positiveEntriesKey(b.hybridCopies ?? {});
 
 /** True when the profile has no progress beyond a brand-new Stage 1 starter state. */
 export const isDefaultProfile = (p: PlayerProfile): boolean => profilesEqual(p, newProfile());

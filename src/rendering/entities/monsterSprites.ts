@@ -44,10 +44,12 @@ export const monsterAnimKey = (id: MonsterId, activity: UnitActivity): string =>
   `monster-${id}-${activity}`;
 
 const EVOLVED_SUFFIX_RE = /^(.+)__s([23])$/;
+const HYBRID_COPY_SUFFIX_RE = /^(.+)__h([5-9]|10)$/;
 
 /**
- * Resolves the best registered sprite id and spec for any base, hybrid, or
- * evolved ★2/★3 beast (`dog__s2` → custom `dog-s2.png`; `dog__s3` → `dog-s2.png`;
+ * Resolves the best registered sprite id and spec for any base, hybrid,
+ * high-star hybrid copy (`apexChimera__h5`..`__h10`), or evolved ★2/★3 beast
+ * (`dog__s2` → custom `dog-s2.png`; `dog__s3` → `dog-s2.png`;
  * other evolved beasts without custom ★2 art fall back to their base sprite).
  */
 export const resolveMonsterSprite = (
@@ -56,6 +58,12 @@ export const resolveMonsterSprite = (
 ): { readonly spriteId: MonsterId; readonly spec: MonsterSpriteSpec } | null => {
   const direct = registry[id];
   if (direct) return { spriteId: id, spec: direct };
+  const hybridCopy = HYBRID_COPY_SUFFIX_RE.exec(id);
+  if (hybridCopy) {
+    const baseHybrid = hybridCopy[1]!;
+    const spec = registry[baseHybrid];
+    return spec ? { spriteId: baseHybrid, spec } : null;
+  }
   const match = EVOLVED_SUFFIX_RE.exec(id);
   if (!match) return null;
   const baseId = match[1]!;
