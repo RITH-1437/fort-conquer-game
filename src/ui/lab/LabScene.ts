@@ -279,7 +279,12 @@ export class LabScene extends Phaser.Scene {
           tag: 'LAB',
         });
       } else if (res.reason === 'max-tier') {
-        showErrorPopupCard(this, 'Max star reached', `Already at ★${MAX_BEAST_STAR} MAX.`, { tag: 'LAB' });
+        showErrorPopupCard(
+          this,
+          'Max tier reached',
+          `This fusion is already at ★${MAX_HYBRID_TIER} MAX. Fuse different beasts or sell it in the Store.`,
+          { tag: 'LAB' },
+        );
       } else {
         showErrorPopupCard(this, 'No matching recipe', 'Try 3 of the same beast (A+A+A → A★2) or pick a combo from the Recipe Book.', {
           tag: 'LAB',
@@ -305,7 +310,7 @@ export class LabScene extends Phaser.Scene {
             ...res.recipe,
             ingredients: picks,
           };
-    const revealTier = (res.kind === 'evolve' ? res.resultStar : res.nextTier) as 1 | 2 | 3;
+    const revealTier = (res.kind === 'evolve' ? res.resultStar : res.nextTier) as number;
 
     this.message =
       res.kind === 'evolve'
@@ -319,7 +324,7 @@ export class LabScene extends Phaser.Scene {
     this.refresh();
 
     playFusionReveal(this, revealRecipe, revealCatalog, {
-      tierLevel: Math.min(3, Math.max(1, revealTier)) as 1 | 2 | 3,
+      tierLevel: Math.min(MAX_HYBRID_TIER, Math.max(1, revealTier)),
       autoDismissMs: 2600,
       onComplete: () => {
         this.busy = false;

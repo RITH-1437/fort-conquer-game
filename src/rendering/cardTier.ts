@@ -2,24 +2,26 @@ import type Phaser from 'phaser';
 import type { MonsterDef } from '@core/types.ts';
 
 /**
- * 3-level monster strength & upgrade categorization:
+ * 5-level monster strength & upgrade categorization:
  * - Level 1 / `weak`   (Blue):   Weakest / starter tier
  * - Level 2 / `medium` (Purple): Medium strength tier
- * - Level 3 / `strong` (Red):    Strongest tier (upgraded 3 times — MAX, stops upgrading)
+ * - Level 3 / `strong` (Red):    Strong tier
+ * - Level 4 / `elite`  (Gold):   Elite tier
+ * - Level 5 / `mythic` (Cyan):   Strongest tier (upgraded 5 times — MAX, stops upgrading)
  */
-export type MonsterStrengthLevel = 1 | 2 | 3;
-export type MonsterStrengthTier = 'weak' | 'medium' | 'strong';
+export type MonsterStrengthLevel = 1 | 2 | 3 | 4 | 5;
+export type MonsterStrengthTier = 'weak' | 'medium' | 'strong' | 'elite' | 'mythic';
 
-export const MONSTER_STRENGTH_LEVELS: readonly MonsterStrengthLevel[] = [1, 2, 3];
+export const MONSTER_STRENGTH_LEVELS: readonly MonsterStrengthLevel[] = [1, 2, 3, 4, 5];
 
-/** Maximum number of upgrades before a monster reaches Level 3 Red (MAX) and stops upgrading. */
-export const MAX_MONSTER_UPGRADE_TIER: MonsterStrengthLevel = 3;
+/** Maximum number of upgrades before a monster reaches Level 5 Cyan (MAX) and stops upgrading. */
+export const MAX_MONSTER_UPGRADE_TIER: MonsterStrengthLevel = 5;
 
 export interface TierLightStyle {
   readonly level: MonsterStrengthLevel;
   readonly tier: MonsterStrengthTier;
-  readonly categoryName: 'Weak' | 'Medium' | 'Strong';
-  readonly colorName: 'Blue' | 'Purple' | 'Red';
+  readonly categoryName: 'Weak' | 'Medium' | 'Strong' | 'Elite' | 'Mythic';
+  readonly colorName: 'Blue' | 'Purple' | 'Red' | 'Gold' | 'Cyan';
   /** Primary crisp border color (0xRRGGBB). */
   readonly borderHex: number;
   /** Soft outer light glow color (0xRRGGBB). */
@@ -59,22 +61,44 @@ export const TIER_LIGHTS: Readonly<Record<MonsterStrengthTier, TierLightStyle>> 
     borderHex: 0xef4444,
     glowHex: 0xdc2626,
     css: '#fca5a5',
-    label: 'LV 3 MAX',
+    label: 'LV 3',
+  },
+  elite: {
+    level: 4,
+    tier: 'elite',
+    categoryName: 'Elite',
+    colorName: 'Gold',
+    borderHex: 0xfacc15,
+    glowHex: 0xeab308,
+    css: '#fde047',
+    label: 'LV 4',
+  },
+  mythic: {
+    level: 5,
+    tier: 'mythic',
+    categoryName: 'Mythic',
+    colorName: 'Cyan',
+    borderHex: 0x22d3ee,
+    glowHex: 0x06b6d4,
+    css: '#67e8f9',
+    label: 'LV 5 MAX',
   },
 };
 
 export interface MonsterStrengthCategory {
   readonly level: MonsterStrengthLevel;
   readonly tier: MonsterStrengthTier;
-  readonly categoryName: 'Weak' | 'Medium' | 'Strong';
-  readonly colorName: 'Blue' | 'Purple' | 'Red';
+  readonly categoryName: 'Weak' | 'Medium' | 'Strong' | 'Elite' | 'Mythic';
+  readonly colorName: 'Blue' | 'Purple' | 'Red' | 'Gold' | 'Cyan';
   readonly isMaxLevel: boolean;
   readonly style: TierLightStyle;
 }
 
-/** Maps an explicit upgrade/star tier (1..3+) directly to Blue / Purple / Red. */
+/** Maps an explicit upgrade/star tier (1..5+) directly to Blue / Purple / Red / Gold / Cyan. */
 export const strengthTierFromLevel = (tierLevel: number): MonsterStrengthTier => {
-  if (tierLevel >= MAX_MONSTER_UPGRADE_TIER) return 'strong';
+  if (tierLevel >= 5) return 'mythic';
+  if (tierLevel === 4) return 'elite';
+  if (tierLevel === 3) return 'strong';
   if (tierLevel === 2) return 'medium';
   return 'weak';
 };
@@ -124,12 +148,12 @@ export const categorizeMonsterStrength = (
   };
 };
 
-/** Groups any list of monsters into the 3 strength levels (`1`: Weak, `2`: Medium, `3`: Strong). */
+/** Groups any list of monsters into the 5 strength levels (`1` Weak … `5` Mythic). */
 export const groupMonstersByStrengthLevel = (
   defs: readonly MonsterDef[],
   levelOf?: (def: MonsterDef) => number | undefined,
 ): Readonly<Record<MonsterStrengthLevel, readonly MonsterDef[]>> => {
-  const buckets: Record<MonsterStrengthLevel, MonsterDef[]> = { 1: [], 2: [], 3: [] };
+  const buckets: Record<MonsterStrengthLevel, MonsterDef[]> = { 1: [], 2: [], 3: [], 4: [], 5: [] };
   for (const def of defs) {
     const level = monsterStrengthLevelOf(def, levelOf?.(def));
     buckets[level].push(def);
@@ -167,7 +191,7 @@ export const addTierCardBorder = (
     .rectangle(x, y, width, height, 0x000000, 0)
     .setStrokeStyle(2, style.borderHex, 1);
 
-  if (tier === 'strong') {
+  if (style.level >= 3) {
     scene.tweens.add({
       targets: outerGlow,
       alpha: 0.42,
@@ -180,7 +204,7 @@ export const addTierCardBorder = (
 
   const setReady = (ready: boolean): void => {
     border.setStrokeStyle(ready ? 2 : 1.5, style.borderHex, ready ? 1 : 0.45);
-    if (tier !== 'strong') {
+    if (style.level < 3) {
       outerGlow.setAlpha(ready ? 0.26 : 0.08);
     }
     outerGlow.setStrokeStyle(ready ? 3 : 1.5, style.glowHex, ready ? 0.6 : 0.22);

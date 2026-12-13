@@ -462,16 +462,7 @@ export class StoreScene extends Phaser.Scene {
     if (sellable) {
       const sellVal = sellBeastPrice(m.id);
       this.button(x + w - 58, y + 76, 100, 26, `SELL +${sellVal}`, 0x9a3412, () => {
-        this.profile = sellBeast(this.profile, m.id);
-        saveProfile(this.profile);
-        this.message = '';
-        this.refresh();
-        showSuccessPopupCard(
-          this,
-          'BEAST SOLD',
-          `+${sellVal} coins`,
-          `Sold 1× ${m.name}. Storage ${totalOwnedBeasts(this.profile)}/${storageCapacity(this.profile)}.`,
-        );
+        this.sellBeastById(m);
       }, this.dynamic);
     }
   }
@@ -496,10 +487,35 @@ export class StoreScene extends Phaser.Scene {
             enabled: block === null,
             onAction: () => this.buyBeastById(m),
           },
+      // Selling from the sheet keeps the card's SELL shortcut intact.
+      secondaryAction: canSellBeast(this.profile, m.id)
+        ? {
+            label: `SELL +${sellBeastPrice(m.id)}`,
+            enabled: true,
+            tint: 0x9a3412,
+            onAction: () => this.sellBeastById(m),
+          }
+        : undefined,
       onClose: () => {
         this.detailOpen = false;
       },
     });
+  }
+
+  /** Sells 1 copy, refreshing the Store and confirming the coins earned. */
+  private sellBeastById(m: MonsterDef): void {
+    if (!canSellBeast(this.profile, m.id)) return;
+    const sellVal = sellBeastPrice(m.id);
+    this.profile = sellBeast(this.profile, m.id);
+    saveProfile(this.profile);
+    this.message = '';
+    this.refresh();
+    showSuccessPopupCard(
+      this,
+      'BEAST SOLD',
+      `+${sellVal} coins`,
+      `Sold 1× ${m.name}. Storage ${totalOwnedBeasts(this.profile)}/${storageCapacity(this.profile)}.`,
+    );
   }
 
   /** Buys one copy, showing the storage-full / not-enough-coins popups on a block. */

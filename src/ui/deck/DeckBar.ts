@@ -79,13 +79,14 @@ export class DeckBar {
     this.root.add([dockBg, dockGlow]);
 
     // 1. Point Generator Upgrade button (left) with live charge bar.
-    const upgX = 114;
+    const upgX = 78;
+    const upgW = 126;
     this.upgradeBg = scene.add
-      .rectangle(upgX, dockY, 198, 62, 0x0e4f66)
+      .rectangle(upgX, dockY, upgW, 62, 0x0e4f66)
       .setStrokeStyle(2, 0x38bdf8, 0.95)
       .setInteractive({ useHandCursor: true });
     this.upgradeFill = scene.add
-      .rectangle(upgX - 97, dockY + 26, 0, 5, 0x38bdf8, 0.9)
+      .rectangle(upgX - upgW / 2 + 4, dockY + 26, 0, 5, 0x38bdf8, 0.9)
       .setOrigin(0, 0.5);
     this.upgradeBg.on('pointerover', () => this.upgradeBg.setScale(1.02));
     this.upgradeBg.on('pointerout', () => this.upgradeBg.setScale(1));
@@ -96,7 +97,7 @@ export class DeckBar {
     this.upgradeTitle = scene.add
       .text(upgX, dockY - 12, `GEN LV 1/${MAX_GENERATOR_LEVEL} • 1/s`, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#e0f2fe',
       })
@@ -105,7 +106,7 @@ export class DeckBar {
     this.upgradeSub = scene.add
       .text(upgX, dockY + 9, '[U] → 1.2/s (6 pts)', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
+        fontSize: '9px',
         fontStyle: 'bold',
         color: '#7dd3fc',
       })
@@ -281,7 +282,7 @@ export class DeckBar {
       this.upgradeBg.setFillStyle(0x1e293b);
       this.upgradeBg.setStrokeStyle(1.5, 0x475569, 0.7);
       this.upgradeBg.setAlpha(0.7);
-      this.upgradeFill.width = 194;
+      this.upgradeFill.width = 118;
       this.upgradeFill.fillColor = 0x22c55e;
       this.upgradeSub.setText('MAX LEVEL');
       this.upgradeSub.setColor('#86efac');
@@ -293,7 +294,7 @@ export class DeckBar {
       this.upgradeBg.setFillStyle(affordable ? 0x0e7490 : 0x16202e);
       this.upgradeBg.setStrokeStyle(affordable ? 2 : 1.5, affordable ? 0x38bdf8 : 0x475569, 0.95);
       this.upgradeBg.setAlpha(affordable ? 1 : 0.78);
-      this.upgradeFill.width = 194 * ratio;
+      this.upgradeFill.width = 118 * ratio;
       this.upgradeFill.fillColor = affordable ? 0xfacc15 : 0x38bdf8;
       this.upgradeSub.setText(`[U] → ${formatRate(nextRate)}/s (${nextCost} pts)`);
       this.upgradeSub.setColor(affordable ? '#fef08a' : '#94a3b8');

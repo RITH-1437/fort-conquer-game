@@ -35,6 +35,7 @@ import {
   type UnitState,
 } from '../types.ts';
 import { BLOCK_DISTANCE } from './config.ts';
+import { BATTLE_SKILLS } from './skills.ts';
 
 const opponent = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
 
@@ -54,6 +55,7 @@ export const createBattle = (config: BattleConfig): BattleState => ({
   },
   economy: { points: config.startingPoints, generatorLevel: config.startingGeneratorLevel ?? 1 },
   cardReadyAtMs: {},
+  skillReadyAtMs: { lightning: 0, fireball: 0 },
   waves: null,
   defenderHero: { nextAttackAtMs: 0, targetUid: null, shotsFired: 0 },
   outcome: 'ongoing',
@@ -142,6 +144,34 @@ export const applyAction = (
       const level = (state.economy.generatorLevel + 1) as GeneratorLevel;
       state.economy.generatorLevel = level;
       events.push({ type: 'generatorUpgraded', level, rate: generatorRate(level) });
+      return true;
+    }
+    case 'castSkill': {
+      const skill = BATTLE_SKILLS[action.skill];
+      if (state.timeMs < state.skillReadyAtMs[action.skill]) {
+        return reject(events, action, 'skill-cooldown');
+      }
+
+      // Strongest enemies first (current hp, then uid for a stable order).
+      const targets = state.units
+        .filter((u) => u.side === 'enemy' && u.hp > 0)
+        .sort((a, b) => b.hp - a.hp || a.uid - b.uid)
+        .slice(0, skill.maxTargets);
+
+      const hits: { uid: number; damage: number }[] = [];
+      for (const target of targets) {
+        const damage = Math.min(target.hp, skill.damage);
+        target.hp = Math.max(0, target.hp - damage);
+        hits.push({ uid: target.uid, damage });
+      }
+
+      state.skillReadyAtMs[action.skill] = state.timeMs + skill.cooldownMs;
+      events.push({ type: 'skillCast', skill: action.skill, hits });
+      for (const target of targets) {
+        if (target.hp === 0) {
+          events.push({ type: 'unitDied', uid: target.uid, side: target.side, lane: target.lane });
+        }
+      }
       return true;
     }
   }

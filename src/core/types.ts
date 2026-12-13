@@ -45,6 +45,13 @@ export type MonsterType = 'Beast' | 'Avian' | 'Celestial' | 'Drake' | 'Hybrid';
 
 export type Element = 'physical' | 'fire' | 'radiant' | 'wind';
 
+/**
+ * Player-cast battle skills bought with profile coins in the battle HUD.
+ * Coins are meta currency, so the UI checks/deducts them; the simulation only
+ * enforces the in-battle cooldown and applies the damage.
+ */
+export type BattleSkillId = 'lightning' | 'fireball';
+
 export interface AttackProfile {
   /** Damage per hit against units. */
   readonly damage: number;
@@ -333,6 +340,8 @@ export interface BattleState {
   economy: EconomyState;
   /** Simulation time when each card can be summoned again. */
   cardReadyAtMs: Record<MonsterId, number>;
+  /** Simulation time when each coin skill can be cast again. */
+  skillReadyAtMs: Record<BattleSkillId, number>;
   /** Null in free battles; set by the wave system for stage battles. */
   waves: WaveProgress | null;
   /** Short-range Archer Defender Hero stationed at the Player Tower. */
@@ -346,7 +355,8 @@ export interface BattleState {
 
 export type BattleAction =
   | { readonly type: 'summon'; readonly monsterId: MonsterId; readonly lane: LaneIndex }
-  | { readonly type: 'upgradeGenerator' };
+  | { readonly type: 'upgradeGenerator' }
+  | { readonly type: 'castSkill'; readonly skill: BattleSkillId };
 
 export type RejectReason =
   | 'battle-over'
@@ -355,7 +365,8 @@ export type RejectReason =
   | 'card-cooldown'
   | 'lane-cap'
   | 'total-cap'
-  | 'generator-max';
+  | 'generator-max'
+  | 'skill-cooldown';
 
 export type BattleEvent =
   | { readonly type: 'unitSpawned'; readonly uid: UnitUid; readonly side: Side; readonly defId: MonsterId; readonly lane: LaneIndex }
@@ -374,6 +385,12 @@ export type BattleEvent =
       readonly hit: 'breach' | 'siege';
     }
   | { readonly type: 'generatorUpgraded'; readonly level: GeneratorLevel; readonly rate: number }
+  | {
+      readonly type: 'skillCast';
+      readonly skill: BattleSkillId;
+      /** Enemy units damaged by the cast, in hit order. */
+      readonly hits: readonly { readonly uid: UnitUid; readonly damage: number }[];
+    }
   | { readonly type: 'waveStarted'; readonly waveIndex: number; readonly kind: WaveKind; readonly difficulty: WaveDifficulty }
   | { readonly type: 'bossIncoming'; readonly stage: number; readonly tier: number; readonly lane: LaneIndex; readonly monsterId: MonsterId }
   | { readonly type: 'wavesCleared'; readonly stage: number }
