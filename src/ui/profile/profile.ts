@@ -24,6 +24,7 @@ import type { DefenderHeroConfig, FusionRecipe, GeneratorLevel, GeneratorUpgrade
 import { GENERATOR_RATES, MAX_GENERATOR_LEVEL } from '../../core/types.ts';
 import { MAX_STAGE } from '../../core/waves/worlds.ts';
 import { BASE_MONSTERS } from '../../data/monsters/base.ts';
+import { HYBRID_MONSTERS } from '../../data/fusion/hybrids.ts';
 import { STARTER_BEASTS, storeUnlockStage } from '../../data/monsters/unlocks.ts';
 import { storePriceFor } from '../../data/store/store.ts';
 
@@ -157,15 +158,29 @@ export const newProfile = (): PlayerProfile => ({
 export const nextStage = (p: PlayerProfile): number => Math.min(MAX_STAGE, p.stagesCleared + 1);
 
 export const ownedCount = (p: PlayerProfile, id: MonsterId): number =>
-  isEvolvedBeastId(id) ? (p.evolvedBeasts[id] ?? 0) : (p.beasts[id] ?? 0);
+  isHybridId(id)
+    ? hybridTier(p, id) > 0
+      ? 1
+      : 0
+    : isEvolvedBeastId(id)
+      ? (p.evolvedBeasts[id] ?? 0)
+      : (p.beasts[id] ?? 0);
 
 export const hybridTier = (p: PlayerProfile, id: MonsterId): number => p.hybrids[id] ?? 0;
 
 export type FuseBlock = 'mixed-movement' | 'missing-ingredients' | 'max-tier';
 
-const MOVEMENT_OF: Readonly<Record<MonsterId, Movement>> = Object.fromEntries(BASE_MONSTERS.map((m) => [m.id, m.movement]));
+const HYBRID_BY_ID: Readonly<Record<MonsterId, MonsterDef>> = Object.fromEntries(HYBRID_MONSTERS.map((m) => [m.id, m]));
 
-/** Movement of a base or evolved beast (undefined for unknown ids). */
+/** True when the id refers to a fused Hybrid monster. */
+export const isHybridId = (id: MonsterId): boolean => HYBRID_BY_ID[id] !== undefined;
+
+const MOVEMENT_OF: Readonly<Record<MonsterId, Movement>> = Object.fromEntries([
+  ...BASE_MONSTERS.map((m) => [m.id, m.movement] as const),
+  ...HYBRID_MONSTERS.map((m) => [m.id, m.movement] as const),
+]);
+
+/** Movement of a base, evolved, or hybrid beast (undefined for unknown ids). */
 export const movementOf = (id: MonsterId): Movement | undefined => MOVEMENT_OF[parseBeastKey(id).baseId];
 
 /** Ground beasts that walk upright on two legs (apes, birds-of-prey on foot, etc.). */
@@ -247,12 +262,16 @@ const stableHash = (text: string): number => {
   return h >>> 0;
 };
 
+const monsterDefOf = (id: MonsterId): MonsterDef | undefined =>
+  BASE_BY_ID[parseBeastKey(id).baseId] ?? HYBRID_BY_ID[id];
+
 /**
  * Picks a deterministic same-movement hybrid recipe for any 3 WALK or any 3 FLY
- * beasts that don't match an exact Recipe Book triple:
+ * beasts/hybrids that don't match an exact Recipe Book triple:
  * - Prefers recipes sharing ingredients with the 3 picks
- * - Matches combined ingredient cost so early beasts forge early hybrids and late beasts forge apex hybrids
- * - Prefers unmaxed hybrids so players can keep discovering new fusions
+ * - When a Hybrid is used as an ingredient, ascends to a stronger/higher-tier same-type Hybrid
+ * - Matches combined ingredient cost so early beasts forge early hybrids and late/hybrid mixes forge apex hybrids
+ * - Prefers unmaxed hybrids so players can keep discovering & upgrading fusions
  */
 const matchUniversalSameTypeRecipe = (
   p: PlayerProfile,
@@ -265,12 +284,15 @@ const matchUniversalSameTypeRecipe = (
   const sameTypeRecipes = recipes.filter((r) => movementOf(r.ingredients[0]) === targetMovement);
   if (sameTypeRecipes.length === 0) return null;
 
-  const inputCostSum = baseTriple.reduce((sum, id) => sum + (BASE_BY_ID[id]?.cost ?? 4), 0);
+  const inputCostSum = baseTriple.reduce((sum, id) => sum + (monsterDefOf(id)?.cost ?? 4), 0);
+  const pickedHybrids = baseTriple.filter((id) => isHybridId(id));
+  const maxHybridCost = pickedHybrids.reduce((m, id) => Math.max(m, HYBRID_BY_ID[id]?.cost ?? 0), 0);
+
   const pickCounts = new Map<MonsterId, number>();
   for (const id of baseTriple) pickCounts.set(id, (pickCounts.get(id) ?? 0) + 1);
 
-  const strongestPick = [...baseTriple].sort((a, b) => (BASE_BY_ID[b]?.cost ?? 0) - (BASE_BY_ID[a]?.cost ?? 0))[0]!;
-  const dominantElement = BASE_BY_ID[strongestPick]?.element;
+  const strongestPick = [...baseTriple].sort((a, b) => (monsterDefOf(b)?.cost ?? 0) - (monsterDefOf(a)?.cost ?? 0))[0]!;
+  const dominantElement = monsterDefOf(strongestPick)?.element;
   const comboSeed = stableHash(canonicalTriple(baseTriple));
 
   const scoreRecipe = (r: FusionRecipe): number => {
@@ -280,12 +302,25 @@ const matchUniversalSameTypeRecipe = (
     for (const [id, n] of pickCounts) {
       overlap += Math.min(n, recCounts.get(id) ?? 0);
     }
+    const resultDef = HYBRID_BY_ID[r.result];
+    const resultCost = resultDef?.cost ?? 10;
     const recCostSum = r.ingredients.reduce((sum, id) => sum + (BASE_BY_ID[id]?.cost ?? 4), 0);
     const costDiff = Math.abs(recCostSum - inputCostSum);
     const elemMatch = dominantElement && BASE_BY_ID[r.anatomy.head]?.element === dominantElement ? 1 : 0;
     const unmaxed = hybridTier(p, r.result) < MAX_HYBRID_TIER ? 1 : 0;
+    // When fusing a Hybrid, strongly favor ascending to a stronger (or same-tier upgrade) Hybrid, never downgrading.
+    const upgradeBonus =
+      pickedHybrids.length > 0
+        ? resultCost > maxHybridCost
+          ? 160
+          : pickedHybrids.includes(r.result) && unmaxed
+            ? 120
+            : resultCost === maxHybridCost
+              ? 80
+              : -200
+        : 0;
     const tie = ((stableHash(r.id) ^ comboSeed) & 0xff) / 1000;
-    return unmaxed * 1000 + overlap * 40 + elemMatch * 12 - costDiff * 3 + tie;
+    return unmaxed * 1000 + upgradeBonus + overlap * 40 + elemMatch * 12 - costDiff * 3 + tie;
   };
 
   let best: FusionRecipe | null = null;
@@ -302,9 +337,9 @@ const matchUniversalSameTypeRecipe = (
 
 /**
  * Resolves any 3-beast Lab fusion:
- * 1. Same species (A + A + A → A ★2; A ★2 + A + A or A ★2 + A ★2 + A ★2 → A ★3) across all types (2-foot, 4-foot, fly).
+ * 1. Same base species (A + A + A → A ★2; A ★2 + A + A or A ★2 + A ★2 + A ★2 → A ★3) across all types (2-foot, 4-foot, fly).
  * 2. Exact cross-species recipe (A/A★2 + B/B★2 + C/C★2 → signature Hybrid, with bonus ★ tier for evolved ingredients).
- * 3. Universal same-type fusion: ANY 3 WALK beasts or ANY 3 FLY beasts can combine into a matching same-type Hybrid!
+ * 3. Universal same-type fusion: ANY 3 WALK or ANY 3 FLY beasts/hybrids can combine into a stronger same-type Hybrid!
  */
 export const resolveLabFusion = (
   p: PlayerProfile,
@@ -325,8 +360,8 @@ export const resolveLabFusion = (
     }
   }
 
-  // Case 1: Same base species → Star Evolution (★1 → ★2 → ★3)
-  if (baseTriple[0] === baseTriple[1] && baseTriple[1] === baseTriple[2]) {
+  // Case 1: Same base species (non-hybrid) → Star Evolution (★1 → ★2 → ★3)
+  if (!isHybridId(baseTriple[0]) && baseTriple[0] === baseTriple[1] && baseTriple[1] === baseTriple[2]) {
     if (movementOf(baseTriple[0]) === undefined) return { ok: false, reason: 'no-recipe' };
     const maxStar = Math.max(parsed[0]!.star, parsed[1]!.star, parsed[2]!.star);
     if (maxStar >= MAX_BEAST_STAR) return { ok: false, reason: 'max-tier' };
@@ -345,7 +380,7 @@ export const resolveLabFusion = (
   const key = canonicalTriple(baseTriple);
   let recipe = recipes.find((r) => canonicalTriple(r.ingredients) === key) ?? null;
 
-  // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly beasts can combine!
+  // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly beasts/hybrids can combine!
   if (!recipe) {
     recipe = matchUniversalSameTypeRecipe(p, baseTriple, recipes);
   }
@@ -354,7 +389,9 @@ export const resolveLabFusion = (
   const currentTier = hybridTier(p, recipe.result);
   if (currentTier >= MAX_HYBRID_TIER) return { ok: false, reason: 'max-tier' };
 
-  const starBonus = parsed.reduce((sum, entry) => sum + (entry.star - 1), 0);
+  const starBonus =
+    parsed.reduce((sum, entry) => sum + (entry.star - 1), 0) +
+    picks.reduce((sum, id) => sum + (isHybridId(id) ? Math.max(0, hybridTier(p, id) - 1) : 0), 0);
   const rawGain = 1 + (starBonus > 0 ? Math.min(2, starBonus) : 0);
   const nextTier = Math.min(MAX_HYBRID_TIER, currentTier + rawGain);
   return {
@@ -368,7 +405,7 @@ export const resolveLabFusion = (
   };
 };
 
-/** Applies a resolved 3-beast Lab fusion (star evolution or cross-species hybrid with star bonus). */
+/** Applies a resolved 3-beast Lab fusion (star evolution, cross-species hybrid, or hybrid re-fusion). */
 export const applyLabFusion = (
   p: PlayerProfile,
   picks: readonly [MonsterId, MonsterId, MonsterId],
@@ -379,8 +416,11 @@ export const applyLabFusion = (
 
   const beasts = { ...p.beasts };
   const evolvedBeasts = { ...p.evolvedBeasts };
+  const hybrids = { ...p.hybrids };
   for (const id of picks) {
-    if (isEvolvedBeastId(id)) {
+    if (isHybridId(id)) {
+      delete hybrids[id];
+    } else if (isEvolvedBeastId(id)) {
       const left = (evolvedBeasts[id] ?? 0) - 1;
       if (left > 0) evolvedBeasts[id] = left;
       else delete evolvedBeasts[id];
@@ -391,14 +431,15 @@ export const applyLabFusion = (
 
   if (res.kind === 'evolve') {
     evolvedBeasts[res.resultId] = (evolvedBeasts[res.resultId] ?? 0) + 1;
-    return { ...p, beasts, evolvedBeasts };
+    return { ...p, beasts, evolvedBeasts, hybrids };
   }
 
+  hybrids[res.recipe.result] = res.nextTier;
   return {
     ...p,
     beasts,
     evolvedBeasts,
-    hybrids: { ...p.hybrids, [res.recipe.result]: res.nextTier },
+    hybrids,
   };
 };
 
