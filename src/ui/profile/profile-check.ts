@@ -69,6 +69,13 @@ ok('generator needs coins', P.generatorBlock(fresh) === 'coins');
 // Fort (Town Hall) levels: Lv1 = 1000 HP → Lv10 = 10000 HP, bought with coins.
 ok('new profile fort Lv1 = 1000 HP', fresh.fortLevel === 1 && P.fortHpOf(fresh) === 1000);
 ok('fort HP table matches spec', P.FORT_HP_BY_LEVEL.join(',') === '1000,2000,3000,4000,5000,6000,7000,8000,9000,10000');
+ok(
+  'enemy fort HP scales per stage: Stage 1 = 2000, Stage 6 = 8000, Stage 20 = 22000 (+1000/stage)',
+  P.enemyFortHpForStage(1) === 2000 &&
+    P.enemyFortHpForStage(6) === 8000 &&
+    P.enemyFortHpForStage(20) === 22000 &&
+    P.enemyFortHpForStage(7) - P.enemyFortHpForStage(6) === 1000,
+);
 let f = { ...fresh, coins: 10_000 };
 const hpSeen: number[] = [P.fortHpOf(f)];
 for (let i = 0; i < 12; i++) {
