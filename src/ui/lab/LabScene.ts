@@ -18,6 +18,7 @@ import {
   fuseBlock,
   hybridTier,
   isEvolvedBeastId,
+  isHybridId,
   loadProfile,
   mixesMovement,
   movementOf,
@@ -220,6 +221,15 @@ export class LabScene extends Phaser.Scene {
 
   private addPick(id: MonsterId): void {
     if (this.busy) return;
+    if (isHybridId(id) && hybridTier(this.profile, id) >= MAX_HYBRID_TIER) {
+      showErrorPopupCard(
+        this,
+        `${this.nameOf(id)} is ★${MAX_HYBRID_TIER} MAX`,
+        '7-star hybrids have reached maximum power and cannot be fused again.',
+        { tag: `★${MAX_HYBRID_TIER} MAX` },
+      );
+      return;
+    }
     if (this.picks.length >= 3) {
       showErrorPopupCard(this, 'All 3 slots are full', 'Click a slot to remove a beast.', { tag: 'LAB' });
       return;
@@ -558,18 +568,20 @@ export class LabScene extends Phaser.Scene {
   }
 
   /** Full stat sheet for one monster, shown while hovering its card. */
-  /** A fused hybrid you own: fights in your deck AND can be picked to fuse again with same-type beasts! */
+  /** A fused hybrid you own: fights in your deck AND can be picked to fuse again until ★7 MAX (locked). */
   private drawHybridCard(m: MonsterDef, x: number, y: number): void {
     const tier = hybridTier(this.profile, m.id);
+    const isMaxed = tier >= MAX_HYBRID_TIER;
     const have = this.available(m.id);
-    const view = addMonsterCard(this, x + 87, y + 50, 174, 100, m, {
-      footer: have > 0 ? `★${tier} · click to fuse` : `★${tier} · in slot`,
-      footerColor: have > 0 ? C.gold : C.muted,
+    const scaled = scaleForTier(m, tier);
+    const view = addMonsterCard(this, x + 87, y + 50, 174, 100, scaled, {
+      footer: isMaxed ? `★${tier} MAX · LOCKED` : have > 0 ? `★${tier} · click to fuse` : `★${tier} · in slot`,
+      footerColor: isMaxed ? '#f5d0fe' : have > 0 ? C.gold : C.muted,
     });
-    view.setReady(have > 0);
+    view.setReady(!isMaxed && have > 0);
     this.dynamic.add(view.container);
     const card = view.bg;
-    card.setInteractive({ useHandCursor: have > 0 });
+    card.setInteractive({ useHandCursor: !isMaxed && have > 0 });
     card.on('pointerover', () => this.showTip(m, 440, y - 10, tier));
     card.on('pointerout', () => this.hideTip());
     card.on('pointerdown', () => this.addPick(m.id));
