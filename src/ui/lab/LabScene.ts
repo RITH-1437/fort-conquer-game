@@ -547,24 +547,21 @@ export class LabScene extends Phaser.Scene {
   }
 
   /** Full stat sheet for one monster, shown while hovering its card. */
-  /** A fused hybrid you own: shown with its tier; it fights in your deck and is not a fusion ingredient. */
+  /** A fused hybrid you own: fights in your deck AND can be picked to fuse again with same-type beasts! */
   private drawHybridCard(m: MonsterDef, x: number, y: number): void {
     const tier = hybridTier(this.profile, m.id);
+    const have = this.available(m.id);
     const view = addMonsterCard(this, x + 87, y + 50, 174, 100, m, {
-      footer: `★${tier} · in your deck`,
-      footerColor: C.good,
+      footer: have > 0 ? `★${tier} · click to fuse` : `★${tier} · in slot`,
+      footerColor: have > 0 ? C.gold : C.muted,
     });
-    view.setReady(true);
+    view.setReady(have > 0);
     this.dynamic.add(view.container);
     const card = view.bg;
-    card.setInteractive({ useHandCursor: false });
+    card.setInteractive({ useHandCursor: have > 0 });
     card.on('pointerover', () => this.showTip(m, 440, y - 10, tier));
     card.on('pointerout', () => this.hideTip());
-    card.on('pointerdown', () =>
-      showErrorPopupCard(this, `${m.name} is ready`, 'Hybrids fight in your battle deck. Fuse its recipe again to upgrade it.', {
-        tag: 'HYBRID',
-      }),
-    );
+    card.on('pointerdown', () => this.addPick(m.id));
   }
 
   private showTip(def: MonsterDef, x: number, y: number, tier = 1): void {

@@ -291,5 +291,37 @@ ok(
   Object.values(evolvedCustom.hybrids).some((t) => t >= 2) && P.ownedCount(evolvedCustom, 'dog__s2') === 0,
 );
 
+// Hybrid re-fusion: fused Hybrids can be picked and fused again with same-type beasts/hybrids!
+const withHybrid: P.PlayerProfile = {
+  ...P.addBeasts(fresh, { tiger: 2, lion: 2, bat: 2, falcon: 2 }),
+  hybrids: { fangBoar: 1, nightStinger: 1 },
+};
+ok('owned hybrid has movementOf and ownedCount === 1', P.movementOf('fangBoar') === 'walk' && P.ownedCount(withHybrid, 'fangBoar') === 1);
+const hybridWalkFuse = P.resolveLabFusion(withHybrid, ['fangBoar', 'tiger', 'lion'], FUSION_RECIPES, true);
+ok(
+  'walk Hybrid (Fang Boar) + Tiger + Lion ascends into a stronger walk Hybrid',
+  hybridWalkFuse.ok &&
+    hybridWalkFuse.kind === 'hybrid' &&
+    MONSTER_CATALOG[hybridWalkFuse.resultId]!.cost > MONSTER_CATALOG.fangBoar!.cost,
+  hybridWalkFuse.ok ? hybridWalkFuse.resultId : hybridWalkFuse.reason,
+);
+const afterHybridFuse = P.applyLabFusion(withHybrid, ['fangBoar', 'tiger', 'lion'], FUSION_RECIPES);
+ok(
+  'fusing a Hybrid consumes the old Hybrid and grants the new stronger Hybrid',
+  P.hybridTier(afterHybridFuse, 'fangBoar') === 0 &&
+    hybridWalkFuse.ok &&
+    P.hybridTier(afterHybridFuse, hybridWalkFuse.resultId) >= 1,
+);
+const hybridFlyFuse = P.resolveLabFusion(withHybrid, ['nightStinger', 'bat', 'falcon'], FUSION_RECIPES, true);
+ok(
+  'fly Hybrid (Night Stinger) + Bat + Falcon ascends into a stronger fly Hybrid',
+  hybridFlyFuse.ok &&
+    hybridFlyFuse.kind === 'hybrid' &&
+    MONSTER_CATALOG[hybridFlyFuse.resultId]!.movement === 'fly',
+  hybridFlyFuse.ok ? hybridFlyFuse.resultId : hybridFlyFuse.reason,
+);
+const hybridMixed = P.resolveLabFusion(withHybrid, ['fangBoar', 'bat', 'falcon'], FUSION_RECIPES, true);
+ok('mixing walk Hybrid + fly beasts is strictly blocked', !hybridMixed.ok && hybridMixed.reason === 'mixed-movement');
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);
