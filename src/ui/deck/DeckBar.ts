@@ -115,10 +115,11 @@ export class DeckBar {
     this.root.add([this.upgradeBg, this.upgradeFill, this.upgradeTitle, this.upgradeSub]);
 
     // 2. Monster Deck Cards (center).
-    const cardW = 136;
+    // Reserve 300 px on the right for the skill controls and TARGET LANE panel.
+    const cardW = Math.max(82, Math.min(136, Math.floor((width - 300 - 220 - 40) / 6)));
     const cardH = 62;
-    const gap = 10;
-    const startX = 294;
+    const gap = 8;
+    const startX = 220;
 
     this.deck.slice(0, 6).forEach((monsterId, idx) => {
       const def = this.catalog[monsterId];

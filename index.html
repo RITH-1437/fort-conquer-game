@@ -17,11 +17,61 @@
     <meta name="google-site-verification" content="1iTKwNVl9rQdavMT2BrVnM1tq3mf3-RB2G0A5yN48hE" />
     <meta
       name="description"
-      content="Fort Conquer Rebuild — 5-lane real-time monster defense game with 31 custom beasts & hybrids, Monster Lab fusion, 10-level Town Halls, and 100 stages across 10 worlds."
+      content="Play Fort Conquer Rebuild, a 5-lane strategy web game. Defend your fort, summon monsters, fuse hybrids in the Monster Lab, and battle through 100 stages across 10 worlds."
     />
     <link rel="canonical" href="https://fort-conquer-game.vercel.app/" />
-    <title>Fort Conquer Rebuild</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fort Conquer Rebuild" />
+    <meta property="og:title" content="Fort Conquer Rebuild — 5-Lane Strategy Web Game" />
+    <meta
+      property="og:description"
+      content="Defend your fort, summon monsters, fuse hybrids, and conquer 100 stages in this free 5-lane strategy web game."
+    />
+    <meta property="og:url" content="https://fort-conquer-game.vercel.app/" />
+    <meta property="og:image" content="https://fort-conquer-game.vercel.app/favicon.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Fort Conquer Rebuild — 5-Lane Strategy Web Game" />
+    <meta
+      name="twitter:description"
+      content="Defend your fort, summon monsters, fuse hybrids, and conquer 100 stages in this 5-lane strategy web game."
+    />
+    <meta name="twitter:image" content="https://fort-conquer-game.vercel.app/favicon.png" />
+    <title>Fort Conquer Rebuild — 5-Lane Strategy Web Game</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "VideoGame",
+            "@id": "https://fort-conquer-game.vercel.app/#game",
+            "name": "Fort Conquer Rebuild",
+            "description": "A 5-lane strategy web game where players defend their fort, summon monsters, fuse hybrids, upgrade defenses, and battle through 100 stages across 10 worlds.",
+            "url": "https://fort-conquer-game.vercel.app/",
+            "image": "https://fort-conquer-game.vercel.app/favicon.png",
+            "genre": ["Strategy", "Tower Defense"],
+            "gamePlatform": "Web Browser",
+            "playMode": "SinglePlayer",
+            "applicationCategory": "Game",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires HTML5 and JavaScript",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://fort-conquer-game.vercel.app/#webapp",
+            "name": "Fort Conquer Rebuild",
+            "url": "https://fort-conquer-game.vercel.app/",
+            "applicationCategory": "Game",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires HTML5 and JavaScript",
+            "inLanguage": "en"
+          }
+        ]
+      }
+    </script>
     <script>
       window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     </script>
@@ -92,6 +142,20 @@
         color: #7dd3fc;
       }
 
+      /* Crawlable fallback copy: visually hidden without affecting the Phaser layout. */
+      .seo-summary {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+
       /* Rotate-to-landscape screen: shown on touch phones and tablets held upright. */
       #rotate-overlay {
         display: none;
@@ -157,6 +221,14 @@
     </style>
   </head>
   <body>
+    <main class="seo-summary" aria-label="About Fort Conquer Rebuild">
+      <h1>Fort Conquer Rebuild — 5-Lane Strategy Web Game</h1>
+      <p>
+        Fort Conquer Rebuild is a browser-based strategy and tower-defense game. Summon monsters, defend
+        your fort across five lanes, use monster abilities and fusion to build stronger hybrids, upgrade
+        your generator and fort, and fight through 100 stages across 10 worlds.
+      </p>
+    </main>
     <main id="game" aria-label="Fort Conquer game">
       <div id="fc-boot-splash" aria-live="polite">
         <h1>FORT CONQUER</h1>
