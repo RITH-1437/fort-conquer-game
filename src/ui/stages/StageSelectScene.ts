@@ -9,6 +9,8 @@ import type { BattleScene, BattleSceneData } from '@rendering/scenes/BattleScene
 import { drawWorldBackground, loadWorldBackgroundAsync, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import { showChangelogCard, showErrorPopupCard } from '@rendering/vfx/index.ts';
 import {
+  activeHeroKindOf,
+  activeHeroLevelOf,
   battleDeck,
   coinReward,
   fortHpOf,
@@ -418,7 +420,8 @@ export class StageSelectScene extends Phaser.Scene {
       enemyPool: enemyPoolForStage(stage),
       enemyPoolForStage,
       playerFortLevel: this.profile.fortLevel,
-      playerHeroLevel: this.profile.heroLevel,
+      playerHeroLevel: activeHeroLevelOf(this.profile),
+      playerHeroKind: activeHeroKindOf(this.profile),
       enemyFortLevel: world.index,
       deck: battleDeck(this.profile, catalog),
       showPlaytestControls: false,

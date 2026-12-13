@@ -167,6 +167,56 @@ export class BattleVfx {
   }
 
   /**
+   * Arcane magic bolt cast by the Player Tower Defender Wizard to a nearby threat.
+   */
+  playWizardBolt(fromX: number, fromY: number, toX: number, toY: number, boltColor = 0xa855f7): void {
+    // Glowing arcane beam streak
+    const streak = this.scene.add.graphics().setDepth(231);
+    streak.lineStyle(4, boltColor, 0.55);
+    streak.lineBetween(fromX, fromY, toX, toY);
+    streak.lineStyle(1.5, 0xffffff, 0.85);
+    streak.lineBetween(fromX, fromY, toX, toY);
+    this.scene.tweens.add({
+      targets: streak,
+      alpha: 0,
+      duration: 240,
+      ease: 'Quad.easeOut',
+      onComplete: () => streak.destroy(),
+    });
+
+    // Arcane orb projectile
+    const orb = this.scene.add
+      .circle(fromX, fromY, 7, boltColor, 0.95)
+      .setStrokeStyle(2, 0xffffff, 0.95)
+      .setDepth(236);
+
+    this.scene.tweens.add({
+      targets: orb,
+      x: toX,
+      y: toY,
+      scale: 1.25,
+      duration: 165,
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        orb.destroy();
+        // Arcane shockwave ring on impact
+        const ring = this.scene.add
+          .circle(toX, toY, 8, boltColor, 0.42)
+          .setStrokeStyle(2.5, 0xe0f2fe, 0.95)
+          .setDepth(237);
+        this.scene.tweens.add({
+          targets: ring,
+          scale: 2.9,
+          alpha: 0,
+          duration: 220,
+          ease: 'Quad.easeOut',
+          onComplete: () => ring.destroy(),
+        });
+      },
+    });
+  }
+
+  /**
    * Elemental ranged projectile fired from attacker to target when the
    * attack spans ranged distance (`|toX - fromX| > 36`).
    */

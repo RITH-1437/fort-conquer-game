@@ -10,7 +10,7 @@ import { ensureFortTexture, preloadHeroSprites, preloadMonsterSprites } from '@r
 import { drawWorldBackground, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
 import { popUp } from '@rendering/motion/index.ts';
-import { showChangelogCard } from '@rendering/vfx/index.ts';
+import { shouldAutoPlayArcherIntro, showArcherHeroIntro, showChangelogCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import {
   createGoogleSignInButton,
@@ -25,6 +25,8 @@ import {
   type GoogleSignInButtonHandle,
 } from '@ui/cloud/index.ts';
 import {
+  activeHeroKindOf,
+  activeHeroLevelOf,
   battleDeck,
   coinReward,
   fortHpOf,
@@ -115,6 +117,12 @@ export class HomeScene extends Phaser.Scene {
     this.drawActions();
     this.drawFooter();
     if (data?.toast) this.showToast(data.toast);
+    if (!data?.toast && shouldAutoPlayArcherIntro()) {
+      this.modalOpen = true;
+      showArcherHeroIntro(this, this.profile.heroLevel, () => {
+        this.modalOpen = false;
+      });
+    }
 
     const applyCloudUi = (cloud: CloudSyncState): void => {
       this.refreshCloudPill(cloud);
@@ -642,7 +650,8 @@ export class HomeScene extends Phaser.Scene {
       enemyPool: enemyPoolForStage(stage),
       enemyPoolForStage,
       playerFortLevel: this.profile.fortLevel,
-      playerHeroLevel: this.profile.heroLevel,
+      playerHeroLevel: activeHeroLevelOf(this.profile),
+      playerHeroKind: activeHeroKindOf(this.profile),
       enemyFortLevel: world.index,
       deck: battleDeck(this.profile, catalog),
       showPlaytestControls: false,
