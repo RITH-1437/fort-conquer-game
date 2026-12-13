@@ -13,6 +13,7 @@ import {
   activeHeroLevelOf,
   battleDeck,
   coinReward,
+  enemyFortHpForStage,
   fortHpOf,
   heroConfigOf,
   loadProfile,
@@ -43,9 +44,6 @@ const C = {
   gold: '#fcd34d',
   boss: '#fb7185',
 } as const;
-
-const enemyFortHpForLevel = (level: number): number =>
-  Math.round(2000 * Math.pow(1.5, Math.max(0, level - 1)));
 
 export interface StageSelectSceneData {
   readonly toast?: string;
@@ -239,9 +237,10 @@ export class StageSelectScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: C.gold,
       });
-    const enemyHp = enemyFortHpForLevel(world.index);
+    const minHp = enemyFortHpForStage(world.firstStage);
+    const maxHp = enemyFortHpForStage(world.lastStage);
     const sub = this.add
-      .text(x + 22, y + 40, `Stages ${world.firstStage}–${world.lastStage}  ·  Enemy Base LV ${world.index} (${enemyHp.toLocaleString('en-US')} HP)  ·  Cleared ${clearedInWorld}/${STAGES_PER_WORLD}`, {
+      .text(x + 22, y + 40, `Stages ${world.firstStage}–${world.lastStage}  ·  Enemy Base ${minHp.toLocaleString('en-US')}–${maxHp.toLocaleString('en-US')} HP  ·  Cleared ${clearedInWorld}/${STAGES_PER_WORLD}`, {
         fontFamily: FONT,
         fontSize: '13px',
         color: C.text,
@@ -412,8 +411,8 @@ export class StageSelectScene extends Phaser.Scene {
         ...DEFAULT_BATTLE_CONFIG,
         startingGeneratorLevel: this.profile.generatorLevel,
         playerFortHp: fortHpOf(this.profile),
-        // Enemy Base starts at 2000 HP at Lv 1 and always scales ×1.5 per Enemy Base level (World 1..10).
-        enemyFortHp: enemyFortHpForLevel(world.index),
+        // Enemy Base Tower HP: Stage 1 = 2,000 HP; Stage N = 2,000 + N * 1,000 HP (+1,000/stage).
+        enemyFortHp: enemyFortHpForStage(stage),
         defenderHero: heroConfigOf(this.profile),
       },
       catalog,

@@ -35,7 +35,7 @@ import {
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
-import { coinReward, FORT_HP_BY_LEVEL, loadProfile, saveProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
+import { coinReward, enemyFortHpForStage, FORT_HP_BY_LEVEL, loadProfile, saveProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -213,10 +213,10 @@ export class BattleScene extends Phaser.Scene {
   restartStage(stage: number): void {
     const nextPool = this.resolveEnemyPool ? this.resolveEnemyPool(stage) : this.enemyPool;
     const nextWorldLevel = worldOf(stage).index;
-    const nextConfig: BattleConfig =
-      nextWorldLevel !== this.enemyFortLevel
-        ? { ...this.config, enemyFortHp: Math.round(2000 * Math.pow(1.5, Math.max(0, nextWorldLevel - 1))) }
-        : this.config;
+    const nextConfig: BattleConfig = {
+      ...this.config,
+      enemyFortHp: enemyFortHpForStage(stage),
+    };
     this.scene.restart({
       stage,
       config: nextConfig,

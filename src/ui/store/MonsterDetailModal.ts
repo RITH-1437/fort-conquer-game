@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { MonsterDef } from '@core/types.ts';
 import { elementCss, elementHex, strengthTierOf, TIER_LIGHTS } from '@rendering/constants.ts';
 import { popUp } from '@rendering/motion/index.ts';
+import { showMonsterIntro } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
 import { monsterStats } from '@ui/lab/monsterStats.ts';
 
@@ -181,6 +182,24 @@ export const showMonsterDetailModal = (
   const rightEdge = W / 2 - 26;
   text(left, -H / 2 + 22, def.name, 24, C.text, true);
   text(left, -H / 2 + 54, def.role, 13, C.muted);
+
+  // ▶ INTRO button in the header so every monster's animated intro can be played anytime.
+  const introBtnX = rightEdge - 72;
+  const introBtnY = -H / 2 + 34;
+  const introBg = scene.add
+    .rectangle(introBtnX, introBtnY, 92, 28, 0x0c4a6e)
+    .setStrokeStyle(1, 0x38bdf8)
+    .setInteractive({ useHandCursor: true });
+  const introTxt = scene.add
+    .text(introBtnX, introBtnY, '▶ INTRO', { fontFamily: FONT, fontSize: '12px', fontStyle: 'bold', color: '#e0f2fe' })
+    .setOrigin(0.5);
+  introBg.on('pointerover', () => introBg.setFillStyle(0x0284c7));
+  introBg.on('pointerout', () => introBg.setFillStyle(0x0c4a6e));
+  introBg.on('pointerdown', () => {
+    dismiss(true);
+    showMonsterIntro(scene, def);
+  });
+  root.add([introBg, introTxt]);
 
   const chipsY = -H / 2 + 84;
   chip(left, chipsY, tierStyle.label, 0x0b1526, tierStyle.css);
