@@ -279,7 +279,7 @@ export class BattleScene extends Phaser.Scene {
         restartStage: (stage) => this.restartStage(stage),
       });
 
-      // Bottom-left coin skills: ⚡ Lightning (30) / 🔥 Fireball (50).
+      // Bottom-right coin skills: ⚡ Lightning (30) / 🔥 Fireball (50).
       this.skillBar = new SkillBar(this, {
         session: this.session,
         getCoins: () => this.runProfile.coins,

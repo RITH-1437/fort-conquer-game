@@ -26,7 +26,7 @@ interface SkillButton {
 }
 
 /**
- * Bottom-left coin skills: ⚡ Lightning (30 coins) and 🔥 Fireball (50 coins).
+ * Bottom-right coin skills: ⚡ Lightning (30 coins) and 🔥 Fireball (50 coins).
  *
  * Coins are the saved profile's meta currency: the host (BattleScene) checks
  * the balance, saves the deduction, then queues `{ type: 'castSkill' }`.
@@ -49,9 +49,16 @@ export class SkillBar {
     this.onCast = options.onCast;
 
     const dockY = options.dockY ?? 673;
-    const width = 64;
+    const width = 54;
     const height = 62;
-    const firstX = 176;
+    const { width: screenWidth } = scene.scale;
+    const lanePanelWidth = 170;
+    const lanePanelRightEdge = screenWidth - 13;
+    const lanePanelLeftEdge = lanePanelRightEdge - lanePanelWidth;
+    const skillGap = 8;
+    const skillGroupWidth = width * BATTLE_SKILL_IDS.length + skillGap * (BATTLE_SKILL_IDS.length - 1);
+    const skillGroupLeft = lanePanelLeftEdge - 14 - skillGroupWidth;
+    const firstX = skillGroupLeft + width / 2;
     const gap = 8;
 
     this.root = scene.add.container(0, 0).setDepth(216);
@@ -168,7 +175,7 @@ export class SkillBar {
       const affordable = coins >= def.coinCost;
 
       const frac = Math.min(1, remainMs / def.cooldownMs);
-      button.cooldownMask.width = (64) * frac;
+      button.cooldownMask.width = 54 * frac;
       button.cooldownText.setVisible(remainMs > 0);
       if (remainMs > 0) {
         button.cooldownText.setText(`${Math.ceil(remainMs / 1000)}s`);
