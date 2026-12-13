@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { hasHeroRankSprite, heroRankTextureKey } from '@rendering/entities/index.ts';
-import { heroRankFor } from '@ui/profile/profile.ts';
+import { heroRankFor, wizardRankFor } from '@ui/profile/profile.ts';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const INTRO_SEEN_KEY = 'fort-conquer.archerIntroSeen';
 const GOOGLE_FLOW_VIDEO_URL = (import.meta.env.VITE_ARCHER_INTRO_VIDEO_URL ?? '').trim();
+const GOOGLE_FLOW_WIZARD_VIDEO_URL = (import.meta.env.VITE_WIZARD_INTRO_VIDEO_URL ?? '').trim();
 
 /** True once per browser until the player has watched/skipped the short Archer Hero intro. */
 export const shouldAutoPlayArcherIntro = (): boolean => {
@@ -23,8 +24,8 @@ export const markArcherIntroSeen = (): void => {
   }
 };
 
-const tryPlayGoogleFlowVideo = async (onComplete: () => void): Promise<boolean> => {
-  if (!GOOGLE_FLOW_VIDEO_URL || typeof globalThis.document === 'undefined') return false;
+const tryPlayVideoUrl = async (videoUrl: string, onComplete: () => void, markSeen = false): Promise<boolean> => {
+  if (!videoUrl || typeof globalThis.document === 'undefined') return false;
 
   const host = globalThis.document.getElementById('game');
   if (!host) return false;
@@ -41,7 +42,7 @@ const tryPlayGoogleFlowVideo = async (onComplete: () => void): Promise<boolean> 
   });
 
   const video = globalThis.document.createElement('video');
-  video.src = GOOGLE_FLOW_VIDEO_URL;
+  video.src = videoUrl;
   video.autoplay = true;
   video.muted = true;
   video.playsInline = true;
@@ -74,7 +75,7 @@ const tryPlayGoogleFlowVideo = async (onComplete: () => void): Promise<boolean> 
     done = true;
     globalThis.window.removeEventListener('keydown', onKey);
     overlay.remove();
-    markArcherIntroSeen();
+    if (markSeen) markArcherIntroSeen();
     onComplete();
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -94,7 +95,7 @@ const tryPlayGoogleFlowVideo = async (onComplete: () => void): Promise<boolean> 
 
 /**
  * Plays a short, skippable Archer Hero intro cutscene:
- * - If a Google Flow MP4 video exists at `public/assets/videos/archer-intro.mp4`, plays it full-screen.
+ * - If a Google Flow MP4 video is configured via `VITE_ARCHER_INTRO_VIDEO_URL`, plays it full-screen.
  * - Otherwise plays a crisp 4.2-second animated Phaser spotlight intro of your Archer Hero.
  */
 export const showArcherHeroIntro = (
@@ -107,7 +108,7 @@ export const showArcherHeroIntro = (
     onComplete?.();
   };
 
-  void tryPlayGoogleFlowVideo(doneCb).then((playedVideo) => {
+  void tryPlayVideoUrl(GOOGLE_FLOW_VIDEO_URL, doneCb, true).then((playedVideo) => {
     if (playedVideo || !scene.scene.isActive()) return;
 
     const { width, height } = scene.scale;
@@ -227,6 +228,189 @@ export const showArcherHeroIntro = (
     };
 
     const autoTimer = scene.time.delayedCall(4200, finish);
+    bg.on('pointerdown', finish);
+    scene.input.keyboard?.on('keydown-ESC', finish);
+    scene.input.keyboard?.on('keydown-SPACE', finish);
+    scene.input.keyboard?.on('keydown-ENTER', finish);
+  });
+};
+
+/**
+ * Plays a short, skippable Wizard / Mage Hero intro animation:
+ * - Rotating arcane rune circle, orbiting energy orbs, magic shockwave burst,
+ *   and your Wizard's rank artwork (or Google Flow video via `VITE_WIZARD_INTRO_VIDEO_URL`).
+ */
+export const showWizardHeroIntro = (
+  scene: Phaser.Scene,
+  wizardLevel: number,
+  onComplete?: () => void,
+): void => {
+  const doneCb = (): void => {
+    onComplete?.();
+  };
+
+  void tryPlayVideoUrl(GOOGLE_FLOW_WIZARD_VIDEO_URL, doneCb, false).then((playedVideo) => {
+    if (playedVideo || !scene.scene.isActive()) return;
+
+    const { width, height } = scene.scale;
+    const rank = wizardRankFor(Math.max(1, wizardLevel));
+    const centerX = width / 2 - 175;
+    const centerY = height / 2 + 8;
+    const root = scene.add.container(0, 0).setDepth(500);
+
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x070514, 0.96).setInteractive();
+    const topBar = scene.add.rectangle(width / 2, 34, width, 68, 0x03020a, 1);
+    const botBar = scene.add.rectangle(width / 2, height - 34, width, 68, 0x03020a, 1);
+
+    // Rotating arcane rune ring behind the Wizard
+    const runeRing = scene.add.graphics().setPosition(centerX, centerY);
+    runeRing.lineStyle(2.5, rank.auraHex, 0.8);
+    runeRing.strokeCircle(0, 0, 152);
+    runeRing.lineStyle(1.5, rank.arrowHex, 0.55);
+    runeRing.strokeCircle(0, 0, 122);
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8;
+      runeRing.lineStyle(2, rank.arrowHex, 0.75);
+      runeRing.lineBetween(Math.cos(a) * 122, Math.sin(a) * 122, Math.cos(a) * 158, Math.sin(a) * 158);
+    }
+
+    const auraCore = scene.add.circle(centerX, centerY, 118, rank.auraHex, 0.22);
+    const shockwave = scene.add
+      .circle(centerX, centerY, 36, rank.arrowHex, 0.35)
+      .setStrokeStyle(3, 0xffffff, 0.9)
+      .setAlpha(0);
+
+    // 4 orbiting arcane energy sparks
+    const orbs: Phaser.GameObjects.Arc[] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI * 2 * i) / 4;
+      const orb = scene.add
+        .circle(centerX + Math.cos(a) * 140, centerY + Math.sin(a) * 140, 7, i % 2 === 0 ? rank.arrowHex : 0xfde047, 0.92)
+        .setStrokeStyle(1.5, 0xffffff, 0.9);
+      orbs.push(orb);
+      scene.tweens.add({
+        targets: orb,
+        scale: 1.45,
+        alpha: 0.45,
+        duration: 550 + i * 90,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+
+    const children: Phaser.GameObjects.GameObject[] = [bg, topBar, botBar, auraCore, runeRing, shockwave, ...orbs];
+
+    if (hasHeroRankSprite(scene, rank.level, 'wizard')) {
+      const spr = scene.add.image(centerX - 60, centerY + 12, heroRankTextureKey(rank.level, 'wizard')).setAlpha(0);
+      const scale = Math.min(320 / Math.max(1, spr.width), 340 / Math.max(1, spr.height));
+      spr.setScale(scale * 0.8);
+      children.push(spr);
+      scene.tweens.add({
+        targets: spr,
+        x: centerX,
+        alpha: 1,
+        scale,
+        duration: 620,
+        ease: 'Back.Out',
+      });
+    }
+
+    // Arcane burst shockwave
+    scene.tweens.add({
+      targets: shockwave,
+      alpha: 0.85,
+      scale: 4.8,
+      delay: 320,
+      duration: 520,
+      ease: 'Quad.Out',
+      onComplete: () => {
+        if (shockwave.active) shockwave.setAlpha(0);
+      },
+    });
+    scene.tweens.add({
+      targets: runeRing,
+      angle: 360,
+      duration: 6800,
+      repeat: -1,
+    });
+    scene.tweens.add({
+      targets: auraCore,
+      scale: 1.12,
+      duration: 950,
+      yoyo: true,
+      repeat: -1,
+    });
+
+    const eyebrow = scene.add
+      .text(width / 2 + 30, height / 2 - 96, 'ARCANE GUARDIAN INTRO', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: rank.color,
+        letterSpacing: 3,
+      })
+      .setAlpha(0);
+    const heading = scene.add
+      .text(width / 2 + 30, height / 2 - 64, 'THE WIZARD HERO', {
+        fontFamily: FONT,
+        fontSize: '46px',
+        fontStyle: 'bold',
+        color: '#f5f3ff',
+      })
+      .setAlpha(0);
+    const sub = scene.add
+      .text(
+        width / 2 + 30,
+        height / 2 - 2,
+        `${rank.label.toUpperCase()} · ${rank.title}\nUnleashes devastating arcane magic bursts across all 5 lanes — ascend from E-Rank to Monarch!`,
+        {
+          fontFamily: FONT,
+          fontSize: '16px',
+          color: '#ddd6fe',
+          lineSpacing: 8,
+          wordWrap: { width: 520 },
+        },
+      )
+      .setAlpha(0);
+    const skipHint = scene.add
+      .text(width - 28, height - 34, 'CLICK OR PRESS ESC TO SKIP  ▶', {
+        fontFamily: FONT,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fcd34d',
+      })
+      .setOrigin(1, 0.5);
+
+    children.push(eyebrow, heading, sub, skipHint);
+    root.add(children);
+
+    scene.tweens.add({ targets: [eyebrow, heading], alpha: 1, delay: 200, duration: 420, ease: 'Quad.Out' });
+    scene.tweens.add({ targets: sub, alpha: 1, delay: 460, duration: 420, ease: 'Quad.Out' });
+
+    let closed = false;
+    const finish = (): void => {
+      if (closed) return;
+      closed = true;
+      autoTimer.remove(false);
+      scene.input.keyboard?.off('keydown-ESC', finish);
+      scene.input.keyboard?.off('keydown-SPACE', finish);
+      scene.input.keyboard?.off('keydown-ENTER', finish);
+      if (root.active) {
+        scene.tweens.add({
+          targets: root,
+          alpha: 0,
+          duration: 240,
+          onComplete: () => {
+            if (root.active) root.destroy(true);
+            doneCb();
+          },
+        });
+      } else {
+        doneCb();
+      }
+    };
+
+    const autoTimer = scene.time.delayedCall(4400, finish);
     bg.on('pointerdown', finish);
     scene.input.keyboard?.on('keydown-ESC', finish);
     scene.input.keyboard?.on('keydown-SPACE', finish);

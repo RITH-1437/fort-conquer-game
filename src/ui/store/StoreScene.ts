@@ -21,6 +21,7 @@ import {
   showNotEnoughCoinsPopup,
   showStorageFullPopup,
   showSuccessPopupCard,
+  showWizardHeroIntro,
 } from '@rendering/vfx/index.ts';
 import {
   activeHeroKindOf,
@@ -311,21 +312,23 @@ export class StoreScene extends Phaser.Scene {
 
     this.text(rx + 20, 172, isWiz ? 'TOWER DEFENDER WIZARD' : 'TOWER DEFENDER HERO ARCHER', C.gold, 15, true);
 
-    // Top-right action pill: ▶ INTRO on Archer, or EQUIP toggle when unlocked
-    if (!isWiz) {
-      this.button(
-        rx + rw - 64,
-        180,
-        96,
-        28,
-        '▶ INTRO',
-        0x0c4a6e,
-        () => {
-          showArcherHeroIntro(this, this.profile.heroLevel);
-        },
-        this.dynamic,
-      );
-    }
+    // Top-right action pill: ▶ INTRO on both Archer and Wizard tabs!
+    this.button(
+      rx + rw - 64,
+      180,
+      96,
+      28,
+      '▶ INTRO',
+      isWiz ? 0x581c87 : 0x0c4a6e,
+      () => {
+        if (isWiz) {
+          showWizardHeroIntro(this, this.wizardPreviewLevel);
+        } else {
+          showArcherHeroIntro(this, this.heroPreviewLevel);
+        }
+      },
+      this.dynamic,
+    );
 
     if (currentRank) {
       this.text(
@@ -432,12 +435,16 @@ export class StoreScene extends Phaser.Scene {
               ? `Wizard Hero recruited & equipped (${r.label})!`
               : `Wizard ascended to ${r.label} (${r.title})!`;
             this.refresh();
-            showSuccessPopupCard(
-              this,
-              wasLocked ? 'WIZARD RECRUITED!' : `WIZARD ASCENDED · ${r.badge}`,
-              `${r.label} — ${r.title}`,
-              `Spell Damage ${r.damage} · Cast ${shotsPerSec(r.intervalMs)} · Range ${rangePct(r.range)}`,
-            );
+            if (wasLocked) {
+              showWizardHeroIntro(this, this.profile.wizardLevel);
+            } else {
+              showSuccessPopupCard(
+                this,
+                `WIZARD ASCENDED · ${r.badge}`,
+                `${r.label} — ${r.title}`,
+                `Spell Damage ${r.damage} · Cast ${shotsPerSec(r.intervalMs)} · Range ${rangePct(r.range)}`,
+              );
+            }
           } else {
             this.profile = buyHeroUpgrade(this.profile);
             this.heroPreviewLevel = this.profile.heroLevel;
