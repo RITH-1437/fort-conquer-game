@@ -20,6 +20,7 @@ import {
   previewFusion,
   recipeKey,
 } from '../src/data/fusion/matcher.ts';
+import { groupMonstersByStrengthLevel } from '../src/data/monsters/strength.ts';
 import {
   inheritsBody,
   inheritsCadence,
@@ -29,9 +30,16 @@ import {
 import { LAYERS } from '../src/data/traits.ts';
 import {
   GENERATOR_UPGRADE_COSTS,
+  MAX_STORAGE_LEVEL,
+  STORAGE_CAPACITY_BY_LEVEL,
+  STORAGE_UPGRADE_COSTS,
   STORE_BY_TYPE,
   STORE_ITEMS,
   STORE_TABS,
+  sellPriceForBase,
+  sellPriceForHybrid,
+  sellPriceForUpgraded,
+  storageCapacityFor,
   storePriceFor,
 } from '../src/data/store/store.ts';
 import type { MonsterDef } from '../src/core/types.ts';
@@ -110,24 +118,47 @@ for (const r of FUSION_RECIPES) {
   check(`recipe ${r.id} has 3 inputs`, r.ingredients.length === 3);
 }
 
-// 5. Order independence: every permutation matches the same recipe.
-const permutations = <T>(xs: readonly T[]): T[][] =>
-  xs.length <= 1
-    ? [[...xs]]
-    : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p]));
+// 5. Slot order is significant: Head / Body / Limbs are exact ordered slots.
+{
+  const dogLionTiger = matchRecipe(FUSION_RECIPES, ['dog', 'lion', 'tiger']);
+  const lionDogTiger = matchRecipe(FUSION_RECIPES, ['lion', 'dog', 'tiger']);
+  check('ordered fusion differentiates Dog+Lion+Tiger', dogLionTiger?.result !== lionDogTiger?.result);
+  check('Tiger+Lion+Dog maps to Apex Chimera', matchRecipe(FUSION_RECIPES, ['tiger', 'lion', 'dog'])?.result === 'apexChimera');
+  check('Dragon+Falcon+Angel maps to Seraphic Dragon', matchRecipe(FUSION_RECIPES, ['dragon', 'falcon', 'angel'])?.result === 'seraphicDragon');
 
-for (const r of FUSION_RECIPES) {
-  const perms = permutations(r.ingredients);
-  const matched = perms.filter((p) => matchRecipe(FUSION_RECIPES, p as [string, string, string]) === r);
-  check(`recipe ${r.id} matches in all 6 orders`, matched.length === perms.length, `${matched.length}/${perms.length}`);
+  const walkerOrders: readonly [string, string, string][] = [
+    ['dog', 'lion', 'tiger'],
+    ['lion', 'dog', 'tiger'],
+    ['lion', 'tiger', 'dog'],
+    ['dog', 'tiger', 'lion'],
+    ['tiger', 'dog', 'lion'],
+    ['tiger', 'lion', 'dog'],
+  ];
+  check(
+    'all 6 Dog/Lion/Tiger ordered combinations resolve',
+    walkerOrders.every((ids) => matchRecipe(FUSION_RECIPES, ids as [string, string, string]) !== null),
+  );
+
+  const flierOrders: readonly [string, string, string][] = [
+    ['dragon', 'falcon', 'angel'],
+    ['falcon', 'dragon', 'angel'],
+    ['angel', 'dragon', 'falcon'],
+    ['dragon', 'angel', 'falcon'],
+    ['falcon', 'angel', 'dragon'],
+    ['angel', 'falcon', 'dragon'],
+  ];
+  check(
+    'all 6 Dragon/Falcon/Angel ordered combinations resolve',
+    flierOrders.every((ids) => matchRecipe(FUSION_RECIPES, ids as [string, string, string]) !== null),
+  );
 }
 
-// 6. No two recipes share the same multiset.
+// 6. No two recipes share the same ordered slot key.
 {
   const keys = new Map<string, string>();
   for (const r of FUSION_RECIPES) {
     const key = recipeKey(r.ingredients);
-    check(`recipe ${r.id} multiset unique`, !keys.has(key), key);
+    check(`recipe ${r.id} ordered key unique`, !keys.has(key), key);
     keys.set(key, r.id);
   }
 }
@@ -165,10 +196,10 @@ for (const h of HYBRID_MONSTERS) {
 
 // 10. Documented recipes must exist by name.
 {
-  const apex = matchRecipe(FUSION_RECIPES, ['dog', 'tiger', 'lion']);
-  check('Tiger + Lion + Dog → Apex Chimera (any order)', apex?.result === 'apexChimera');
-  const seraphic = matchRecipe(FUSION_RECIPES, ['angel', 'dragon', 'falcon']);
-  check('Dragon + Falcon + Angel → Seraphic Dragon (any order)', seraphic?.result === 'seraphicDragon');
+  const apex = matchRecipe(FUSION_RECIPES, ['tiger', 'lion', 'dog']);
+  check('Tiger + Lion + Dog → Apex Chimera', apex?.result === 'apexChimera');
+  const seraphic = matchRecipe(FUSION_RECIPES, ['dragon', 'falcon', 'angel']);
+  check('Dragon + Falcon + Angel → Seraphic Dragon', seraphic?.result === 'seraphicDragon');
 }
 
 // 11. Lab preview reports consumed inputs and rejects bad combos.
@@ -176,8 +207,13 @@ for (const h of HYBRID_MONSTERS) {
   const ok = previewFusion(FUSION_RECIPES, ['lion', 'dog', 'tiger']);
   check('preview consumes exactly the 3 inputs', ok.consumed.length === 3, ok.consumed.join(','));
   check('preview exposes all 3 anatomy parts', ok.anatomy !== null);
-  const repeat = previewFusion(FUSION_RECIPES, ['dog', 'tiger', 'tiger']);
-  check('preview accepts repeated beasts (Tiger + Tiger + Dog → Iron Gale)', repeat.recipe?.result === 'ironGale' && repeat.consumed.length === 3);
+  const repeat = previewFusion(FUSION_RECIPES, ['tiger', 'tiger', 'dog']);
+  check('preview accepts ordered repeated beasts', repeat.recipe?.result === 'ironGale' && repeat.consumed.length === 3);
+  const savage = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'tiger']);
+  check('Dog + Dog + Tiger repeat fusion succeeds', savage.recipe?.result === 'savageHound');
+  check('Dog + Dog + Tiger consumes exactly 2 Dogs and 1 Tiger',
+    savage.consumed.filter((id) => id === 'dog').length === 2 &&
+    savage.consumed.filter((id) => id === 'tiger').length === 1);
   const dupNone = previewFusion(FUSION_RECIPES, ['dog', 'dog', 'horse']);
   check('preview reports no-recipe for an unknown repeat combo', dupNone.reason === 'no-recipe');
   const none = previewFusion(FUSION_RECIPES, ['angel', 'dragon', 'lion']);
@@ -219,6 +255,18 @@ for (const h of HYBRID_MONSTERS) {
   const priciest = Math.max(...ALL_MONSTERS.map((m) => m.cost));
   check('cheapest unit is affordable early', cheapest <= 4, `cheapest ${cheapest}`);
   check('every unit affordable under the 99 point cap', priciest <= 99, `priciest ${priciest}`);
+}
+
+// Strength tiers: all three cost bands are populated and balanced.
+{
+  const tiers = groupMonstersByStrengthLevel(ALL_MONSTERS);
+  check('strength Level 1 Weak band is populated', tiers[1].length > 0);
+  check('strength Level 2 Medium band is populated', tiers[2].length > 0);
+  check('strength Level 3 Strong band is populated', tiers[3].length > 0);
+  for (const m of ALL_MONSTERS) {
+    const level = m.cost >= 8 ? 3 : m.cost >= 5 ? 2 : 1;
+    check(`${m.id} strength tier matches cost band`, tiers[level].some((tierMonster) => tierMonster.id === m.id));
+  }
 }
 
 // Store economy: grouping, pricing and generator upgrades (Task 04).
@@ -265,6 +313,34 @@ for (const h of HYBRID_MONSTERS) {
     genLevels.every((lv, i) => i === 0 || GENERATOR_UPGRADE_COSTS[lv] > GENERATOR_UPGRADE_COSTS[genLevels[i - 1]!]),
     genLevels.map((lv) => GENERATOR_UPGRADE_COSTS[lv]).join(' -> '),
   );
+
+  check('base sell-back is 50%-70% of store price',
+    BASE_MONSTERS.every((m) => {
+      const price = sellPriceForBase(m.id);
+      return price >= storePriceFor(m.id) * 0.5 && price <= storePriceFor(m.id) * 0.7;
+    }));
+  check('upgraded sell-back is 120% of store price',
+    BASE_MONSTERS.every((m) => sellPriceForUpgraded(m.id) === Math.round(storePriceFor(m.id) * 1.2)));
+  for (const recipe of FUSION_RECIPES) {
+    const ingredientSum = recipe.ingredients.reduce((sum, id) => sum + storePriceFor(id), 0);
+    check(`hybrid ${recipe.result} sell-back adds 20%`,
+      sellPriceForHybrid(recipe) === Math.round(ingredientSum * 1.2));
+  }
+
+  check('storage starts at 3 beasts', STORAGE_CAPACITY_BY_LEVEL[1] === 3);
+  check('maximum storage level is 10', MAX_STORAGE_LEVEL === 10);
+  for (let level = 1; level <= MAX_STORAGE_LEVEL; level++) {
+    check(`storage level ${level} has a capacity`, storageCapacityFor(level) > 0);
+  }
+  check('storage capacities strictly increase',
+    Array.from({ length: MAX_STORAGE_LEVEL - 1 }, (_, i) => i + 1)
+      .every((level) => storageCapacityFor(level + 1) > storageCapacityFor(level)));
+  for (let level = 2; level <= MAX_STORAGE_LEVEL; level++) {
+    check(`storage upgrade to L${level} is priced`, STORAGE_UPGRADE_COSTS[level]! > 0);
+  }
+  check('storage upgrade costs strictly increase',
+    Array.from({ length: MAX_STORAGE_LEVEL - 2 }, (_, i) => i + 2)
+      .every((level) => STORAGE_UPGRADE_COSTS[level + 1]! > STORAGE_UPGRADE_COSTS[level]!));
 }
 
 const summarize = (m: MonsterDef): string =>

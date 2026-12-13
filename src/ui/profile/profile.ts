@@ -404,9 +404,10 @@ export const resolveLabFusion = (
     };
   }
 
-  // Case 2: Exact cross-species recipe match (evolved ★2/★3 beasts count as their base species)
-  const key = canonicalTriple(baseTriple);
-  const exact = recipes.find((r) => canonicalTriple(r.ingredients) === key) ?? null;
+  // Case 2: Exact ordered cross-species recipe match (evolved ★2/★3 beasts count as their base species).
+  // Slots are Head / Body / Limbs, so the ingredients are never sorted.
+  const key = baseTriple.join('+');
+  const exact = recipes.find((r) => r.ingredients.join('+') === key) ?? null;
   // A maxed signature hybrid must not lock its triple: fall through to the
   // universal matcher so the same 3 cards can still forge another (unmaxed)
   // same-type hybrid, or upgrade a hybrid used as an ingredient.

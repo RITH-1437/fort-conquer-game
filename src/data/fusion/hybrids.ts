@@ -353,6 +353,141 @@ export const nightStinger = makeHybrid({
   element: 'wind',
 });
 
+export const sunhoundPact = makeHybrid({
+  id: 'sunhoundPact',
+  name: 'Sunhound Pact',
+  type: 'Hybrid',
+  role: 'Pack Guardian',
+  movement: 'walk',
+  durability: 45,
+  speed: 0.1,
+  attack: { damage: 8, range: 0.03, intervalMs: 800, targets: ['ground'] },
+  breachDamage: 28,
+  element: 'physical',
+});
+
+export const lionHoundCharger = makeHybrid({
+  id: 'lionHoundCharger',
+  name: 'Lion Hound Charger',
+  type: 'Hybrid',
+  role: 'Fire Vanguard',
+  movement: 'walk',
+  durability: 20,
+  speed: 0.1,
+  attack: { damage: 8, range: 0.03, intervalMs: 800, targets: ['ground'] },
+  breachDamage: 30,
+  element: 'fire',
+  skill: { id: 'apexRoar', name: 'Apex Roar', description: 'Inherited from the Sunmane Lion.', element: 'fire' },
+});
+
+export const stripedSunmaw = makeHybrid({
+  id: 'stripedSunmaw',
+  name: 'Striped Sunmaw',
+  type: 'Hybrid',
+  role: 'Flame Duelist',
+  movement: 'walk',
+  durability: 20,
+  speed: 0.1,
+  attack: { damage: 8, range: 0.03, intervalMs: 800, targets: ['ground'] },
+  breachDamage: 30,
+  element: 'physical',
+});
+
+export const dawnProwler = makeHybrid({
+  id: 'dawnProwler',
+  name: 'Dawn Prowler',
+  type: 'Hybrid',
+  role: 'Dawn Vanguard',
+  movement: 'walk',
+  durability: 50,
+  speed: 0.1,
+  attack: { damage: 8, range: 0.03, intervalMs: 800, targets: ['ground'] },
+  breachDamage: 25,
+  element: 'physical',
+});
+
+export const bloodmaneWalker = makeHybrid({
+  id: 'bloodmaneWalker',
+  name: 'Bloodmane Walker',
+  type: 'Hybrid',
+  role: 'Apex Guardian',
+  movement: 'walk',
+  durability: 50,
+  speed: 0.08,
+  attack: { damage: 3, range: 0.03, intervalMs: 1000, targets: ['ground'] },
+  breachDamage: 30,
+  element: 'fire',
+  skill: { id: 'apexRoar', name: 'Apex Roar', description: 'Inherited from the Sunmane Lion.', element: 'fire' },
+});
+
+export const falconDragonAngel = makeHybrid({
+  id: 'falconDragonAngel',
+  name: 'Falcon Dragon Angel',
+  type: 'Hybrid',
+  role: 'Gale Skydrake',
+  movement: 'fly',
+  durability: 60,
+  speed: 0.1,
+  attack: { damage: 5, range: 0.07, intervalMs: 800, targets: ['air', 'ground'] },
+  breachDamage: 40,
+  element: 'wind',
+});
+
+export const angelDragonFalcon = makeHybrid({
+  id: 'angelDragonFalcon',
+  name: 'Angel Dragon Falcon',
+  type: 'Hybrid',
+  role: 'Radiant Sovereign',
+  movement: 'fly',
+  durability: 60,
+  speed: 0.12,
+  attack: { damage: 5, range: 0.08, intervalMs: 700, targets: ['air', 'ground'] },
+  breachDamage: 40,
+  element: 'radiant',
+  skill: { id: 'galeAegis', name: 'Gale Aegis', description: 'Inherited from the Dawn Angel.', element: 'radiant' },
+});
+
+export const dragonAngelFalcon = makeHybrid({
+  id: 'dragonAngelFalcon',
+  name: 'Dragon Angel Falcon',
+  type: 'Hybrid',
+  role: 'Cinder Warden',
+  movement: 'fly',
+  durability: 35,
+  speed: 0.12,
+  attack: { damage: 5, range: 0.08, intervalMs: 700, targets: ['air', 'ground'] },
+  breachDamage: 20,
+  element: 'fire',
+  skill: { id: 'seraphicBreath', name: 'Seraphic Breath', description: 'Inherited from the Cinder Dragon.', element: 'fire' },
+});
+
+export const falconAngelDragon = makeHybrid({
+  id: 'falconAngelDragon',
+  name: 'Falcon Angel Dragon',
+  type: 'Hybrid',
+  role: 'Dawn Interceptor',
+  movement: 'fly',
+  durability: 35,
+  speed: 0.12,
+  attack: { damage: 10, range: 0.1, intervalMs: 700, targets: ['air', 'ground'] },
+  breachDamage: 40,
+  element: 'wind',
+});
+
+export const angelFalconDragon = makeHybrid({
+  id: 'angelFalconDragon',
+  name: 'Angel Falcon Dragon',
+  type: 'Hybrid',
+  role: 'Radiant Interceptor',
+  movement: 'fly',
+  durability: 30,
+  speed: 0.12,
+  attack: { damage: 10, range: 0.1, intervalMs: 700, targets: ['air', 'ground'] },
+  breachDamage: 40,
+  element: 'radiant',
+  skill: { id: 'galeAegis', name: 'Gale Aegis', description: 'Inherited from the Dawn Angel.', element: 'radiant' },
+});
+
 export const HYBRID_MONSTERS: readonly MonsterDef[] = [
   fangBoar,
   emberHound,
@@ -374,4 +509,14 @@ export const HYBRID_MONSTERS: readonly MonsterDef[] = [
   ironshellGriffin,
   nightSeer,
   dawnSentinel,
+  sunhoundPact,
+  lionHoundCharger,
+  stripedSunmaw,
+  dawnProwler,
+  bloodmaneWalker,
+  falconDragonAngel,
+  angelDragonFalcon,
+  dragonAngelFalcon,
+  falconAngelDragon,
+  angelFalconDragon,
 ];

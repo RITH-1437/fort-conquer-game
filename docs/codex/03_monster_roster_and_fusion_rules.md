@@ -14,7 +14,7 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
 - **Baseline costs:** Dog 2, Tiger 5, Lion 6 — reproduced from their own statlines by the cost curve.
 - **Cost curve:** `src/data/fusion/cost.ts` derives summon cost from strength (durability, damage throughput, mobility) plus skill weight. Costs are never hand-written independently of the statline.
 - **Cooldown scaling:** `summonCooldownMs >= cost * 400`, so low-cost cards cannot be spammed (`docs/combat.md` §1).
-- **3-monster fusion:** order-independent multiset matching over `FusionRecipe.ingredients`.
+- **3-monster fusion:** ordered slot matching over `FusionRecipe.ingredients` (Head / Body / Limbs).
   - **Head** — skill & magic: the hybrid's `skill` and `element`.
   - **Body** — durability & frame: the hybrid's `movement` and durability floor.
   - **Hand & Foot (limbs)** — combat style & cadence: damage, range, `intervalMs` and speed.
@@ -30,7 +30,7 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
 | `src/data/monsters/catalog.ts` | Full `MonsterCatalog`, `requireMonster`, `ENEMY_POOL` |
 | `src/data/fusion/hybrids.ts` | Lab result monsters, cost derived via `makeHybrid` |
 | `src/data/fusion/recipes.ts` | Fusion recipes and anatomy assignment |
-| `src/data/fusion/matcher.ts` | Order-independent matching, `previewFusion` for the Lab UI |
+| `src/data/fusion/matcher.ts` | Ordered slot matching, `previewFusion` for the Lab UI |
 | `src/data/fusion/anatomy.ts` | Head / Body / Limbs trait extraction and inheritance predicates |
 | `src/data/fusion/cost.ts` | Single cost curve + documented anchors |
 | `src/data/traits.ts` | `walk` / `fly` → layer helpers |
@@ -39,9 +39,9 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
 ## Acceptance Criteria
 
 - [x] `npm run typecheck` passes.
-- [x] `npm run check:data` passes: cost anchors (Dog 2, Tiger 5, Lion 6), every base cost matching its statline, recipe references resolving, all 6 permutations matching, no duplicate multisets, Head/Body/Limbs inheritance proven, hybrid costs derived, no dead-end fusions, enemy pool coverage.
-- [x] Tiger + Lion + Dog matches in any slot order and yields Apex Chimera.
-- [x] Dragon + Falcon + Angel matches in any slot order and yields Seraphic Dragon.
+- [x] `npm run check:data` passes: cost anchors (Dog 2, Tiger 5, Lion 6), every base cost matching its statline, recipe references resolving, unique ordered keys, Head/Body/Limbs inheritance proven, hybrid costs derived, no dead-end fusions, enemy pool coverage.
+- [x] Tiger + Lion + Dog uses Tiger/Head + Lion/Body + Dog/Limbs and yields Apex Chimera.
+- [x] Dragon + Falcon + Angel uses Dragon/Head + Falcon/Body + Angel/Limbs and yields Seraphic Dragon.
 - [x] `previewFusion` reports the anatomy breakdown and the three consumed inputs for the Lab UI.
 - [x] Balance pass against `DEFAULT_BATTLE_CONFIG`: cheapest unit (2) is affordable from the 4 starting points, the priciest unit (24) sits under the 99-point cap, and every `summonCooldownMs` scales with cost, proven by `npm run check:data`.
 
@@ -56,6 +56,10 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
   - Early game (AGY's request below, now done): `fangBoar` (dog+dog+boar), `emberHound` (dog+dog+fox), `savageHound` (dog+dog+tiger), `nightStinger` (bat+bat+wasp).
   - Mid/late: `moonfangAlpha` (wolf+wolf+fox), `starlightStallion` (unicorn+horse+horse), `blazeWarlord` (lion+fox+boar), `riverBehemoth` (hippo+hippo+boar), `ironshellGriffin` (beetle+beetle+griffin), `nightSeer` (owl+owl+bat), `dawnSentinel` (angel+owl+falcon).
   - `scripts/fusion-check.ts`: the "unknown repeat combo" probe moved from dog+dog+tiger (now a recipe) to dog+dog+horse.
+- **Codex ordered-fusion pass:** `recipeKey()` now uses exact ordered slots (Head / Body / Limbs), and `previewFusion()` supports repeated and unknown-ingredient lookups. Added ordered hybrids:
+  - Walker: `sunhoundPact`, `lionHoundCharger`, `stripedSunmaw`, `dawnProwler`, `bloodmaneWalker`, plus the existing `apexChimera`.
+  - Flyer: `falconDragonAngel`, `angelDragonFalcon`, `dragonAngelFalcon`, `falconAngelDragon`, `angelFalconDragon`, plus the existing `seraphicDragon`.
+- `src/data/monsters/strength.ts` derives Level 1 / 2 / 3 strength bands from cost (`<=4`, `5..7`, `>=8`) and `scripts/fusion-check.ts` proves all bands are populated.
 
 ## Requests
 
