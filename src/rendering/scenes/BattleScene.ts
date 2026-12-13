@@ -126,6 +126,7 @@ export class BattleScene extends Phaser.Scene {
   private skillBar: SkillBar | null = null;
   private runProfile = loadProfile();
   private activeFusionReveal: FusionRevealHandle | null = null;
+  private bossIntroRemainingMs = 0;
 
   private readonly unitViews = new Map<number, UnitView>();
   private forts!: Record<Side, FortView>;
@@ -150,6 +151,7 @@ export class BattleScene extends Phaser.Scene {
     this.activeFusionReveal = null;
     this.battleUi = null;
     this.skillBar = null;
+    this.bossIntroRemainingMs = 0;
     this.runProfile = loadProfile();
     this.unitViews.clear();
 
@@ -320,6 +322,14 @@ export class BattleScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const clampedDelta = Math.min(delta, 100);
+    if (this.bossIntroRemainingMs > 0) {
+      this.bossIntroRemainingMs = Math.max(0, this.bossIntroRemainingMs - clampedDelta);
+      this.syncUnits(clampedDelta);
+      this.battleUi?.sync();
+      this.skillBar?.sync();
+      return;
+    }
+
     const events = this.session.advance(clampedDelta);
 
     for (const event of events) {
@@ -606,6 +616,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'bossIncoming': {
+        this.bossIntroRemainingMs = 2000;
         const def = this.catalog[event.monsterId];
         const bossName = def?.name ?? event.monsterId;
         const subtitle =
@@ -618,8 +629,9 @@ export class BattleScene extends Phaser.Scene {
           this.getLaneBounds(),
           event.stage,
           event.tier,
+          bossName,
         );
-        this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2800);
+        this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2000);
         break;
       }
       case 'wavesCleared': {

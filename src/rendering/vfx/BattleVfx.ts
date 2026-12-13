@@ -695,12 +695,82 @@ export class BattleVfx {
     bounds: BattlefieldBounds,
     stage: number,
     tier: number,
+    bossName = 'Final Boss',
   ): void {
     const centerX = (bounds.leftX + bounds.rightX) / 2;
     const spanW = bounds.rightX - bounds.leftX;
     const isMilestone = stage % 5 === 0 && tier > 0;
     const beamColor = isMilestone ? 0xf43f5e : 0xf59e0b;
     const strokeColor = isMilestone ? 0xfde047 : 0xfca5a5;
+
+    // Full-screen 2-second boss-intro alert: warning scanlines, a pulsing crown,
+    // and a named boss panel centered over the battlefield.
+    const alertBackdrop = this.scene.add
+      .rectangle(centerX, laneCenterY, spanW, laneHeight + 220, 0x18050b, 0.28)
+      .setStrokeStyle(3, beamColor, 0.72)
+      .setDepth(301);
+    this.scene.tweens.add({
+      targets: alertBackdrop,
+      alpha: 0,
+      duration: 2000,
+      ease: 'Cubic.easeIn',
+      onComplete: () => alertBackdrop.destroy(),
+    });
+
+    const alertRing = this.scene.add
+      .circle(centerX, laneCenterY, 58, beamColor, 0.12)
+      .setStrokeStyle(5, strokeColor, 0.95)
+      .setDepth(302);
+    const ringCore = this.scene.add
+      .circle(centerX, laneCenterY, 34, 0x020617, 0.82)
+      .setStrokeStyle(2, 0xfef3c7, 0.9)
+      .setDepth(303);
+    const crown = this.scene.add
+      .text(centerX, laneCenterY - 16, '☠', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '34px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        stroke: '#020617',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setDepth(304);
+    const nameLabel = this.scene.add
+      .text(centerX, laneCenterY + 46, bossName.toUpperCase(), {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#fef3c7',
+        stroke: '#450a0a',
+        strokeThickness: 5,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(304);
+
+    this.scene.tweens.add({
+      targets: [alertRing, ringCore],
+      scale: 1.24,
+      alpha: 0.38,
+      duration: 420,
+      yoyo: true,
+      repeat: 2,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        alertRing.destroy();
+        ringCore.destroy();
+        crown.destroy();
+        nameLabel.destroy();
+      },
+    });
+    this.scene.tweens.add({
+      targets: [crown, nameLabel],
+      alpha: 0,
+      delay: 1550,
+      duration: 350,
+      ease: 'Quad.easeOut',
+    });
 
     const beam = this.scene.add
       .rectangle(centerX, laneCenterY, spanW, laneHeight - 6, beamColor, isMilestone ? 0.28 : 0.2)
