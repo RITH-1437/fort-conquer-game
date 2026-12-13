@@ -19,7 +19,17 @@ export default defineConfig({
   },
   build: {
     target: 'es2023',
-    sourcemap: true,
+    sourcemap: false,
     chunkSizeWarningLimit: 1500,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'phaser', test: /node_modules[\\/]phaser/ },
+            { name: 'supabase', test: /node_modules[\\/]@supabase/ },
+          ],
+        },
+      },
+    },
   },
 });

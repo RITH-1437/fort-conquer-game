@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#11151c" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -115,6 +115,32 @@
         touch-action: none;
         outline: none;
       }
+      #fc-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: radial-gradient(circle at 50% 40%, #1a2436 0%, #0b1018 72%);
+        color: #e8eef5;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+        pointer-events: none;
+      }
+      #fc-boot-splash h1 {
+        margin: 0;
+        font-size: clamp(32px, 6vw, 64px);
+        letter-spacing: 0.06em;
+        color: #f8fafc;
+      }
+      #fc-boot-splash p {
+        margin: 0;
+        font-size: 16px;
+        color: #7dd3fc;
+      }
 
       /* Crawlable fallback copy: visually hidden without affecting the Phaser layout. */
       .seo-summary {
@@ -152,7 +178,7 @@
         height: 120px;
         animation: fc-rotate-hint 2.4s ease-in-out infinite;
       }
-      #rotate-overlay h1 {
+      #rotate-overlay h2 {
         margin: 0;
         font-size: 24px;
         letter-spacing: 0.04em;
@@ -203,14 +229,19 @@
         your generator and fort, and fight through 100 stages across 10 worlds.
       </p>
     </main>
-    <div id="game"></div>
+    <main id="game" aria-label="Fort Conquer game">
+      <div id="fc-boot-splash" aria-live="polite">
+        <h1>FORT CONQUER</h1>
+        <p>Defend five lanes. Forge beasts. Break the enemy fort.</p>
+      </div>
+    </main>
     <div id="rotate-overlay" role="alert" aria-live="assertive">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <rect x="38" y="14" width="44" height="92" rx="8" fill="#1b2230" stroke="#ffd36b" stroke-width="4" />
         <rect x="45" y="26" width="30" height="64" rx="2" fill="#2b3a52" />
         <circle cx="60" cy="98" r="3" fill="#ffd36b" />
       </svg>
-      <h1>Rotate your device</h1>
+      <h2>Rotate your device</h2>
       <p>Fort Conquer plays in landscape. Turn your phone or tablet sideways to continue.</p>
     </div>
     <script type="module" src="/src/main.ts"></script>
