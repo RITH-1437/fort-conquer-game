@@ -377,6 +377,67 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     displayHeight: 58,
     offsetY: -6,
   },
+  // Ordered walk & fly permutation hybrids (Codex 52-monster roster)
+  sunhoundPact: {
+    kind: 'image',
+    path: '/assets/monsters/sunhound-pact.png',
+    displayHeight: 60,
+    offsetY: -10,
+  },
+  lionHoundCharger: {
+    kind: 'image',
+    path: '/assets/monsters/lion-hound-charger.png',
+    displayHeight: 62,
+    offsetY: -11,
+  },
+  stripedSunmaw: {
+    kind: 'image',
+    path: '/assets/monsters/striped-sunmaw.png',
+    displayHeight: 60,
+    offsetY: -10,
+  },
+  dawnProwler: {
+    kind: 'image',
+    path: '/assets/monsters/dawn-prowler.png',
+    displayHeight: 62,
+    offsetY: -11,
+  },
+  bloodmaneWalker: {
+    kind: 'image',
+    path: '/assets/monsters/bloodmane-walker.png',
+    displayHeight: 68,
+    offsetY: -14,
+  },
+  falconDragonAngel: {
+    kind: 'image',
+    path: '/assets/monsters/falcon-dragon-angel.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  angelDragonFalcon: {
+    kind: 'image',
+    path: '/assets/monsters/angel-dragon-falcon.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  dragonAngelFalcon: {
+    kind: 'image',
+    path: '/assets/monsters/dragon-angel-falcon.png',
+    displayHeight: 74,
+    offsetY: -6,
+  },
+  falconAngelDragon: {
+    kind: 'image',
+    path: '/assets/monsters/falcon-angel-dragon.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  angelFalconDragon: {
+    kind: 'image',
+    path: '/assets/monsters/angel-falcon-dragon.png',
+    displayHeight: 74,
+    offsetY: -6,
+  },
 };
 
 /** Preloads every configured custom monster image/spritesheet in `scene.preload()`. */
