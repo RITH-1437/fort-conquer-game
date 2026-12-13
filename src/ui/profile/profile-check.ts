@@ -46,7 +46,7 @@ ok('buy without coins changes nothing', P.buyBeast(broke, 'boar') === broke);
 const lost = P.recordBattle(s1Room, 2, false);
 ok('defeat: +4 coins, +1 cheapest beast, no progress', lost.stagesCleared === 1 && lost.coins === s1Room.coins + 4 && P.ownedCount(lost, 'dog') === 4);
 
-// Generator upgrades bought with coins across all 10 levels (1 -> 5/s).
+// Generator upgrades bought with coins across all 10 levels (1 -> 10/s).
 let g = { ...fresh, coins: 5000 };
 ok('generator Lv1 starts at 1 pt/s', P.generatorRateOf(g) === 1);
 ok('generator Lv1 → Lv2 costs coins', P.generatorPrice(g) === P.GENERATOR_COIN_PRICES[2]);
@@ -56,11 +56,11 @@ for (let i = 0; i < 12; i++) {
   if (ratesSeen[ratesSeen.length - 1] !== P.generatorRateOf(g)) ratesSeen.push(P.generatorRateOf(g));
 }
 ok(
-  'generator upgrades across all 10 levels (1 -> 5/s) and caps at Lv10',
+  'generator upgrades across all 10 levels (1 -> 10/s) and caps at Lv10',
   g.generatorLevel === 10 &&
     P.generatorBlock(g) === 'max' &&
     P.buyGenerator(g) === g &&
-    ratesSeen.join(',') === '1,1.2,1.5,2,2.5,3,3.5,4,4.5,5',
+    ratesSeen.join(',') === '1,2,3,4,5,6,7,8,9,10',
   ratesSeen.join(','),
 );
 ok('generator needs coins', P.generatorBlock(fresh) === 'coins');

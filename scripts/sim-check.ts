@@ -59,7 +59,7 @@ const rejections = (events: BattleEvent[]) =>
   check('generator L1 earns 1 point/sec', s.state.economy.points === config.startingPoints + 1, `points=${s.state.economy.points}`);
 }
 
-// 2. Upgrades across all 10 levels (1 → 1.2 → 1.5 → 2 → 2.5 → 3 → 3.5 → 4 → 4.5 → 5), and max level is rejected.
+// 2. Upgrades across all 10 levels (1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10), and max level is rejected.
 {
   const s = createBattleSession({ ...config, startingPoints: 99 }, catalog);
   const rates: number[] = [];
@@ -73,8 +73,8 @@ const rejections = (events: BattleEvent[]) =>
   s.queue({ type: 'upgradeGenerator' });
   const overflow = s.step();
   check(
-    'generator upgrades across levels 2..10 (1.2 -> 5/s)',
-    rates.join(',') === '1.2,1.5,2,2.5,3,3.5,4,4.5,5',
+    'generator upgrades across levels 2..10 (2 -> 10/s)',
+    rates.join(',') === '2,3,4,5,6,7,8,9,10',
     `rates=${rates.join(',')}`,
   );
   check('upgrade past level 10 is rejected', rejections(overflow).includes('generator-max'));
@@ -85,7 +85,7 @@ const rejections = (events: BattleEvent[]) =>
   const s = createBattleSession({ ...config, startingGeneratorLevel: 2 }, catalog);
   check('battle starts at the bought generator level', s.state.economy.generatorLevel === 2);
   for (let i = 0; i < ticksFor(1000); i++) s.step();
-  check('starting Lv2 earns 1.2 points/sec', s.state.economy.points === config.startingPoints + 1.2, `points=${s.state.economy.points}`);
+  check('starting Lv2 earns 2 points/sec', s.state.economy.points === config.startingPoints + 2, `points=${s.state.economy.points}`);
 }
 
 // 3. Summon checks: points and per-card cooldown.
