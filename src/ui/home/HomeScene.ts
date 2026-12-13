@@ -17,17 +17,9 @@ import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene
 import { popUp } from '@rendering/motion/index.ts';
 import { shouldAutoPlayArcherIntro, showArcherHeroIntro, showChangelogCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
-import {
-  createGoogleSignInButton,
-  getCloudState,
-  initCloudSync,
-  showCloudAccountModal,
-  showSaveConflictModal,
-  signInWithGoogle,
-  subscribeCloudState,
-  subscribeProfileApplied,
-  type CloudSyncState,
-  type GoogleSignInButtonHandle,
+import type {
+  CloudSyncState,
+  GoogleSignInButtonHandle,
 } from '@ui/cloud/index.ts';
 import {
   activeHeroKindOf,
@@ -82,6 +74,22 @@ export interface HomeSceneData {
   readonly toast?: string;
 }
 
+type CloudModule = typeof import('@ui/cloud/index.ts');
+let cloudModule: CloudModule | null = null;
+const loadCloudModule = (): Promise<CloudModule> =>
+  cloudModule ? Promise.resolve(cloudModule) : import('@ui/cloud/index.ts').then((module) => {
+    cloudModule = module;
+    return module;
+  });
+const scheduleIdle = (callback: () => void): number => {
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  };
+  return typeof idleWindow.requestIdleCallback === 'function'
+    ? idleWindow.requestIdleCallback(callback, { timeout: 1500 })
+    : window.setTimeout(callback, 300);
+};
+
 export class HomeScene extends Phaser.Scene {
   /** Removes the battle-result watcher started by startBattle (see there). */
   private static detachWatcher: (() => void) | null = null;
@@ -118,7 +126,6 @@ export class HomeScene extends Phaser.Scene {
   create(data?: HomeSceneData): void {
     globalThis.document?.getElementById('fc-boot-splash')?.remove();
     HomeScene.detachWatcher?.();
-    initCloudSync();
     this.profile = loadProfile();
     this.starting = false;
     this.modalOpen = false;
@@ -145,28 +152,31 @@ export class HomeScene extends Phaser.Scene {
       });
     }
 
-    const applyCloudUi = (cloud: CloudSyncState): void => {
-      this.refreshCloudPill(cloud);
-      if (cloud.conflict && !this.modalOpen && !this.starting) {
-        this.openConflictModal(cloud);
-      }
-    };
-    const unsubCloud = subscribeCloudState(applyCloudUi);
-    const unsubApplied = subscribeProfileApplied((source) => {
-      if (this.starting) return;
-      const toast =
-        source === 'cloud'
-          ? 'Google Cloud save loaded!'
-          : 'Local progress saved to Google Cloud!';
-      this.scene.restart({ toast } satisfies HomeSceneData);
-    });
+    let unsubCloud = (): void => {};
+    let unsubApplied = (): void => {};
+    scheduleIdle(() => void loadCloudModule().then((cloud) => {
+      cloud.initCloudSync();
+      const applyCloudUi = (state: CloudSyncState): void => {
+        this.refreshCloudPill(state);
+        if (state.conflict && !this.modalOpen && !this.starting) this.openConflictModal(state);
+      };
+      unsubCloud = cloud.subscribeCloudState(applyCloudUi);
+      unsubApplied = cloud.subscribeProfileApplied((source) => {
+        if (this.starting) return;
+        const toast =
+          source === 'cloud'
+            ? 'Google Cloud save loaded!'
+            : 'Local progress saved to Google Cloud!';
+        this.scene.restart({ toast } satisfies HomeSceneData);
+      });
+      applyCloudUi(cloud.getCloudState());
+    }));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsubCloud();
       unsubApplied();
       window.removeEventListener('pwa-installable', this.onPwaInstallable);
       window.removeEventListener('pwa-installed', this.onPwaInstalled);
     });
-    applyCloudUi(getCloudState());
 
     // PWA install prompt handling.
     this.onPwaInstallable = () => this.updateInstallButton();
@@ -280,7 +290,18 @@ export class HomeScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // Compact right utility pills: Google Cloud Save, ? GUIDE, UPDATES & 📥 INSTALL.
-    this.cloudButton = createGoogleSignInButton(this, width - 384, 36, 206, 36, () => this.handleCloudButtonClick());
+    scheduleIdle(() => void loadCloudModule().then((cloud) => {
+      this.cloudButton = cloud.createGoogleSignInButton(
+        this,
+        width - 384,
+        36,
+        206,
+        36,
+        () => this.handleCloudButtonClick(),
+      );
+      this.cloudButton.update(cloud.getCloudState());
+      this.layoutTopRightPills();
+    }));
     this.guideButton = this.pillButton(width - 210, 36, 112, 34, '? GUIDE', 0x162235, () => this.openGuide());
     this.updatesButton = this.pillButton(width - 82, 36, 112, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
     this.installButton = this.pillButton(width - 76, 36, 108, 34, '📥 INSTALL', 0x0f766e, () => this.promptInstall());
@@ -317,36 +338,42 @@ export class HomeScene extends Phaser.Scene {
 
   private handleCloudButtonClick(): void {
     if (this.starting || this.modalOpen) return;
-    const cloud = getCloudState();
-    if (cloud.conflict) {
-      this.openConflictModal(cloud);
-      return;
-    }
-    if (!cloud.configured || cloud.account) {
-      this.openCloudAccountModal(cloud);
-      return;
-    }
-    void signInWithGoogle();
+    void loadCloudModule().then((cloud) => {
+      const state = cloud.getCloudState();
+      if (state.conflict) {
+        this.openConflictModal(state);
+        return;
+      }
+      if (!state.configured || state.account) {
+        this.openCloudAccountModal(state);
+        return;
+      }
+      void cloud.signInWithGoogle();
+    });
   }
 
   private openCloudAccountModal(cloud: CloudSyncState): void {
     if (this.starting || this.modalOpen) return;
     this.modalOpen = true;
-    showCloudAccountModal(
-      this,
-      cloud,
-      () => {
-        this.modalOpen = false;
-      },
-      (msg) => this.showToast(msg),
-    );
+    void loadCloudModule().then((module) => {
+      module.showCloudAccountModal(
+        this,
+        cloud,
+        () => {
+          this.modalOpen = false;
+        },
+        (msg) => this.showToast(msg),
+      );
+    });
   }
 
   private openConflictModal(cloud: CloudSyncState): void {
     if (this.starting || this.modalOpen || !cloud.conflict) return;
     this.modalOpen = true;
-    showSaveConflictModal(this, cloud.conflict, () => {
-      this.modalOpen = false;
+    void loadCloudModule().then((module) => {
+      module.showSaveConflictModal(this, cloud.conflict!, () => {
+        this.modalOpen = false;
+      });
     });
   }
 
