@@ -119,6 +119,28 @@ export const HERO_RANKS: readonly HeroRankSpec[] = [
 ];
 export const MAX_HERO_LEVEL = HERO_RANKS.length;
 
+export type DefenderHeroKind = 'archer' | 'wizard';
+
+/** Coin cost to unlock the Wizard Defender Hero in the Store (starts at E-Rank Lv 1). */
+export const WIZARD_UNLOCK_COST = 60;
+
+/**
+ * Defender Hero Wizard Hunter-Rank progression (heavier arcane burst damage & longer range):
+ * E → D → C → B → A → S → SS → National Level → Monarch Level.
+ */
+export const WIZARD_RANKS: readonly HeroRankSpec[] = [
+  { level: 1, id: 'E', label: 'E-Rank', badge: 'E-MAGE', title: 'Apprentice Mage', damage: 14, intervalMs: 1150, range: 0.29, upgradeCost: WIZARD_UNLOCK_COST, color: '#38bdf8', auraHex: 0x0ea5e9, arrowHex: 0x38bdf8, assetPath: '/assets/heroes/wizard-e.png' },
+  { level: 2, id: 'D', label: 'D-Rank', badge: 'D-MAGE', title: 'Rune Weaver', damage: 20, intervalMs: 1080, range: 0.31, upgradeCost: 35, color: '#34d399', auraHex: 0x10b981, arrowHex: 0x6ee7b7, assetPath: '/assets/heroes/wizard-e.png' },
+  { level: 3, id: 'C', label: 'C-Rank', badge: 'C-MAGE', title: 'Storm Conjurer', damage: 29, intervalMs: 1010, range: 0.34, upgradeCost: 60, color: '#60a5fa', auraHex: 0x3b82f6, arrowHex: 0x93c5fd, assetPath: '/assets/heroes/wizard-e.png' },
+  { level: 4, id: 'B', label: 'B-Rank', badge: 'B-MAGE', title: 'Battle Archmage', damage: 42, intervalMs: 940, range: 0.37, upgradeCost: 95, color: '#818cf8', auraHex: 0x6366f1, arrowHex: 0xa5b4fc, assetPath: '/assets/heroes/wizard-e.png' },
+  { level: 5, id: 'A', label: 'A-Rank', badge: 'A-MAGE', title: 'Void Sorcerer', damage: 60, intervalMs: 870, range: 0.40, upgradeCost: 140, color: '#c084fc', auraHex: 0xa855f7, arrowHex: 0xd8b4fe, assetPath: '/assets/heroes/wizard-s.png' },
+  { level: 6, id: 'S', label: 'S-Rank', badge: 'S-MAGE', title: 'Astral Sage', damage: 85, intervalMs: 800, range: 0.44, upgradeCost: 200, color: '#fbbf24', auraHex: 0xf59e0b, arrowHex: 0xfde047, assetPath: '/assets/heroes/wizard-s.png' },
+  { level: 7, id: 'SS', label: 'SS-Rank', badge: 'SS-MAGE', title: 'Cataclysm Magus', damage: 118, intervalMs: 730, range: 0.48, upgradeCost: 280, color: '#fb923c', auraHex: 0xf97316, arrowHex: 0xfdba74, assetPath: '/assets/heroes/wizard-s.png' },
+  { level: 8, id: 'National', label: 'National Level', badge: 'NAT-MAGE', title: 'Sovereign Archmage', damage: 164, intervalMs: 660, range: 0.52, upgradeCost: 380, color: '#fb7185', auraHex: 0xf43f5e, arrowHex: 0xfda4af, assetPath: '/assets/heroes/wizard-monarch.png' },
+  { level: 9, id: 'Monarch', label: 'Monarch Level', badge: 'ARCANE MONARCH', title: 'Arcane Monarch', damage: 225, intervalMs: 590, range: 0.56, upgradeCost: 500, color: '#e879f9', auraHex: 0x7c3aed, arrowHex: 0x38bdf8, assetPath: '/assets/heroes/wizard-monarch.png' },
+];
+export const MAX_WIZARD_LEVEL = WIZARD_RANKS.length;
+
 export interface PlayerProfile {
   readonly version: typeof PROFILE_VERSION;
   /** Owned ★1 base beasts available as Lab ingredients. */
@@ -139,6 +161,10 @@ export interface PlayerProfile {
   readonly fortLevel: number;
   /** Defender Hero Archer rank level 1..MAX_HERO_LEVEL (E → Monarch). */
   readonly heroLevel: number;
+  /** Defender Hero Wizard rank level (0 = locked; 1..MAX_WIZARD_LEVEL = E → Monarch). */
+  readonly wizardLevel: number;
+  /** Which Defender Hero stands guard on the Player Fort during battle. */
+  readonly activeHero: DefenderHeroKind;
 }
 
 export const newProfile = (): PlayerProfile => ({
@@ -152,6 +178,8 @@ export const newProfile = (): PlayerProfile => ({
   generatorLevel: 1,
   fortLevel: 1,
   heroLevel: 1,
+  wizardLevel: 0,
+  activeHero: 'archer',
 });
 
 /** Next stage to play (after all MAX_STAGE stages, the last one stays replayable). */
@@ -642,8 +670,9 @@ export const heroConfigFor = (level: number): DefenderHeroConfig => {
   };
 };
 
-/** BattleConfig `defenderHero` stats for the player's current Hero Archer rank. */
-export const heroConfigOf = (p: PlayerProfile): DefenderHeroConfig => heroConfigFor(p.heroLevel);
+/** BattleConfig `defenderHero` stats for the player's currently equipped Defender Hero. */
+export const heroConfigOf = (p: PlayerProfile): DefenderHeroConfig =>
+  p.activeHero === 'wizard' && p.wizardLevel > 0 ? wizardConfigFor(p.wizardLevel) : heroConfigFor(p.heroLevel);
 
 /** Coin price of the next Hero Archer rank, or null at Monarch Level. */
 export const heroPrice = (p: PlayerProfile): number | null =>
@@ -661,6 +690,75 @@ export const buyHeroUpgrade = (p: PlayerProfile): PlayerProfile => {
   if (price === null || heroBlock(p)) return p;
   return { ...p, coins: p.coins - price, heroLevel: p.heroLevel + 1 };
 };
+
+const clampWizardLevel = (v: unknown): number =>
+  typeof v === 'number' && Number.isInteger(v) ? Math.max(0, Math.min(MAX_WIZARD_LEVEL, v)) : 0;
+
+/** True when the player has purchased the Wizard Hero in the Store. */
+export const isWizardUnlocked = (p: PlayerProfile): boolean => p.wizardLevel > 0;
+
+/** Wizard Hero rank spec for level 1..MAX_WIZARD_LEVEL (E → Monarch). */
+export const wizardRankFor = (level: number): HeroRankSpec =>
+  WIZARD_RANKS[Math.max(1, Math.min(MAX_WIZARD_LEVEL, Math.floor(level))) - 1]!;
+
+/** Current Wizard Hero rank spec, or null if not yet purchased. */
+export const wizardRankOf = (p: PlayerProfile): HeroRankSpec | null =>
+  p.wizardLevel > 0 ? wizardRankFor(p.wizardLevel) : null;
+
+/** BattleConfig `defenderHero` stats for a given Wizard Hero rank level. */
+export const wizardConfigFor = (level: number): DefenderHeroConfig => {
+  const rank = wizardRankFor(level);
+  return {
+    range: rank.range,
+    damage: rank.damage,
+    intervalMs: rank.intervalMs,
+    targets: ['ground', 'air'],
+  };
+};
+
+/** Coin price to buy (if locked) or upgrade the Wizard Hero, or null at Monarch Level. */
+export const wizardPrice = (p: PlayerProfile): number | null => {
+  if (p.wizardLevel <= 0) return WIZARD_UNLOCK_COST;
+  if (p.wizardLevel >= MAX_WIZARD_LEVEL) return null;
+  return wizardRankFor(p.wizardLevel + 1).upgradeCost;
+};
+
+export const wizardBlock = (p: PlayerProfile): StoreBlock | null => {
+  const price = wizardPrice(p);
+  if (price === null) return 'max';
+  return p.coins < price ? 'coins' : null;
+};
+
+/** Buys the Wizard Hero (unlocking E-Rank and equipping it) or upgrades it to the next rank. */
+export const buyWizard = (p: PlayerProfile): PlayerProfile => {
+  const price = wizardPrice(p);
+  if (price === null || wizardBlock(p)) return p;
+  const nextLevel = p.wizardLevel <= 0 ? 1 : p.wizardLevel + 1;
+  return {
+    ...p,
+    coins: p.coins - price,
+    wizardLevel: nextLevel,
+    activeHero: p.wizardLevel <= 0 ? 'wizard' : p.activeHero,
+  };
+};
+
+/** Equips either `'archer'` or `'wizard'` (wizard must be unlocked first). */
+export const equipHero = (p: PlayerProfile, kind: DefenderHeroKind): PlayerProfile => {
+  if (kind === 'wizard' && p.wizardLevel <= 0) return p;
+  return p.activeHero === kind ? p : { ...p, activeHero: kind };
+};
+
+/** Active defender hero kind (`'wizard'` only if unlocked, otherwise `'archer'`). */
+export const activeHeroKindOf = (p: PlayerProfile): DefenderHeroKind =>
+  p.activeHero === 'wizard' && p.wizardLevel > 0 ? 'wizard' : 'archer';
+
+/** Rank level of whichever Defender Hero is currently equipped. */
+export const activeHeroLevelOf = (p: PlayerProfile): number =>
+  activeHeroKindOf(p) === 'wizard' ? p.wizardLevel : p.heroLevel;
+
+/** Rank spec of whichever Defender Hero is currently equipped. */
+export const activeHeroRankOf = (p: PlayerProfile): HeroRankSpec =>
+  activeHeroKindOf(p) === 'wizard' ? wizardRankFor(p.wizardLevel) : heroRankFor(p.heroLevel);
 
 /** Stat multiplier for a hybrid tier: +20% HP and +15% damage per tier above 1. */
 export const tierScale = (tier: number): { hp: number; damage: number } => {
@@ -803,6 +901,8 @@ export const normalizeProfile = (parsed: unknown): PlayerProfile | null => {
     generatorLevel: clampGeneratorLevel(parsed.generatorLevel),
     fortLevel: clampFortLevel(parsed.fortLevel),
     heroLevel: clampHeroLevel(parsed.heroLevel),
+    wizardLevel: clampWizardLevel(parsed.wizardLevel),
+    activeHero: parsed.activeHero === 'wizard' && clampWizardLevel(parsed.wizardLevel) > 0 ? 'wizard' : 'archer',
   };
 };
 
@@ -820,6 +920,8 @@ export const profilesEqual = (a: PlayerProfile, b: PlayerProfile): boolean =>
   a.generatorLevel === b.generatorLevel &&
   a.fortLevel === b.fortLevel &&
   a.heroLevel === b.heroLevel &&
+  a.wizardLevel === b.wizardLevel &&
+  a.activeHero === b.activeHero &&
   [...a.unlocked].sort().join(',') === [...b.unlocked].sort().join(',') &&
   positiveEntriesKey(a.beasts) === positiveEntriesKey(b.beasts) &&
   positiveEntriesKey(a.evolvedBeasts) === positiveEntriesKey(b.evolvedBeasts) &&

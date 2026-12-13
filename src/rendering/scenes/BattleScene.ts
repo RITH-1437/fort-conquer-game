@@ -33,7 +33,7 @@ import {
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
-import { coinReward, FORT_HP_BY_LEVEL, loadProfile, storageRoom } from '@ui/profile/profile.ts';
+import { coinReward, FORT_HP_BY_LEVEL, loadProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
@@ -54,8 +54,10 @@ export interface BattleSceneData {
   readonly deck?: readonly MonsterId[];
   /** Player fort tower level (1..10); inferred from `playerFortHp` if omitted. */
   readonly playerFortLevel?: number;
-  /** Defender Hero Archer rank level (1..9, E → Monarch). */
+  /** Defender Hero rank level (1..9, E → Monarch). */
   readonly playerHeroLevel?: number;
+  /** Which Defender Hero is equipped (`'archer'` or `'wizard'`). */
+  readonly playerHeroKind?: DefenderHeroKind;
   /** Enemy fort tower level (1..10); defaults to the stage's world index (1..10). */
   readonly enemyFortLevel?: number;
   readonly fusionRecipes?: readonly FusionRecipe[];
@@ -106,6 +108,7 @@ export class BattleScene extends Phaser.Scene {
   private deck: readonly MonsterId[] = DEFAULT_PLAYER_DECK;
   private playerFortLevel = 1;
   private playerHeroLevel = 1;
+  private playerHeroKind: DefenderHeroKind = 'archer';
   private enemyFortLevel = 1;
   private fusionRecipes: readonly FusionRecipe[] = FUSION_RECIPES;
   private disableBattleUi = false;
@@ -161,6 +164,7 @@ export class BattleScene extends Phaser.Scene {
         inferFortLevelFromHp(this.session.state.forts.player.maxHp, FORT_HP_BY_LEVEL),
     );
     this.playerHeroLevel = data?.playerHeroLevel ?? 1;
+    this.playerHeroKind = data?.playerHeroKind ?? 'archer';
     this.enemyFortLevel = clampFortArtLevel(
       data?.enemyFortLevel ?? worldOf(this.stageNumber).index,
     );
@@ -213,6 +217,7 @@ export class BattleScene extends Phaser.Scene {
       deck: this.deck,
       playerFortLevel: this.playerFortLevel,
       playerHeroLevel: this.playerHeroLevel,
+      playerHeroKind: this.playerHeroKind,
       enemyFortLevel: nextWorldLevel,
       fusionRecipes: this.fusionRecipes,
       audio: this.ownsAudio ? undefined : this.audio,
@@ -406,13 +411,14 @@ export class BattleScene extends Phaser.Scene {
       ),
     };
 
-    // Player Tower Defender Hero: illustrated archer standing guard atop the Player Fort.
+    // Player Tower Defender Hero: illustrated archer or wizard standing guard atop the Player Fort.
     const heroCfg = this.config.defenderHero;
     if (heroCfg && heroCfg.range > 0) {
-      this.defenderHero = new DefenderHeroView(this, FORT_LEFT_X + 10, 206, this.playerHeroLevel);
+      this.defenderHero = new DefenderHeroView(this, FORT_LEFT_X + 10, 206, this.playerHeroLevel, this.playerHeroKind);
       const heroRank = this.defenderHero.getRank();
+      const rangeTag = this.playerHeroKind === 'wizard' ? 'SPELL RANGE' : 'ARROW RANGE';
 
-      // Subtle dashed short-range arrow defense line so players see the Hero's coverage zone.
+      // Subtle dashed short-range defense line so players see the Hero's coverage zone.
       const rangeX = this.laneX(heroCfg.range);
       const guide = this.add.graphics().setDepth(4);
       guide.lineStyle(1.5, heroRank.auraHex, 0.28);
@@ -420,7 +426,7 @@ export class BattleScene extends Phaser.Scene {
         guide.lineBetween(rangeX, y, rangeX, Math.min(BOARD_BOTTOM_Y - 8, y + 8));
       }
       this.add
-        .text(rangeX, BOARD_BOTTOM_Y - 8, `${heroRank.badge} ARROW RANGE`, {
+        .text(rangeX, BOARD_BOTTOM_Y - 8, `${heroRank.badge} ${rangeTag}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '9px',
           fontStyle: 'bold',
@@ -485,7 +491,11 @@ export class BattleScene extends Phaser.Scene {
             ? targetView.getImpactPosition()
             : { x: this.laneX(0.14), y: this.laneCenterY(event.lane) };
           this.defenderHero.playShoot(impact.x, impact.y);
-          this.vfx.playHeroArrow(bow.x, bow.y, impact.x, impact.y, this.defenderHero.getRank().arrowHex);
+          if (this.defenderHero.getKind() === 'wizard') {
+            this.vfx.playWizardBolt(bow.x, bow.y, impact.x, impact.y, this.defenderHero.getRank().arrowHex);
+          } else {
+            this.vfx.playHeroArrow(bow.x, bow.y, impact.x, impact.y, this.defenderHero.getRank().arrowHex);
+          }
         }
         break;
       }

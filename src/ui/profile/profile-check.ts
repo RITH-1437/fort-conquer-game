@@ -323,5 +323,26 @@ ok(
 const hybridMixed = P.resolveLabFusion(withHybrid, ['fangBoar', 'bat', 'falcon'], FUSION_RECIPES, true);
 ok('mixing walk Hybrid + fly beasts is strictly blocked', !hybridMixed.ok && hybridMixed.reason === 'mixed-movement');
 
+// Wizard Defender Hero: buyable with coins, upgradeable E → Monarch, and swappable with Archer.
+ok('new profile starts with Wizard locked and Archer equipped', !P.isWizardUnlocked(fresh) && P.activeHeroKindOf(fresh) === 'archer');
+ok('cannot equip locked Wizard', P.equipHero(fresh, 'wizard') === fresh);
+ok('buying Wizard needs coins', P.wizardBlock(fresh) === 'coins' && P.buyWizard(fresh) === fresh);
+let wiz = P.buyWizard({ ...fresh, coins: 10_000 });
+ok(
+  'buying Wizard unlocks E-Rank Lv 1, deducts unlock cost, and equips Wizard',
+  P.isWizardUnlocked(wiz) &&
+    wiz.wizardLevel === 1 &&
+    wiz.coins === 10_000 - P.WIZARD_UNLOCK_COST &&
+    P.activeHeroKindOf(wiz) === 'wizard' &&
+    P.heroConfigOf(wiz).damage === P.wizardRankFor(1).damage,
+);
+const swapped = P.equipHero(wiz, 'archer');
+ok('can swap between Wizard and Archer freely once unlocked', P.activeHeroKindOf(swapped) === 'archer' && P.activeHeroKindOf(P.equipHero(swapped, 'wizard')) === 'wizard');
+for (let i = 0; i < 12; i++) wiz = P.buyWizard(wiz);
+ok(
+  'Wizard upgrades across all 9 ranks to Monarch Level and caps cleanly',
+  wiz.wizardLevel === P.MAX_WIZARD_LEVEL && P.wizardBlock(wiz) === 'max' && P.wizardRankOf(wiz)?.id === 'Monarch',
+);
+
 console.log(fails ? `\n${fails} profile check(s) failed.` : '\nAll profile checks passed.');
 if (fails > 0) throw new Error(`${fails} profile check(s) failed`);

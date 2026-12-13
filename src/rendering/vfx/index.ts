@@ -6,6 +6,11 @@ export {
   type ChangelogEntry,
 } from './ChangelogCard.ts';
 export {
+  markArcherIntroSeen,
+  shouldAutoPlayArcherIntro,
+  showArcherHeroIntro,
+} from './HeroIntroOverlay.ts';
+export {
   assignPartsBySlot,
   playFusionReveal,
   playFusionRevealFromPreview,

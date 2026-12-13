@@ -16,30 +16,42 @@ import { showMonsterDetailModal } from '@ui/store/MonsterDetailModal.ts';
 import {
   playStorageUpgradeVfx,
   playStorePurchaseVfx,
+  showArcherHeroIntro,
   showChangelogCard,
   showNotEnoughCoinsPopup,
   showStorageFullPopup,
   showSuccessPopupCard,
 } from '@rendering/vfx/index.ts';
 import {
+  activeHeroKindOf,
   beastBlock,
   beastPrice,
   buyBeast,
   buyFort,
   buyGenerator,
   buyHeroUpgrade,
+  buyWizard,
   canSellBeast,
+  equipHero,
   fortBlock,
   fortHpFor,
   fortHpOf,
   fortPrice,
   MAX_FORT_LEVEL,
   MAX_HERO_LEVEL,
+  MAX_WIZARD_LEVEL,
   HERO_RANKS,
+  WIZARD_RANKS,
+  WIZARD_UNLOCK_COST,
   heroBlock,
   heroPrice,
   heroRankFor,
   heroRankOf,
+  isWizardUnlocked,
+  wizardBlock,
+  wizardPrice,
+  wizardRankFor,
+  wizardRankOf,
   generatorBlock,
   generatorPrice,
   generatorRateOf,
@@ -83,8 +95,9 @@ export class StoreScene extends Phaser.Scene {
   private dynamic!: Phaser.GameObjects.Container;
   private message = '';
   private page = 0;
-  private leftTab: 'beasts' | 'hero' = 'beasts';
+  private leftTab: 'beasts' | 'archer' | 'wizard' = 'beasts';
   private heroPreviewLevel = 1;
+  private wizardPreviewLevel = 1;
   private changelogOpen = false;
   private detailOpen = false;
   private static readonly PER_PAGE = 10;
@@ -101,6 +114,7 @@ export class StoreScene extends Phaser.Scene {
   create(): void {
     this.profile = loadProfile();
     this.heroPreviewLevel = this.profile.heroLevel;
+    this.wizardPreviewLevel = Math.max(1, this.profile.wizardLevel);
     this.message = '';
     this.changelogOpen = false;
     this.detailOpen = false;
@@ -147,8 +161,10 @@ export class StoreScene extends Phaser.Scene {
     this.drawLeftTabs();
     if (this.leftTab === 'beasts') {
       this.drawBeasts();
+    } else if (this.leftTab === 'archer') {
+      this.drawHeroPanel('archer');
     } else {
-      this.drawHeroArcher();
+      this.drawHeroPanel('wizard');
     }
     this.drawGenerator();
     this.drawFort();
@@ -163,9 +179,36 @@ export class StoreScene extends Phaser.Scene {
 
   private drawLeftTabs(): void {
     const heroRank = heroRankOf(this.profile);
-    const tabs: readonly { readonly id: 'beasts' | 'hero'; readonly label: string; readonly x: number; readonly w: number; readonly accent: number }[] = [
-      { id: 'beasts', label: 'BEASTS', x: 118, w: 150, accent: 0xfcd34d },
-      { id: 'hero', label: `HERO ARCHER · ${heroRank.badge}`, x: 326, w: 242, accent: heroRank.auraHex },
+    const wizRank = wizardRankOf(this.profile);
+    const activeKind = activeHeroKindOf(this.profile);
+
+    const tabs: readonly {
+      readonly id: 'beasts' | 'archer' | 'wizard';
+      readonly label: string;
+      readonly x: number;
+      readonly w: number;
+      readonly accent: number;
+      readonly textColor: string;
+    }[] = [
+      { id: 'beasts', label: 'BEASTS', x: 116, w: 144, accent: 0xfcd34d, textColor: C.gold },
+      {
+        id: 'archer',
+        label: `ARCHER · ${heroRank.badge}${activeKind === 'archer' ? ' ★' : ''}`,
+        x: 312,
+        w: 224,
+        accent: heroRank.auraHex,
+        textColor: heroRank.color,
+      },
+      {
+        id: 'wizard',
+        label: wizRank
+          ? `WIZARD · ${wizRank.badge}${activeKind === 'wizard' ? ' ★' : ''}`
+          : `WIZARD · BUY ${WIZARD_UNLOCK_COST}`,
+        x: 562,
+        w: 248,
+        accent: wizRank ? wizRank.auraHex : 0xa855f7,
+        textColor: wizRank ? wizRank.color : '#d8b4fe',
+      },
     ];
 
     for (const t of tabs) {
@@ -177,9 +220,9 @@ export class StoreScene extends Phaser.Scene {
       const txt = this.add
         .text(t.x, 121, t.label, {
           fontFamily: FONT,
-          fontSize: '13px',
+          fontSize: '12px',
           fontStyle: 'bold',
-          color: active ? (t.id === 'hero' ? heroRank.color : C.gold) : C.muted,
+          color: active ? t.textColor : C.muted,
         })
         .setOrigin(0.5);
       bg.on('pointerover', () => {
@@ -191,19 +234,27 @@ export class StoreScene extends Phaser.Scene {
       bg.on('pointerdown', () => {
         if (this.leftTab === t.id) return;
         this.leftTab = t.id;
-        if (t.id === 'hero') this.heroPreviewLevel = this.profile.heroLevel;
+        if (t.id === 'archer') this.heroPreviewLevel = this.profile.heroLevel;
+        if (t.id === 'wizard') this.wizardPreviewLevel = Math.max(1, this.profile.wizardLevel);
         this.refresh();
       });
       this.dynamic.add([bg, txt]);
     }
   }
 
-  private drawHeroArcher(): void {
-    const current = heroRankOf(this.profile);
-    const preview = heroRankFor(this.heroPreviewLevel);
-    const next = this.profile.heroLevel < MAX_HERO_LEVEL ? heroRankFor(this.profile.heroLevel + 1) : null;
+  private drawHeroPanel(kind: 'archer' | 'wizard'): void {
+    const isWiz = kind === 'wizard';
+    const unlocked = !isWiz || isWizardUnlocked(this.profile);
+    const ranks = isWiz ? WIZARD_RANKS : HERO_RANKS;
+    const maxLevel = isWiz ? MAX_WIZARD_LEVEL : MAX_HERO_LEVEL;
+    const currentLevel = isWiz ? this.profile.wizardLevel : this.profile.heroLevel;
+    const previewLevel = isWiz ? this.wizardPreviewLevel : this.heroPreviewLevel;
+    const preview = isWiz ? wizardRankFor(previewLevel) : heroRankFor(previewLevel);
+    const currentRank = unlocked ? (isWiz ? wizardRankFor(currentLevel) : heroRankFor(currentLevel)) : null;
+    const next = unlocked && currentLevel < maxLevel ? (isWiz ? wizardRankFor(currentLevel + 1) : heroRankFor(currentLevel + 1)) : null;
+    const equipped = activeHeroKindOf(this.profile) === kind;
 
-    // Left Showcase Card (previewed Hero Archer rank)
+    // Left Showcase Card (previewed Hero rank)
     const cardX = 212;
     const cardY = 342;
     const cardW = 328;
@@ -217,27 +268,33 @@ export class StoreScene extends Phaser.Scene {
       .setStrokeStyle(1.5, preview.auraHex, 0.55);
     this.dynamic.add([card, auraOuter, auraInner]);
 
-    if (hasHeroRankSprite(this, preview.level)) {
-      const spr = this.add.image(cardX, cardY - 14, heroRankTextureKey(preview.level));
+    if (hasHeroRankSprite(this, preview.level, kind)) {
+      const spr = this.add.image(cardX, cardY - 14, heroRankTextureKey(preview.level, kind));
       const scale = Math.min(256 / Math.max(1, spr.width), 248 / Math.max(1, spr.height));
-      spr.setScale(scale);
+      spr.setScale(scale).setAlpha(unlocked || preview.level === 1 ? 1 : 0.72);
       this.dynamic.add(spr);
     }
 
-    const statusTag =
-      preview.level === current.level
-        ? 'EQUIPPED'
-        : preview.level < current.level
+    const statusTag = !unlocked
+      ? `LOCKED · BUY FOR ${WIZARD_UNLOCK_COST} COINS`
+      : preview.level === currentLevel
+        ? equipped
+          ? 'EQUIPPED IN BATTLE'
+          : 'OWNED (NOT EQUIPPED)'
+        : preview.level < currentLevel
           ? 'UNLOCKED'
-          : preview.level === current.level + 1
+          : preview.level === currentLevel + 1
             ? 'NEXT RANK'
             : 'LOCKED';
-    const statusColor =
-      preview.level === current.level
-        ? C.good
-        : preview.level < current.level
+    const statusColor = !unlocked
+      ? '#d8b4fe'
+      : preview.level === currentLevel
+        ? equipped
+          ? C.good
+          : '#93c5fd'
+        : preview.level < currentLevel
           ? '#93c5fd'
-          : preview.level === current.level + 1
+          : preview.level === currentLevel + 1
             ? C.gold
             : '#64748b';
     this.text(cardX, cardY - cardH / 2 + 16, statusTag, statusColor, 12, true).setOrigin(0.5, 0);
@@ -252,30 +309,59 @@ export class StoreScene extends Phaser.Scene {
       .setStrokeStyle(1.5, 0x24344a);
     this.dynamic.add(rightBg);
 
-    this.text(rx + 20, 174, 'TOWER DEFENDER HERO ARCHER', C.gold, 15, true);
-    this.text(
-      rx + 20,
-      198,
-      `Current Rank: ${current.label} (${current.title})  ·  Lv ${current.level}/${MAX_HERO_LEVEL}`,
-      current.color,
-      14,
-      true,
-    );
+    this.text(rx + 20, 172, isWiz ? 'TOWER DEFENDER WIZARD' : 'TOWER DEFENDER HERO ARCHER', C.gold, 15, true);
+
+    // Top-right action pill: ▶ INTRO on Archer, or EQUIP toggle when unlocked
+    if (!isWiz) {
+      this.button(
+        rx + rw - 64,
+        180,
+        96,
+        28,
+        '▶ INTRO',
+        0x0c4a6e,
+        () => {
+          showArcherHeroIntro(this, this.profile.heroLevel);
+        },
+        this.dynamic,
+      );
+    }
+
+    if (currentRank) {
+      this.text(
+        rx + 20,
+        198,
+        `Current: ${currentRank.label} (${currentRank.title})  ·  Lv ${currentLevel}/${maxLevel}`,
+        currentRank.color,
+        13,
+        true,
+      );
+    } else {
+      this.text(
+        rx + 20,
+        198,
+        `Recruit the Wizard for ${WIZARD_UNLOCK_COST} coins · heavy arcane bursts & long range!`,
+        '#d8b4fe',
+        12,
+        true,
+      );
+    }
 
     const shotsPerSec = (ms: number): string => `${(1000 / ms).toFixed(2)}/s`;
     const rangePct = (r: number): string => `${Math.round(r * 100)}%`;
 
+    const showDelta = unlocked && next !== null && preview.level === currentLevel;
     const statRows: readonly { readonly label: string; readonly cur: string; readonly nxt: string | null }[] = [
-      { label: 'Arrow Damage', cur: `${preview.damage}`, nxt: next && preview.level === current.level ? `${next.damage}` : null },
-      { label: 'Fire Rate', cur: `${shotsPerSec(preview.intervalMs)} (${preview.intervalMs}ms)`, nxt: next && preview.level === current.level ? `${shotsPerSec(next.intervalMs)}` : null },
-      { label: 'Arrow Range', cur: `${rangePct(preview.range)} of battlefield`, nxt: next && preview.level === current.level ? `${rangePct(next.range)}` : null },
+      { label: isWiz ? 'Spell Damage' : 'Arrow Damage', cur: `${preview.damage}`, nxt: showDelta && next ? `${next.damage}` : null },
+      { label: isWiz ? 'Cast Rate' : 'Fire Rate', cur: `${shotsPerSec(preview.intervalMs)} (${preview.intervalMs}ms)`, nxt: showDelta && next ? `${shotsPerSec(next.intervalMs)}` : null },
+      { label: isWiz ? 'Spell Range' : 'Arrow Range', cur: `${rangePct(preview.range)} of battlefield`, nxt: showDelta && next ? `${rangePct(next.range)}` : null },
       { label: 'Targets', cur: 'Ground & Air enemies (all 5 lanes)', nxt: null },
     ];
 
     statRows.forEach((row, idx) => {
-      const sy = 236 + idx * 42;
+      const sy = 232 + idx * 40;
       const rowBox = this.add
-        .rectangle(rx + rw / 2, sy + 12, rw - 36, 34, 0x132033)
+        .rectangle(rx + rw / 2, sy + 12, rw - 36, 32, 0x132033)
         .setStrokeStyle(1, 0x1e324a);
       this.dynamic.add(rowBox);
       this.text(rx + 30, sy + 3, row.label, C.muted, 13);
@@ -283,57 +369,89 @@ export class StoreScene extends Phaser.Scene {
       this.text(rx + rw - 30, sy + 3, valStr, row.nxt ? C.good : C.text, 13, true).setOrigin(1, 0);
     });
 
-    if (preview.level !== current.level) {
-      this.text(
-        rx + 20,
-        412,
-        `Previewing ${preview.label} stats. Click your current rank or Ascend below.`,
-        '#93c5fd',
-        12,
+    // Equip / Switch Hero button (when Wizard is unlocked, players can swap freely between Archer & Wizard)
+    if (unlocked) {
+      const equipLabel = equipped ? `✓  ${isWiz ? 'WIZARD' : 'ARCHER'} EQUIPPED` : `EQUIP ${isWiz ? 'WIZARD' : 'ARCHER'} FOR BATTLE`;
+      this.button(
+        rx + rw / 2,
+        420,
+        rw - 40,
+        36,
+        equipLabel,
+        equipped ? 0x14532d : 0x0369a1,
+        () => {
+          if (equipped) return;
+          this.profile = equipHero(this.profile, kind);
+          saveProfile(this.profile);
+          this.message = `${isWiz ? 'Wizard' : 'Archer Hero'} equipped for battle!`;
+          this.refresh();
+        },
+        this.dynamic,
       );
     } else {
       this.text(
         rx + 20,
-        412,
-        'Click any rank card below to preview its artwork & stats (E → Monarch).',
+        408,
+        'Click any rank card below to preview the Wizard’s E → Monarch evolution.',
         C.muted,
         12,
       );
     }
 
-    const price = heroPrice(this.profile);
-    const block = heroBlock(this.profile);
-    if (price === null || !next) {
+    const price = isWiz ? wizardPrice(this.profile) : heroPrice(this.profile);
+    const block = isWiz ? wizardBlock(this.profile) : heroBlock(this.profile);
+    if (price === null) {
       const maxBanner = this.add
-        .rectangle(rx + rw / 2, 474, rw - 40, 56, 0x3b0764)
+        .rectangle(rx + rw / 2, 482, rw - 40, 52, 0x3b0764)
         .setStrokeStyle(2, 0xc084fc);
       this.dynamic.add(maxBanner);
-      this.text(rx + rw / 2, 463, '★  MONARCH LEVEL ACHIEVED  ★', '#e9d5ff', 17, true).setOrigin(0.5, 0);
+      this.text(rx + rw / 2, 471, '★  MONARCH LEVEL ACHIEVED  ★', '#e9d5ff', 17, true).setOrigin(0.5, 0);
     } else {
+      const btnLabel = !unlocked
+        ? `BUY WIZARD HERO  ·  ${price} coins`
+        : `ASCEND TO ${next!.label.toUpperCase()}  ·  ${price} coins`;
       this.button(
         rx + rw / 2,
-        474,
+        482,
         rw - 40,
-        54,
-        `ASCEND TO ${next.label.toUpperCase()}  ·  ${price} coins`,
-        block === null ? 0x6d28d9 : 0x334155,
+        52,
+        btnLabel,
+        block === null ? (isWiz ? 0x7e22ce : 0x6d28d9) : 0x334155,
         () => {
           if (block !== null) {
-            showNotEnoughCoinsPopup(this, `${next.label} Hero upgrade`, price, this.profile.coins);
+            showNotEnoughCoinsPopup(this, !unlocked ? 'Wizard Hero' : `${next!.label} upgrade`, price, this.profile.coins);
             return;
           }
-          this.profile = buyHeroUpgrade(this.profile);
-          this.heroPreviewLevel = this.profile.heroLevel;
-          saveProfile(this.profile);
-          const unlocked = heroRankOf(this.profile);
-          this.message = `Hero Archer ascended to ${unlocked.label} (${unlocked.title})!`;
-          this.refresh();
-          showSuccessPopupCard(
-            this,
-            `HERO ASCENDED · ${unlocked.badge}`,
-            `${unlocked.label} — ${unlocked.title}`,
-            `Damage ${unlocked.damage} · Speed ${shotsPerSec(unlocked.intervalMs)} · Range ${rangePct(unlocked.range)}`,
-          );
+          if (isWiz) {
+            const wasLocked = !isWizardUnlocked(this.profile);
+            this.profile = buyWizard(this.profile);
+            this.wizardPreviewLevel = this.profile.wizardLevel;
+            saveProfile(this.profile);
+            const r = wizardRankFor(this.profile.wizardLevel);
+            this.message = wasLocked
+              ? `Wizard Hero recruited & equipped (${r.label})!`
+              : `Wizard ascended to ${r.label} (${r.title})!`;
+            this.refresh();
+            showSuccessPopupCard(
+              this,
+              wasLocked ? 'WIZARD RECRUITED!' : `WIZARD ASCENDED · ${r.badge}`,
+              `${r.label} — ${r.title}`,
+              `Spell Damage ${r.damage} · Cast ${shotsPerSec(r.intervalMs)} · Range ${rangePct(r.range)}`,
+            );
+          } else {
+            this.profile = buyHeroUpgrade(this.profile);
+            this.heroPreviewLevel = this.profile.heroLevel;
+            saveProfile(this.profile);
+            const r = heroRankOf(this.profile);
+            this.message = `Hero Archer ascended to ${r.label} (${r.title})!`;
+            this.refresh();
+            showSuccessPopupCard(
+              this,
+              `HERO ASCENDED · ${r.badge}`,
+              `${r.label} — ${r.title}`,
+              `Damage ${r.damage} · Speed ${shotsPerSec(r.intervalMs)} · Range ${rangePct(r.range)}`,
+            );
+          }
         },
         this.dynamic,
       );
@@ -346,9 +464,9 @@ export class StoreScene extends Phaser.Scene {
     const gap = 5;
     const startX = 48 + cellW / 2;
 
-    HERO_RANKS.forEach((rank, idx) => {
+    ranks.forEach((rank, idx) => {
       const cx = startX + idx * (cellW + gap);
-      const owned = rank.level <= current.level;
+      const owned = unlocked && rank.level <= currentLevel;
       const selected = rank.level === preview.level;
       const bg = this.add
         .rectangle(cx, stripY, cellW, cellH, selected ? 0x1b2a44 : owned ? 0x111d30 : 0x0b121e)
@@ -356,8 +474,8 @@ export class StoreScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
       this.dynamic.add(bg);
 
-      if (hasHeroRankSprite(this, rank.level)) {
-        const thumb = this.add.image(cx, stripY - 12, heroRankTextureKey(rank.level));
+      if (hasHeroRankSprite(this, rank.level, kind)) {
+        const thumb = this.add.image(cx, stripY - 12, heroRankTextureKey(rank.level, kind));
         const scale = Math.min(68 / Math.max(1, thumb.width), 72 / Math.max(1, thumb.height));
         thumb.setScale(scale).setAlpha(owned || selected ? 1 : 0.45);
         this.dynamic.add(thumb);
@@ -365,7 +483,7 @@ export class StoreScene extends Phaser.Scene {
 
       const shortLabel = rank.id === 'National' ? 'NAT' : rank.id === 'Monarch' ? 'MON' : rank.id;
       this.text(cx, stripY + 34, shortLabel, owned || selected ? rank.color : '#64748b', 12, true).setOrigin(0.5, 0);
-      if (rank.level === current.level) {
+      if (unlocked && rank.level === currentLevel) {
         this.text(cx, stripY - 52, 'ACTIVE', C.good, 9, true).setOrigin(0.5, 0);
       }
 
@@ -376,7 +494,8 @@ export class StoreScene extends Phaser.Scene {
         if (!selected) bg.setStrokeStyle(1.2, owned ? 0x3b4d68 : 0x1e293b);
       });
       bg.on('pointerdown', () => {
-        this.heroPreviewLevel = rank.level;
+        if (isWiz) this.wizardPreviewLevel = rank.level;
+        else this.heroPreviewLevel = rank.level;
         this.refresh();
       });
     });
