@@ -1,5 +1,5 @@
 /**
- * Order-independent fusion matching (Task 03). Owner: Codex.
+ * Slot-sensitive fusion matching (Task 03). Owner: Codex.
  *
  * Pure functions over the recipe list, so both the Lab UI (OC, Task 06) and
  * the validator script use the same matching rule. No DOM, no Phaser.
@@ -8,8 +8,8 @@ import type { AnatomyPart, FusionRecipe, MonsterId } from '../../core/types.ts';
 
 export type IngredientTriple = readonly [MonsterId, MonsterId, MonsterId];
 
-/** Canonical key for a multiset of three monster ids. */
-export const recipeKey = (ids: IngredientTriple): string => [...ids].sort().join('+');
+/** Ordered slot key: Slot 1 Head, Slot 2 Body, Slot 3 Limbs. */
+export const recipeKey = (ids: IngredientTriple): string => ids.join('+');
 
 /** Every recipe indexed by its canonical key. */
 export const indexRecipes = (
@@ -18,8 +18,8 @@ export const indexRecipes = (
   new Map(recipes.map((r) => [recipeKey(r.ingredients), r]));
 
 /**
- * Finds the recipe for three ingredients in any order.
- * Returns null for unknown combinations or recipes with duplicated inputs.
+ * Finds the recipe for three ingredients in their exact slot order.
+ * Returns null for unknown combinations or mixed-movement combinations.
  */
 export const matchRecipe = (
   recipes: readonly FusionRecipe[],
@@ -44,7 +44,7 @@ export interface FusionPreview {
   /** Ingredient ids that will be consumed on a successful fusion. */
   readonly consumed: readonly MonsterId[];
   /** Why the preview is null, for UI messaging. */
-  readonly reason?: 'no-recipe' | 'duplicate-picks';
+  readonly reason?: 'no-recipe';
 }
 
 export const previewFusion = (

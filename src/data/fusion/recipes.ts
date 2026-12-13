@@ -4,8 +4,9 @@
  * Rules (user decisions): every recipe uses 3 beasts of ONE movement type
  * (all walk or all fly); the same beast may appear more than once.
  *
- * Matching is multiset-based, so slot order never matters: Tiger + Lion + Dog
- * and Dog + Tiger + Lion are the same recipe (docs/lab.md §3).
+ * Matching is ordered by anatomy slot: Slot 1 contributes Head, Slot 2
+ * contributes Body, and Slot 3 contributes Limbs. Reversing or reordering
+ * ingredients changes the recipe and hybrid result.
  *
  * Each recipe also names which ingredient supplies Head, Body and Limbs. The
  * naming is not decoration — scripts/fusion-check.ts resolves those ids against
@@ -154,11 +155,91 @@ export const nightStingerRecipe: FusionRecipe = {
   anatomy: { head: 'wasp', body: 'bat', limbs: 'wasp' },
 };
 
+export const sunhoundPactRecipe: FusionRecipe = {
+  id: 'sunhoundPact',
+  ingredients: ['dog', 'lion', 'tiger'],
+  result: 'sunhoundPact',
+  anatomy: { head: 'dog', body: 'lion', limbs: 'tiger' },
+};
+
+export const lionHoundChargerRecipe: FusionRecipe = {
+  id: 'lionHoundCharger',
+  ingredients: ['lion', 'dog', 'tiger'],
+  result: 'lionHoundCharger',
+  anatomy: { head: 'lion', body: 'dog', limbs: 'tiger' },
+};
+
+export const stripedSunmawRecipe: FusionRecipe = {
+  id: 'stripedSunmaw',
+  ingredients: ['tiger', 'dog', 'lion'],
+  result: 'stripedSunmaw',
+  anatomy: { head: 'tiger', body: 'dog', limbs: 'lion' },
+};
+
+export const dawnProwlerRecipe: FusionRecipe = {
+  id: 'dawnProwler',
+  ingredients: ['dog', 'tiger', 'lion'],
+  result: 'dawnProwler',
+  anatomy: { head: 'dog', body: 'tiger', limbs: 'lion' },
+};
+
+export const bloodmaneWalkerRecipe: FusionRecipe = {
+  id: 'bloodmaneWalker',
+  ingredients: ['lion', 'tiger', 'dog'],
+  result: 'bloodmaneWalker',
+  anatomy: { head: 'lion', body: 'tiger', limbs: 'dog' },
+};
+
+export const falconDragonAngelRecipe: FusionRecipe = {
+  id: 'falconDragonAngel',
+  ingredients: ['falcon', 'dragon', 'angel'],
+  result: 'falconDragonAngel',
+  anatomy: { head: 'falcon', body: 'dragon', limbs: 'angel' },
+};
+
+export const angelDragonFalconRecipe: FusionRecipe = {
+  id: 'angelDragonFalcon',
+  ingredients: ['angel', 'dragon', 'falcon'],
+  result: 'angelDragonFalcon',
+  anatomy: { head: 'angel', body: 'dragon', limbs: 'falcon' },
+};
+
+export const dragonAngelFalconRecipe: FusionRecipe = {
+  id: 'dragonAngelFalcon',
+  ingredients: ['dragon', 'angel', 'falcon'],
+  result: 'dragonAngelFalcon',
+  anatomy: { head: 'dragon', body: 'angel', limbs: 'falcon' },
+};
+
+export const falconAngelDragonRecipe: FusionRecipe = {
+  id: 'falconAngelDragon',
+  ingredients: ['falcon', 'angel', 'dragon'],
+  result: 'falconAngelDragon',
+  anatomy: { head: 'falcon', body: 'angel', limbs: 'dragon' },
+};
+
+export const angelFalconDragonRecipe: FusionRecipe = {
+  id: 'angelFalconDragon',
+  ingredients: ['angel', 'falcon', 'dragon'],
+  result: 'angelFalconDragon',
+  anatomy: { head: 'angel', body: 'falcon', limbs: 'dragon' },
+};
+
 export const FUSION_RECIPES: readonly FusionRecipe[] = [
   fangBoarRecipe,
   emberHoundRecipe,
   savageHoundRecipe,
   nightStingerRecipe,
+  sunhoundPactRecipe,
+  lionHoundChargerRecipe,
+  stripedSunmawRecipe,
+  dawnProwlerRecipe,
+  bloodmaneWalkerRecipe,
+  falconDragonAngelRecipe,
+  angelDragonFalconRecipe,
+  dragonAngelFalconRecipe,
+  falconAngelDragonRecipe,
+  angelFalconDragonRecipe,
   apexChimeraRecipe,
   seraphicDragonRecipe,
   galeWardenRecipe,

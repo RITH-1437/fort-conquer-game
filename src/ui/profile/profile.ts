@@ -404,9 +404,10 @@ export const resolveLabFusion = (
     };
   }
 
-  // Case 2: Exact cross-species recipe match (evolved ★2/★3 beasts count as their base species)
-  const key = canonicalTriple(baseTriple);
-  let recipe = recipes.find((r) => canonicalTriple(r.ingredients) === key) ?? null;
+  // Case 2: Exact ordered cross-species recipe match (evolved ★2/★3 beasts count as their base species).
+  // Slots are Head / Body / Limbs, so the ingredients are never sorted.
+  const key = baseTriple.join('+');
+  let recipe = recipes.find((r) => r.ingredients.join('+') === key) ?? null;
 
   // Case 3: Universal same-type fusion — ANY 3 walk or ANY 3 fly beasts/hybrids can combine!
   if (!recipe) {

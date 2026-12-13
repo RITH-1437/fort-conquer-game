@@ -246,8 +246,8 @@ ok(
 );
 const crossFused = P.applyLabFusion(dogEvolved, ['dog__s2', 'tiger', 'lion'], FUSION_RECIPES);
 ok(
-  'A★2 + B + C fuses into Apex Chimera with bonus ★2 tier immediately',
-  P.hybridTier(crossFused, 'apexChimera') === 2 && P.ownedCount(crossFused, 'dog__s2') === 0,
+  'A★2 + B + C fuses into the ordered Dawn Prowler hybrid with bonus ★2 tier immediately',
+  P.hybridTier(crossFused, 'dawnProwler') === 2 && P.ownedCount(crossFused, 'dog__s2') === 0,
 );
 const evolvedCat = P.tieredCatalog(dogEvolved, MONSTER_CATALOG);
 ok(

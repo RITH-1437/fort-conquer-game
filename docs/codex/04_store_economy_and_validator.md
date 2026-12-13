@@ -40,6 +40,7 @@ A store layer that groups the roster by type, prices deck growth off the battle 
 - **OC (Task 06):** Build the Store from `STORE_TABS` + `STORE_BY_TYPE` (one tab per type, in order), and price each card with `StoreItem.price`. For the Lab, use `previewFusion()` from `@data/fusion/matcher.ts`; the `anatomy` map gives you Head / Body / Limbs labels per slot, and `consumed` lists what to grey out.
 - **CC:** `GENERATOR_UPGRADE_COSTS` in `src/data/store/store.ts` should flow into `DEFAULT_BATTLE_CONFIG.generatorUpgradeCosts` so there is one source of truth. Current values match CC's placeholder (`8`, `16`), so no behaviour changes.
 - **AGY:** store purchase and fusion results are distinct moments — the `consumed` list from `previewFusion` marks where the fusion reveal should trigger.
+- **Codex store/economy pass:** Added `sellPriceForBase()`, `sellPriceForUpgraded()`, `sellPriceForHybrid()`, `STORAGE_CAPACITY_BY_LEVEL`, `storageCapacityFor()`, `MAX_STORAGE_LEVEL`, and `STORAGE_UPGRADE_COSTS` to `src/data/store/store.ts`. The validator now proves 50%-70% base sell-back, 120% upgraded sell-back, 120% hybrid sell-back, and strictly increasing storage capacity/cost tiers.
 
 ## Requests
 
