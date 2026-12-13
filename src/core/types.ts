@@ -116,18 +116,18 @@ export type GeneratorLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export const MAX_GENERATOR_LEVEL: GeneratorLevel = 10;
 export type GeneratorUpgradeLevel = Exclude<GeneratorLevel, 1>;
 
-/** Battle points per second for each generator level (1 → 5 pts/s across 10 levels). */
+/** Battle points per second for each generator level (1 → 10 pts/s across 10 levels). */
 export const GENERATOR_RATES: Readonly<Record<GeneratorLevel, number>> = {
   1: 1,
-  2: 1.2,
-  3: 1.5,
-  4: 2,
-  5: 2.5,
-  6: 3,
-  7: 3.5,
-  8: 4,
-  9: 4.5,
-  10: 5,
+  2: 2,
+  3: 3,
+  4: 4,
+  5: 5,
+  6: 6,
+  7: 7,
+  8: 8,
+  9: 9,
+  10: 10,
 };
 
 /** Cost to upgrade *to* the given level. */
