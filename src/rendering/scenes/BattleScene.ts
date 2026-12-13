@@ -582,8 +582,10 @@ export class BattleScene extends Phaser.Scene {
           }));
         if (event.skill === 'lightning') {
           this.vfx.playLightningStrike(points);
-        } else {
+        } else if (event.skill === 'fireball') {
           this.vfx.playFireballStrike(points);
+        } else {
+          this.vfx.playBeastClawStrike(points);
         }
         this.cameras.main.shake(160, 0.005);
         break;

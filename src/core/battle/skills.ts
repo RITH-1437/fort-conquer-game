@@ -45,6 +45,16 @@ export const BATTLE_SKILLS: Readonly<Record<BattleSkillId, BattleSkillDef>> = {
     maxTargets: 99,
     description: 'Burns every enemy on the field for 90 damage.',
   },
+  beastClaws: {
+    id: 'beastClaws',
+    name: 'Beast Claws',
+    icon: '🐾',
+    coinCost: 40,
+    cooldownMs: 15_000,
+    damage: 120,
+    maxTargets: 6,
+    description: 'Rakes up to 6 enemies for 120 damage.',
+  },
 };
 
-export const BATTLE_SKILL_IDS: readonly BattleSkillId[] = ['lightning', 'fireball'];
+export const BATTLE_SKILL_IDS: readonly BattleSkillId[] = ['lightning', 'fireball', 'beastClaws'];

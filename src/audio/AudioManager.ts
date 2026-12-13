@@ -40,6 +40,7 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   generatorUpgraded: { freqStart: 360, freqEnd: 740, durationSec: 0.22, type: 'triangle', gain: 0.14 },
   lightningStrike: { freqStart: 980, freqEnd: 260, durationSec: 0.3, type: 'sawtooth', gain: 0.2 },
   fireballStrike: { freqStart: 180, freqEnd: 60, durationSec: 0.4, type: 'sawtooth', gain: 0.22 },
+  beastClawStrike: { freqStart: 620, freqEnd: 180, durationSec: 0.26, type: 'triangle', gain: 0.18 },
   waveEasy: { freqStart: 320, freqEnd: 480, durationSec: 0.2, type: 'sine', gain: 0.12 },
   waveMedium: { freqStart: 280, freqEnd: 520, durationSec: 0.24, type: 'triangle', gain: 0.14 },
   waveHard: { freqStart: 220, freqEnd: 140, durationSec: 0.34, type: 'sawtooth', gain: 0.16 },

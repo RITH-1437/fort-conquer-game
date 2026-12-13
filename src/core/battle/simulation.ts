@@ -55,7 +55,7 @@ export const createBattle = (config: BattleConfig): BattleState => ({
   },
   economy: { points: config.startingPoints, generatorLevel: config.startingGeneratorLevel ?? 1 },
   cardReadyAtMs: {},
-  skillReadyAtMs: { lightning: 0, fireball: 0 },
+  skillReadyAtMs: { lightning: 0, fireball: 0, beastClaws: 0 },
   waves: null,
   defenderHero: { nextAttackAtMs: 0, targetUid: null, shotsFired: 0 },
   outcome: 'ongoing',

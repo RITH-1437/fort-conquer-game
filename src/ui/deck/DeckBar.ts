@@ -115,8 +115,8 @@ export class DeckBar {
     this.root.add([this.upgradeBg, this.upgradeFill, this.upgradeTitle, this.upgradeSub]);
 
     // 2. Monster Deck Cards (center).
-    // Reserve 300 px on the right for the skill controls and TARGET LANE panel.
-    const cardW = Math.max(82, Math.min(136, Math.floor((width - 300 - 220 - 40) / 6)));
+    // Reserve 400 px on the right for three skill controls and the TARGET LANE panel.
+    const cardW = Math.max(82, Math.min(136, Math.floor((width - 400 - 220 - 40) / 6)));
     const cardH = 62;
     const gap = 8;
     const startX = 220;

@@ -524,6 +524,42 @@ export class BattleVfx {
     });
   }
 
+  /** Beast Claws skill: sweeping triple-rake marks with a short impact pulse. */
+  playBeastClawStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
+    points.forEach((point, idx) => {
+      this.scene.time.delayedCall(idx * 45, () => {
+        if (!this.scene.scene.isActive()) return;
+        const claw = this.scene.add.graphics().setDepth(236);
+        claw.lineStyle(5, 0xfef3c7, 0.95);
+        for (let i = 0; i < 3; i++) {
+          const off = (i - 1) * 9;
+          claw.beginPath();
+          claw.moveTo(point.x - 34, point.y - 18 + off);
+          claw.lineTo(point.x - 4, point.y + off);
+          claw.lineTo(point.x + 28, point.y + 14 + off);
+          claw.strokePath();
+        }
+        claw.lineStyle(2, 0xfb7185, 0.9);
+        claw.strokeCircle(point.x, point.y, 14);
+
+        const flash = this.scene.add
+          .circle(point.x, point.y, 8, 0xfef3c7, 0.7)
+          .setDepth(237);
+        this.scene.tweens.add({
+          targets: [claw, flash],
+          alpha: 0,
+          scale: 1.12,
+          duration: 270,
+          ease: 'Cubic.easeOut',
+          onComplete: () => {
+            claw.destroy();
+            flash.destroy();
+          },
+        });
+      });
+    });
+  }
+
   /** 🔥 Fireball skill: a meteor falls onto each hit point and detonates. */
   playFireballStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
     points.forEach((point, idx) => {
@@ -546,6 +582,32 @@ export class BattleVfx {
           onComplete: () => {
             meteor.destroy();
             trail.destroy();
+            const breath = this.scene.add.graphics().setDepth(236);
+            breath.fillStyle(0xf97316, 0.42);
+            breath.fillTriangle(
+              point.x - 18,
+              point.y - 130,
+              point.x - 52,
+              point.y - 18,
+              point.x + 52,
+              point.y - 18,
+            );
+            breath.fillStyle(0xfef08a, 0.72);
+            breath.fillTriangle(
+              point.x - 8,
+              point.y - 96,
+              point.x - 26,
+              point.y - 12,
+              point.x + 26,
+              point.y - 12,
+            );
+            this.scene.tweens.add({
+              targets: breath,
+              alpha: 0,
+              duration: 180,
+              ease: 'Quad.easeOut',
+              onComplete: () => breath.destroy(),
+            });
             const blast = this.scene.add
               .circle(point.x, point.y, 14, 0xf97316, 0.7)
               .setStrokeStyle(2, 0xfef08a, 0.95)

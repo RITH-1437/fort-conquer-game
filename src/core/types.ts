@@ -50,7 +50,7 @@ export type Element = 'physical' | 'fire' | 'radiant' | 'wind';
  * Coins are meta currency, so the UI checks/deducts them; the simulation only
  * enforces the in-battle cooldown and applies the damage.
  */
-export type BattleSkillId = 'lightning' | 'fireball';
+export type BattleSkillId = 'lightning' | 'fireball' | 'beastClaws';
 
 export interface AttackProfile {
   /** Damage per hit against units. */
