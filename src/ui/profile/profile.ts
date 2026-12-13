@@ -628,6 +628,16 @@ const clampFortLevel = (v: unknown): number =>
 /** Player fort HP at a fort level. */
 export const fortHpFor = (level: number): number => FORT_HP_BY_LEVEL[clampFortLevel(level) - 1]!;
 
+/**
+ * Enemy Base Tower HP by stage:
+ * Stage 1 = 2,000 HP; Stage N (N >= 2) = 2,000 + N * 1,000 HP (+1,000 per stage).
+ * Examples: Stage 1 = 2,000, Stage 6 = 8,000, Stage 20 = 22,000.
+ */
+export const enemyFortHpForStage = (stage: number): number => {
+  const s = Math.max(1, Math.floor(stage));
+  return s <= 1 ? 2000 : 2000 + s * 1000;
+};
+
 /** The player's fort HP for battles. */
 export const fortHpOf = (p: PlayerProfile): number => fortHpFor(p.fortLevel);
 

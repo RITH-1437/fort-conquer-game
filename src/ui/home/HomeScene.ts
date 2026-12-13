@@ -34,6 +34,7 @@ import {
   activeHeroLevelOf,
   battleDeck,
   coinReward,
+  enemyFortHpForStage,
   fortHpOf,
   heroConfigOf,
   storageCapacity,
@@ -69,9 +70,6 @@ const C = {
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const COUNTDOWN_STEP_MS = 700;
-
-const enemyFortHpForLevel = (level: number): number =>
-  Math.round(2000 * Math.pow(1.5, Math.max(0, level - 1)));
 
 interface Drifter {
   readonly shape: Phaser.GameObjects.Image | Phaser.GameObjects.Shape;
@@ -719,7 +717,7 @@ export class HomeScene extends Phaser.Scene {
         ...DEFAULT_BATTLE_CONFIG,
         startingGeneratorLevel: this.profile.generatorLevel,
         playerFortHp: fortHpOf(this.profile),
-        enemyFortHp: enemyFortHpForLevel(world.index),
+        enemyFortHp: enemyFortHpForStage(stage),
         defenderHero: heroConfigOf(this.profile),
       },
       catalog,
