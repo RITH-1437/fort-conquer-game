@@ -21,6 +21,17 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
     version: APP_VERSION_LABEL,
+    date: 'Dec 15, 2026',
+    title: 'Store Intros for Every Hero & Monster',
+    tag: 'NEW',
+    highlights: [
+      'Tap any monster card in the Store to watch its intro, then see its full sheet.',
+      'Tap the hero card or any rank card (E to Monarch) to watch that Archer or Wizard intro.',
+      'Intros are skippable with a tap, Esc, Space or Enter.',
+    ],
+  },
+  {
+    version: 'v1.3.1',
     date: 'Dec 14, 2026',
     title: 'Faster Loading, Smoother Battles & Skill Effects',
     tag: 'PERF',
