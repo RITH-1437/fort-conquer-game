@@ -436,7 +436,6 @@ export class StageSelectScene extends Phaser.Scene {
       playerHeroKind: activeHeroKindOf(this.profile),
       enemyFortLevel: world.index,
       deck: battleDeck(this.profile, catalog),
-      showPlaytestControls: false,
       onExitToMenu: () => {
         StageSelectScene.detachWatcher?.();
         const result = last as { played: number; victory: boolean } | null;
