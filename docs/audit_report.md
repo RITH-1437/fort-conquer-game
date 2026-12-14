@@ -15,9 +15,9 @@
 | `npm run check:profile` | ✅ 101 / 101 (in CI) |
 | `npx vitest run` | ✅ 4 / 4 |
 
-**Sign counts:** ✅ 34 · 🔧 2 · ⚡ 2 · 🗑️ 3
+**Sign counts:** ✅ 37 · 🔧 2 · ⚡ 2 · 🗑️ 0
 
-Round outcome: every 🔧 item is resolved or documented, the ⚡ items are done or reasoned out, and the 🗑️ items are cleared except those needing your OK.
+Round outcome: every 🔧 item is resolved or documented, the ⚡ items are done or reasoned out, and every 🗑️ item is cleared.
 
 ---
 
@@ -59,6 +59,9 @@ Round outcome: every 🔧 item is resolved or documented, the ⚡ items are done
 | 32 | Branches | ✅ | `codex-work`, `agy-work`, `cc-new-user-experience`, `oc-work` have no unmerged work | git |
 | 33 | Release tag | ✅ | `v1.2.0` is tagged on GitHub, so the local release branch is redundant | git |
 | 34 | Dead code | ✅ | Removed `showPlaytestControls` and the empty `write_storage_scene.py` | PR #90 |
+| 35 | `oc-work` removed | ✅ | Remote and local branch deleted, `../fc-oc` worktree removed (0 unique commits) | git |
+| 36 | Release branch removed | ✅ | Local `agy-release-v1.2.0` deleted; the `v1.2.0` tag keeps the release | git |
+| 37 | Stash cleaned | ✅ | Superseded `fc-cc` stash dropped (its change is on `main`, PR #87) | git |
 
 ---
 
@@ -84,11 +87,7 @@ Round outcome: every 🔧 item is resolved or documented, the ⚡ items are done
 
 ## 5. 🗑️ Should Remove
 
-| Item | Status | Note |
-| --- | --- | --- |
-| 🗑️ `oc-work` branch and `../fc-oc` worktree | Pending your OK | 0 unique commits; the only leftover file is the body of merged PR #76 |
-| 🗑️ Local branch `agy-release-v1.2.0` | Pending your OK | 0 unique commits; `v1.2.0` tag exists on GitHub |
-| 🗑️ Superseded `fc-cc` stash (two-foot request) | Pending your OK | Already done on `main` (PR #87) |
+Nothing left to remove: `oc-work`, `../fc-oc`, `agy-release-v1.2.0` and the superseded stash were removed this round (✅ 35–37).
 
 *Kept on purpose:*
 - **`public/assets/monsters/gifs/` (9.2 MB):** the game never loads them, but they are approved preview art, so deleting them needs your OK.
@@ -102,6 +101,5 @@ Round outcome: every 🔧 item is resolved or documented, the ⚡ items are done
 
 1. **You:** rotate the OAuth secret if it was shared. Decide on `@vercel/analytics`, the monster GIFs, and balance tooling.
 2. **`cc-work`:** merge the follow-up PR (spec alignment, cost guard, cloud-off UX, OC retirement, this report).
-3. **Cleanup (after your OK):** delete `oc-work` (remote and local), the `../fc-oc` worktree, the local `agy-release-v1.2.0` branch, and the superseded stash.
-4. **`codex-work` / `agy-work`:** merge `origin/main` before their next task. Codex: no more `gh pr` commands, per the new §3.
-5. **`main`:** after each merge, `git pull --ff-only` in the integration folder and rerun the Definition of Done.
+3. **`codex-work` / `agy-work`:** merge `origin/main` before their next task. Codex: no more `gh pr` commands, per the new §3.
+4. **`main`:** after each merge, `git pull --ff-only` in the integration folder and rerun the Definition of Done.
