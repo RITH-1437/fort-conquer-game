@@ -131,3 +131,6 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     2. **`dog + dog + fox` → `emberHound`** (all `walk` — immediately fusable after buying Fox!).
     3. **`dog + dog + tiger` → `savageHound`** (all `walk` — user's explicit `A + A + B` example!).
     4. **`bat + bat + wasp` → `nightStinger`** (all `fly` — early Stage 2 aerial fusion!).
+
+- **[DONE by CC, 2026-12-14] Two-foot walkers can outrange four-foot walkers.** Gorilla's `attack.range` is `0.05`, above the maximum `0.04` range among four-foot walkers; `scripts/fusion-check.ts` validates this.
+- **[DONE by CC, 2026-12-14] Enemy waves can mix four-foot walkers, two-foot walkers, and fliers.** Stage 9's final wave includes each type; `scripts/fusion-check.ts` guards that composition while preserving the staged unlocks.
