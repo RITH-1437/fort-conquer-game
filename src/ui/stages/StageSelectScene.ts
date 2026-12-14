@@ -8,6 +8,8 @@ import { preloadMonsterSprites } from '@rendering/entities/index.ts';
 import type { BattleScene, BattleSceneData } from '@rendering/scenes/BattleScene.ts';
 import { drawWorldBackground, loadWorldBackgroundAsync, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import { showChangelogCard, showErrorPopupCard } from '@rendering/vfx/index.ts';
+import { shouldShowFirstBattleGuide } from '@ui/tutorial/firstBattleGuideEligibility.ts';
+import { showFirstBattleGuide } from '@ui/tutorial/firstBattleGuide.ts';
 import {
   activeHeroKindOf,
   activeHeroLevelOf,
@@ -56,6 +58,7 @@ export class StageSelectScene extends Phaser.Scene {
   private selectedWorld = 0;
   private dynamic!: Phaser.GameObjects.Container;
   private changelogOpen = false;
+  private firstBattleGuideOpen = false;
 
   constructor() {
     super('stages');
@@ -70,6 +73,7 @@ export class StageSelectScene extends Phaser.Scene {
     StageSelectScene.detachWatcher?.();
     this.profile = loadProfile();
     this.changelogOpen = false;
+    this.firstBattleGuideOpen = false;
     const defaultWorld = worldOf(nextStage(this.profile)).index - 1;
     this.selectedWorld =
       data?.worldIndex !== undefined
@@ -108,7 +112,7 @@ export class StageSelectScene extends Phaser.Scene {
     this.navButton(278, 684, 166, 36, 'MONSTER LAB [L]', 0x5b21b6, () => this.scene.start('lab'));
 
     this.input.keyboard?.on('keydown-ESC', () => {
-      if (!this.changelogOpen) this.goHome();
+      if (!this.changelogOpen && !this.firstBattleGuideOpen) this.goHome();
     });
     this.input.keyboard?.on('keydown-S', () => this.scene.start('store'));
     this.input.keyboard?.on('keydown-L', () => this.scene.start('lab'));
@@ -367,6 +371,7 @@ export class StageSelectScene extends Phaser.Scene {
   }
 
   private onStageClick(stage: number, unlocked: boolean): void {
+    if (this.firstBattleGuideOpen) return;
     if (!unlocked) {
       showErrorPopupCard(
         this,
@@ -374,6 +379,14 @@ export class StageSelectScene extends Phaser.Scene {
         `Clear Stage ${stageLabel(Math.max(1, stage - 1))} first to unlock this battle.`,
         { tag: 'STAGES' },
       );
+      return;
+    }
+    if (shouldShowFirstBattleGuide(this.profile, stage)) {
+      this.firstBattleGuideOpen = true;
+      showFirstBattleGuide(this, () => {
+        this.firstBattleGuideOpen = false;
+        this.startBattle(stage);
+      });
       return;
     }
     this.startBattle(stage);

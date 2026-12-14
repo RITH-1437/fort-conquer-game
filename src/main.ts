@@ -6,6 +6,7 @@ import { PauseScene } from '@ui/pause/PauseScene.ts';
 import { StageSelectScene } from '@ui/stages/index.ts';
 import { StoreScene } from '@ui/store/StoreScene.ts';
 import { StorageScene } from '@ui/store/StorageScene.ts';
+import { WeeklyChallengeScene } from '@ui/challenge/WeeklyChallengeScene.ts';
 import { setupMobile } from './mobile.ts';
 
 const game = new Phaser.Game({
@@ -26,7 +27,7 @@ const game = new Phaser.Game({
   // Long-press on touch screens must not open the browser menu over the game.
   disableContextMenu: true,
   // The first scene in the list starts first: the home page.
-  scene: [HomeScene, StageSelectScene, LabScene, StoreScene, StorageScene, BattleScene, PauseScene],
+  scene: [HomeScene, StageSelectScene, LabScene, StoreScene, StorageScene, WeeklyChallengeScene, BattleScene, PauseScene],
 });
 
 setupMobile(game);

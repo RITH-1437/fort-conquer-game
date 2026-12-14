@@ -22,6 +22,17 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
     version: APP_VERSION_LABEL,
     date: 'Dec 14, 2026',
+    title: 'First-Battle Guide & Weekly Challenge',
+    tag: 'NEW',
+    highlights: [
+      'New players get a skippable three-step guide before their first Stage 1 battle.',
+      'A deterministic challenge rule rotates every Monday UTC and applies to the next campaign stage.',
+      'Track a personal best clear time for each weekly challenge and stage on this device.',
+    ],
+  },
+  {
+    version: 'v1.2.0',
+    date: 'Dec 14, 2026',
     title: '10-Star Hybrid Ascension, Final Boss Intros & Full Monster Art',
     tag: 'NEW',
     highlights: [

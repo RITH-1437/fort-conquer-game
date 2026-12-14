@@ -7,6 +7,12 @@ All notable changes, art milestones, balance updates, and bug fixes are document
 
 ---
 
+## v1.3.0 — Dec 14, 2026 (First-Battle Guide & Weekly Challenge)
+
+- Added a skippable three-step guide before a new player's first Stage 1 battle.
+- Added a deterministic weekly rule rotation, applied to the player's next campaign stage.
+- Challenge clears keep campaign rewards and progress, and personal best times are tracked locally per week and stage.
+
 ## v1.2.0 — Dec 14, 2026 (10-Star Hybrid Ascension, Final Boss Intros & Full Monster Art)
 
 - **Hybrid Ascension (PR #86):**
