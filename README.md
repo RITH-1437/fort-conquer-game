@@ -4,6 +4,14 @@ A 5-lane strategy game about capturing and defending forts. Built with TypeScrip
 
 Play online: https://fort-conquer-game.vercel.app/
 
+## Current Release — v1.2.0
+
+- Hybrids can ascend from ★5 to ★10 by fusing three copies at the same star tier.
+- Every stage features a Final Boss intro, and all 52 monsters have custom sprites.
+- Stage 9 mixes four-foot walkers, the two-foot Gorilla, and flying enemies; Gorilla outranges four-foot walkers.
+
+See the [full changelog](public/changelog.html).
+
 ## Google Account & Cloud Save
 
 - Click **Sign in with Google** in the top bar of the Home screen to back up your progress (stages cleared, coins, beasts, hybrids, fort level, and generator level) and continue on any device.
