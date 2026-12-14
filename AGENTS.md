@@ -8,7 +8,7 @@ Four AI agents build this game in parallel. These rules keep them from colliding
 | ----- | ------------- | ------------ | --------------------------------------------------- |
 | CC    | `../fc-cc`    | `cc-work`    | `src/core/`, `src/main.ts`, root config, `docs/`, `tasks/`, `AGENTS.md` |
 | Codex | `../fc-codex` | `codex-work` | `src/data/`, `scripts/` (except `sim-check.ts`), `docs/codex/`, `skills/codex/` |
-| OC    | `../fc-oc`    | `oc-work`    | `src/ui/`, `docs/oc/`, `skills/oc/` — **OC is inactive; its tasks 05 and 06 are `[OPEN]` for AGY and Codex** |
+| OC    | *(retired)*   | *(retired)*  | `src/ui/`, `docs/oc/` — **OC is retired (2026-12-14).** Tasks 05 and 06 are `[DONE]`; `src/ui/` is maintained by CC and AGY. If OC returns, recreate `oc-work` and `../fc-oc` from `main`. |
 | AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`, `public/assets/monsters/`, `public/assets/backgrounds/`, `docs/agy/`, `skills/agy/` |
 
 - **Work only inside your own worktree folder.** The main repo folder (`fort-conquer-game`, checked out on `main`) is for integration only: never create, edit or commit files there.

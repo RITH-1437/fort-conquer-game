@@ -15,7 +15,7 @@ Day-to-day working rules (ownership, git, Definition of Done, how agents communi
 | ----- | ------------- | ------------ | ------------------------------------------ |
 | CC    | `../fc-cc`    | `cc-work`    | `src/core/`, shared contracts, integration |
 | Codex | `../fc-codex` | `codex-work` | `src/data/`, `scripts/` validators         |
-| OC    | `../fc-oc`    | `oc-work`    | `src/ui/`                                  |
+| OC    | *(retired)*   | *(retired)*  | `src/ui/` (now maintained by CC and AGY)   |
 | AGY   | `../fc-agy`   | `agy-work`   | `src/rendering/`, `src/audio/`             |
 
 - **`main` is protected.** Nobody pushes to it, admins included. Work lands only through pull requests; review conversations must be resolved before merging. Force-pushes and deleting `main` are blocked.
