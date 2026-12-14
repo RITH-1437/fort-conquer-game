@@ -39,7 +39,7 @@ import {
   totalOwnedBeasts,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
-import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@core/pwa.ts';
+import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@ui/pwa.ts';
 import { shouldShowFirstBattleGuide } from '@ui/tutorial/firstBattleGuideEligibility.ts';
 import { showFirstBattleGuide } from '@ui/tutorial/firstBattleGuide.ts';
 
@@ -470,7 +470,6 @@ export class HomeScene extends Phaser.Scene {
     const stage = nextStage(this.profile);
     const bossTag = isBossStage(stage) ? ' · BOSS' : '';
     const hybrids = Object.values(this.profile.hybrids).filter((t) => t > 0).length;
-    const hasStagesScene = Boolean(this.scene.get('stages'));
 
     // Primary Hero CTA.
     this.actionButton(
@@ -488,24 +487,15 @@ export class HomeScene extends Phaser.Scene {
 
     // Secondary navigation row.
     const rowY = 472;
-    if (hasStagesScene) {
-      this.actionButton(width / 2 - 270, rowY, 240, 66, 'STAGES', `${Math.min(this.profile.stagesCleared, MAX_STAGE)}/${MAX_STAGE} cleared`, 0x0f766e, 0x0d9488, false, () =>
-        this.scene.start('stages'),
-      );
-      this.actionButton(width / 2, rowY, 240, 66, 'MONSTER LAB', `${hybrids}/${HYBRID_MONSTERS.length} hybrids · L`, 0x6d28d9, 0x7c3aed, false, () =>
-        this.openLab(),
-      );
-      this.actionButton(width / 2 + 270, rowY, 240, 66, 'STORE', `${this.profile.coins} coins · S`, 0xb45309, 0xd97706, false, () =>
-        this.openStore(),
-      );
-    } else {
-      this.actionButton(width / 2 - 146, rowY, 264, 68, 'MONSTER LAB', `Fuse & upgrade (${hybrids}/${HYBRID_MONSTERS.length}) · L`, 0x6d28d9, 0x7c3aed, false, () =>
-        this.openLab(),
-      );
-      this.actionButton(width / 2 + 146, rowY, 264, 68, 'STORE', `${this.profile.coins} coins · S`, 0xb45309, 0xd97706, false, () =>
-        this.openStore(),
-      );
-    }
+    this.actionButton(width / 2 - 270, rowY, 240, 66, 'STAGES', `${Math.min(this.profile.stagesCleared, MAX_STAGE)}/${MAX_STAGE} cleared`, 0x0f766e, 0x0d9488, false, () =>
+      this.goTo('stages'),
+    );
+    this.actionButton(width / 2, rowY, 240, 66, 'MONSTER LAB', `${hybrids}/${HYBRID_MONSTERS.length} hybrids · L`, 0x6d28d9, 0x7c3aed, false, () =>
+      this.openLab(),
+    );
+    this.actionButton(width / 2 + 270, rowY, 240, 66, 'STORE', `${this.profile.coins} coins · S`, 0xb45309, 0xd97706, false, () =>
+      this.openStore(),
+    );
 
     this.actionButton(
       width / 2,
@@ -661,17 +651,30 @@ export class HomeScene extends Phaser.Scene {
 
   private openLab(): void {
     if (this.starting || this.modalOpen) return;
-    this.scene.start('lab');
+    this.goTo('lab');
   }
 
   private openStore(): void {
     if (this.starting || this.modalOpen) return;
-    this.scene.start('store');
+    this.goTo('store');
   }
 
   private openWeeklyChallenge(): void {
     if (this.starting || this.modalOpen) return;
-    this.scene.start('weekly');
+    this.goTo('weekly');
+  }
+
+  /**
+   * Starts a scene, waiting first if it is still being lazy-loaded at boot
+   * (see `secondaryScenesReady` in main.ts).
+   */
+  private goTo(key: string, data?: object): void {
+    if (this.scene.get(key)) {
+      this.scene.start(key, data);
+      return;
+    }
+    const ready = this.registry.get('secondaryScenesReady') as Promise<void> | undefined;
+    void ready?.then(() => this.scene.start(key, data));
   }
 
   /** Covers the menu cleanly with a focused stage-ready screen, then launches BattleScene. */
@@ -783,7 +786,6 @@ export class HomeScene extends Phaser.Scene {
       playerHeroKind: activeHeroKindOf(this.profile),
       enemyFortLevel: world.index,
       deck: battleDeck(this.profile, catalog),
-      showPlaytestControls: false,
       onExitToMenu: () => {
         HomeScene.detachWatcher?.();
         const result = last as { played: number; victory: boolean } | null;
@@ -796,6 +798,6 @@ export class HomeScene extends Phaser.Scene {
         scenes.start('home', { toast } satisfies HomeSceneData);
       },
     };
-    this.scene.start('battle', data);
+    this.goTo('battle', data);
   }
 }
