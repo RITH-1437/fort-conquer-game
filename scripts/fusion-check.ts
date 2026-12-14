@@ -11,6 +11,7 @@
 import { ALL_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '../src/data/monsters/catalog.ts';
 import { enemyPoolForStage, STARTER_BEASTS, storeBeastsAt, storeUnlockStage } from '../src/data/monsters/unlocks.ts';
 import { BASE_MONSTERS } from '../src/data/monsters/base.ts';
+import { buildStageDef } from '../src/core/waves/stages.ts';
 import { FUSION_RECIPES } from '../src/data/fusion/recipes.ts';
 import { HYBRID_MONSTERS } from '../src/data/fusion/hybrids.ts';
 import { COST_ANCHORS, costForStats, hybridCost } from '../src/data/fusion/cost.ts';
@@ -63,6 +64,18 @@ for (const anchor of COST_ANCHORS) {
 // 2. Every base monster's authored cost matches its own statline.
 for (const m of BASE_MONSTERS) {
   check(`${m.id} cost matches its statline`, m.cost === costForStats(m), `${m.cost} vs ${costForStats(m)}`);
+}
+
+// Gorilla is the current two-foot walker; its reach should exceed every quadruped walker.
+{
+  const gorilla = BASE_MONSTERS.find((m) => m.id === 'gorilla');
+  const fourFootWalkers = BASE_MONSTERS.filter((m) => m.movement === 'walk' && m.id !== 'gorilla');
+  const maxFourFootRange = Math.max(...fourFootWalkers.map((m) => m.attack.range));
+  check(
+    'two-foot gorilla outranges four-foot walkers',
+    gorilla !== undefined && fourFootWalkers.length > 0 && gorilla.attack.range > maxFourFootRange,
+    `gorilla=${gorilla?.attack.range ?? 'missing'}, four-foot max=${maxFourFootRange}`,
+  );
 }
 
 // 3. Roster integrity.
@@ -245,6 +258,14 @@ for (const h of HYBRID_MONSTERS) {
     const playerCanOwnFlier = storeBeastsAt(stage - 1).some((m) => m.movement === 'fly');
     if (firstEnemyFlier.length > 0) check(`stage ${stage}: enemy fliers only after the Store offered a flier`, playerCanOwnFlier);
   }
+  const stageNineFinal = buildStageDef(9, enemyPoolForStage(9)).waves[2]!;
+  const finalEnemies = stageNineFinal.spawns.map((spawn) => spawn.monsterId);
+  check(
+    'Stage 9 final wave mixes four-foot, two-foot, and flying enemies',
+    finalEnemies.some((id) => id !== 'gorilla' && MONSTER_CATALOG[id]?.movement === 'walk') &&
+      finalEnemies.includes('gorilla') &&
+      finalEnemies.some((id) => MONSTER_CATALOG[id]?.movement === 'fly'),
+  );
   check('stronger beasts unlock later', storeUnlockStage('dragon') > storeUnlockStage('lion') && storeUnlockStage('lion') > storeUnlockStage('dog'));
   check('full enemy pool keeps a distinct warden and boss', ENEMY_POOL.warden !== ENEMY_POOL.boss);
 }

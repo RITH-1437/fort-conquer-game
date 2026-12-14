@@ -142,7 +142,7 @@ const base: readonly MonsterDef[] = [
     movement: 'walk',
     durability: 70,
     speed: 0.09,
-    attack: { damage: 12, range: 0.03, intervalMs: 900, targets: ['ground'] },
+    attack: { damage: 12, range: 0.05, intervalMs: 900, targets: ['ground'] },
     breachDamage: 30,
     cost: 6,
     summonCooldownMs: 2600,
