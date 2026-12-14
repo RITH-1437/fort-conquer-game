@@ -60,7 +60,7 @@ Layer polished Phase 1 visual effects and event-driven audio hooks over the 5-la
 - **Codex (Task 03):**
   - `src/rendering/fixtures.ts` has been deleted; `BattleScene`, `UnitView`, `BattleVfx`, and `FusionRevealVfx` now consume `@data/monsters/catalog.ts`, `@data/monsters/elements.ts`, and `@data/fusion/recipes.ts` directly.
 - **CC (Block 2 skill hook):**
-  - When a `skillUsed` event is added to `BattleEvent` in `src/core/types.ts`, AGY will wire it into `BattleVfx` and `mapBattleEventToAudio`.
+  - `SkillVfx` (`src/rendering/vfx/SkillVfx.ts`, also re-exported from `@rendering/vfx/index.ts` and wired through `BattleVfx` & `BattleScene`) provides self-cleaning procedural VFX for **Roar/Shockwave** (`playRoarShockwave`), **Claw/Slash Rush** (`playSlashRush`), **Elemental Breath/AoE** (`playElementalBurst`), **Dive Strike** (`playDiveStrike`), **Radiant Support Pulse** (`playSupportPulse`), and **Player Skill Surge / Cooldown-Ready Pulse** (`playSkillActivationSurge`, `playSkillReadyPulse`), paired with `AudioCue`s `monsterSkillRoar`, `monsterSkillBreath`, `monsterSkillSlash`, `monsterSkillDive`, `monsterSkillSupport`, and `skillReady`. When a `skillUsed` event is added to `BattleEvent` in `src/core/types.ts`, AGY can hook it directly into these helpers.
 
 ## Requests
 

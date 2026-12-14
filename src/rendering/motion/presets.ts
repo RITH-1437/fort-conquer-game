@@ -20,6 +20,8 @@ export interface PopUpOptions {
   readonly toAlpha?: number;
   /** Upward settle distance in pixels (starts at y + liftY, settles at y). */
   readonly liftY?: number;
+  readonly ease?: string;
+  readonly killExisting?: boolean;
   readonly onComplete?: () => void;
 }
 
@@ -32,6 +34,7 @@ export interface DropOptions {
   readonly fromAlpha?: number;
   /** Apply a brief squash-and-stretch settle pulse after landing. */
   readonly squash?: boolean;
+  readonly killExisting?: boolean;
   readonly onComplete?: () => void;
 }
 
@@ -48,6 +51,8 @@ export interface RevealOptions {
   readonly holdMs?: number;
   readonly fadeOutMs?: number;
   readonly destroyOnComplete?: boolean;
+  readonly ease?: string;
+  readonly killExisting?: boolean;
   readonly onComplete?: () => void;
 }
 
@@ -58,6 +63,9 @@ export interface ShakeOptions {
   /** True resting x-coordinate so rapid consecutive shakes never drift off-center. */
   readonly originX?: number;
 }
+
+const isUsable = (scene: Phaser.Scene, target: MotionTarget): boolean =>
+  target.active !== false && scene.sys?.isActive() !== false;
 
 /**
  * popUp: springy scale-in + fade-in with an optional upward settle.
@@ -75,6 +83,11 @@ export const popUp = (
   const fromAlpha = options.fromAlpha ?? 0;
   const toAlpha = options.toAlpha ?? 1;
   const liftY = options.liftY ?? 10;
+  const ease = options.ease ?? 'Back.easeOut';
+
+  if (options.killExisting) {
+    scene.tweens.killTweensOf(target);
+  }
 
   const finalY = target.y;
   target.scaleX = fromScale;
@@ -90,8 +103,9 @@ export const popUp = (
     y: finalY,
     duration,
     delay,
-    ease: 'Back.easeOut',
+    ease,
     onComplete: () => {
+      if (!isUsable(scene, target)) return;
       options.onComplete?.();
     },
   });
@@ -100,7 +114,7 @@ export const popUp = (
 /**
  * drop: elevated drop-in onto a target position with a crisp landing bounce
  * and optional squash-and-stretch settle.
- * Used for ground unit summons and wave entries into lanes 0..4.
+ * Used for ground unit summons, card drops, and wave entries into lanes 0..4.
  */
 export const drop = (
   scene: Phaser.Scene,
@@ -114,23 +128,28 @@ export const drop = (
   const fromAlpha = options.fromAlpha ?? 0;
   const squash = options.squash ?? true;
 
+  if (options.killExisting) {
+    scene.tweens.killTweensOf(target);
+  }
+
   const finalY = target.y;
   target.y = finalY - dropHeight;
   target.alpha = fromAlpha;
-  target.scaleX = toScale * 0.88;
-  target.scaleY = toScale * 1.12;
+  target.scaleX = toScale * 0.86;
+  target.scaleY = toScale * 1.14;
 
   return scene.tweens.add({
     targets: target,
     y: finalY,
     alpha: 1,
-    scaleX: squash ? toScale * 1.14 : toScale,
-    scaleY: squash ? toScale * 0.86 : toScale,
+    scaleX: squash ? toScale * 1.16 : toScale,
+    scaleY: squash ? toScale * 0.84 : toScale,
     duration,
     delay,
     ease: 'Bounce.easeOut',
     onComplete: () => {
-      if (!squash || target.active === false) {
+      if (!isUsable(scene, target)) return;
+      if (!squash) {
         target.scaleX = toScale;
         target.scaleY = toScale;
         options.onComplete?.();
@@ -143,6 +162,7 @@ export const drop = (
         duration: 130,
         ease: 'Back.easeOut',
         onComplete: () => {
+          if (!isUsable(scene, target)) return;
           options.onComplete?.();
         },
       });
@@ -168,6 +188,11 @@ export const reveal = (
   const holdMs = options.holdMs ?? 0;
   const fadeOutMs = options.fadeOutMs ?? 280;
   const destroyOnComplete = options.destroyOnComplete ?? false;
+  const ease = options.ease ?? 'Cubic.easeOut';
+
+  if (options.killExisting) {
+    scene.tweens.killTweensOf(target);
+  }
 
   const finalX = target.x;
   const finalY = target.y;
@@ -187,9 +212,10 @@ export const reveal = (
     alpha: 1,
     duration,
     delay,
-    ease: 'Cubic.easeOut',
+    ease,
     onComplete: () => {
-      if (holdMs <= 0 || target.active === false) {
+      if (!isUsable(scene, target)) return;
+      if (holdMs <= 0) {
         options.onComplete?.();
         return;
       }
@@ -204,7 +230,9 @@ export const reveal = (
           if (destroyOnComplete && target.active !== false) {
             target.destroy?.();
           }
-          options.onComplete?.();
+          if (scene.sys?.isActive() !== false) {
+            options.onComplete?.();
+          }
         },
       });
     },
@@ -235,7 +263,9 @@ export const shake = (
     repeat: repeats,
     ease: 'Sine.easeInOut',
     onComplete: () => {
-      target.x = originX;
+      if (target.active !== false) {
+        target.x = originX;
+      }
     },
   });
 };
