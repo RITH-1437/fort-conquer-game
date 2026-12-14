@@ -7,6 +7,12 @@ All notable changes, art milestones, balance updates, and bug fixes are document
 
 ---
 
+## v1.3.3 — Dec 15, 2026 (A Different Final Boss Every Stage)
+
+- **Boss variety:** odd stages get a walking boss and even stages a flying one, rotating through strong unlocked beasts (15 distinct across 100 stages; was 10, with Wyvern on every stage from 27 on and 83% fliers).
+- **Milestones** (every 5th stage) use the strongest boss of their type, and a stage never repeats the previous boss when another fits.
+- `check:data` now guards boss variety (fly share, repeats, distinct count, milestone strength).
+
 ## v1.3.2 — Dec 15, 2026 (Store Intros for Every Hero & Monster)
 
 - **Store:** tapping any monster card plays its intro, then opens its sheet; tapping the hero card or any rank card plays that Archer or Wizard intro.

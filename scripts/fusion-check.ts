@@ -267,6 +267,17 @@ for (const h of HYBRID_MONSTERS) {
       finalEnemies.includes('gorilla') &&
       finalEnemies.some((id) => MONSTER_CATALOG[id]?.movement === 'fly'),
   );
+  // Stage bosses vary: walk and fly alternate, no back-to-back repeats, milestones stay strong.
+  {
+    const bosses = Array.from({ length: 100 }, (_, i) => enemyPoolForStage(i + 1).boss);
+    const flyBosses = bosses.filter((id) => MONSTER_CATALOG[id]?.movement === 'fly').length;
+    const repeats = bosses.filter((id, i) => i > 0 && id === bosses[i - 1]).length;
+    check('stage bosses are not mostly fliers (30-70% fly)', flyBosses >= 30 && flyBosses <= 70, `${flyBosses}/100 fly`);
+    check('stage bosses rarely repeat back to back', repeats <= 1, `${repeats} repeats`);
+    check('stage bosses use at least 12 different beasts', new Set(bosses).size >= 12, `${new Set(bosses).size} distinct`);
+    const weakMilestones = [10, 15, 20, 25, 30, 40, 50, 75, 100].filter((st) => (MONSTER_CATALOG[bosses[st - 1]!]?.cost ?? 0) < 6);
+    check('milestone bosses from stage 10 cost 6+', weakMilestones.length === 0, weakMilestones.join(','));
+  }
   check('stronger beasts unlock later', storeUnlockStage('dragon') > storeUnlockStage('lion') && storeUnlockStage('lion') > storeUnlockStage('dog'));
   check('full enemy pool keeps a distinct warden and boss', ENEMY_POOL.warden !== ENEMY_POOL.boss);
 }
