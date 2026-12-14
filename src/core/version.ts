@@ -8,5 +8,5 @@
  * `npm run check:profile` fails when the changelog and this constant drift.
  * See `docs/VERSIONING.md`.
  */
-export const APP_VERSION = '1.3.1';
+export const APP_VERSION = '1.3.2';
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;

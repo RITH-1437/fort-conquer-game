@@ -101,6 +101,8 @@ export class StoreScene extends Phaser.Scene {
   private wizardPreviewLevel = 1;
   private changelogOpen = false;
   private detailOpen = false;
+  /** True while an intro cutscene plays, so Store hotkeys (ESC ➜ Home) wait. */
+  private introOpen = false;
   private static readonly PER_PAGE = 10;
 
   constructor() {
@@ -119,6 +121,7 @@ export class StoreScene extends Phaser.Scene {
     this.message = '';
     this.changelogOpen = false;
     this.detailOpen = false;
+    this.introOpen = false;
     const { width, height } = this.scale;
     this.add.rectangle(width / 2, height / 2, width, height, C.bg);
     this.add
@@ -140,7 +143,7 @@ export class StoreScene extends Phaser.Scene {
       });
     });
     this.input.keyboard?.on('keydown-ESC', () => {
-      if (!this.changelogOpen && !this.detailOpen) this.goHome();
+      if (!this.changelogOpen && !this.detailOpen && !this.introOpen) this.goHome();
     });
 
     this.panel(30, 100, 830, 590, '');
@@ -262,7 +265,10 @@ export class StoreScene extends Phaser.Scene {
     const cardH = 372;
     const card = this.add
       .rectangle(cardX, cardY, cardW, cardH, 0x0d1522)
-      .setStrokeStyle(2, preview.auraHex, 0.9);
+      .setStrokeStyle(2, preview.auraHex, 0.9)
+      .setInteractive({ useHandCursor: true });
+    // Tapping the hero card plays the intro for the previewed rank.
+    card.on('pointerdown', () => this.playHeroIntro(isWiz, preview.level));
     const auraOuter = this.add.circle(cardX, cardY - 12, 118, preview.auraHex, 0.14);
     const auraInner = this.add
       .circle(cardX, cardY - 12, 86, preview.auraHex, 0.2)
@@ -320,13 +326,7 @@ export class StoreScene extends Phaser.Scene {
       28,
       '▶ INTRO',
       isWiz ? 0x581c87 : 0x0c4a6e,
-      () => {
-        if (isWiz) {
-          showWizardHeroIntro(this, this.wizardPreviewLevel);
-        } else {
-          showArcherHeroIntro(this, this.heroPreviewLevel);
-        }
-      },
+      () => this.playHeroIntro(isWiz, isWiz ? this.wizardPreviewLevel : this.heroPreviewLevel),
       this.dynamic,
     );
 
@@ -436,7 +436,7 @@ export class StoreScene extends Phaser.Scene {
               : `Wizard ascended to ${r.label} (${r.title})!`;
             this.refresh();
             if (wasLocked) {
-              showWizardHeroIntro(this, this.profile.wizardLevel);
+              this.playHeroIntro(true, this.profile.wizardLevel);
             } else {
               showSuccessPopupCard(
                 this,
@@ -501,9 +501,12 @@ export class StoreScene extends Phaser.Scene {
         if (!selected) bg.setStrokeStyle(1.2, owned ? 0x3b4d68 : 0x1e293b);
       });
       bg.on('pointerdown', () => {
+        if (this.introOpen) return;
         if (isWiz) this.wizardPreviewLevel = rank.level;
         else this.heroPreviewLevel = rank.level;
         this.refresh();
+        // Every hero rank card plays its own intro.
+        this.playHeroIntro(isWiz, rank.level);
       });
     });
   }
@@ -568,7 +571,8 @@ export class StoreScene extends Phaser.Scene {
     // Clicking the card body opens the full monster sheet (the BUY / SELL buttons
     // sit above it, so they still win the click).
     card.bg.setInteractive({ useHandCursor: true });
-    card.bg.on('pointerdown', () => this.openMonsterDetail(m));
+    // Every monster card plays its intro first, then opens the monster sheet.
+    card.bg.on('pointerdown', () => this.playMonsterIntro(m, () => this.openMonsterDetail(m)));
     this.dynamic.add(card.container);
 
     if (locked) {
@@ -591,6 +595,27 @@ export class StoreScene extends Phaser.Scene {
         this.sellBeastById(m);
       }, this.dynamic);
     }
+  }
+
+  /** Plays a monster's intro cutscene (skippable), then runs `then`. */
+  private playMonsterIntro(m: MonsterDef, then?: () => void): void {
+    if (this.introOpen) return;
+    this.introOpen = true;
+    showMonsterIntro(this, m, () => {
+      this.introOpen = false;
+      then?.();
+    });
+  }
+
+  /** Plays the Archer or Wizard intro for a hero rank level (skippable). */
+  private playHeroIntro(isWiz: boolean, level: number): void {
+    if (this.introOpen) return;
+    this.introOpen = true;
+    const done = (): void => {
+      this.introOpen = false;
+    };
+    if (isWiz) showWizardHeroIntro(this, Math.max(1, level), done);
+    else showArcherHeroIntro(this, level, done);
   }
 
   /** Opens the full beast sheet for a Store card click (works for locked cards too). */
@@ -662,7 +687,7 @@ export class StoreScene extends Phaser.Scene {
     this.message = '';
     this.refresh();
     if (!wasUnlocked) {
-      showMonsterIntro(this, m);
+      this.playMonsterIntro(m);
     } else {
       showSuccessPopupCard(
         this,

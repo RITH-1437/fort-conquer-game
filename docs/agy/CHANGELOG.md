@@ -7,6 +7,11 @@ All notable changes, art milestones, balance updates, and bug fixes are document
 
 ---
 
+## v1.3.2 — Dec 15, 2026 (Store Intros for Every Hero & Monster)
+
+- **Store:** tapping any monster card plays its intro, then opens its sheet; tapping the hero card or any rank card plays that Archer or Wizard intro.
+- Intros are skippable (tap, Esc, Space, Enter), and Esc during an intro no longer leaves the Store.
+
 ## v1.3.1 — Dec 14, 2026 (Faster Loading, Smoother Battles & Skill Effects)
 
 - **Performance (PR #90):** scenes load lazily, so the start-up chunk shrank from 277 kB to 140 kB (Phaser loads separately).
