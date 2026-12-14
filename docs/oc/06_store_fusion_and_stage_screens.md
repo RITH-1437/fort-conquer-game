@@ -1,4 +1,4 @@
-# 06 — Store, Monster Lab & Stage Screens `[REVIEW] (helper: AGY)` (Lab, Store and home menu done by CC; Stage Select & Lab/Store polish by AGY)
+# 06 — Store, Monster Lab & Stage Screens `[DONE]` (helper: AGY) (Lab, Store and home menu done by CC; Stage Select & Lab/Store polish by AGY)
 
 - **Original owner:** OC (inactive). **Suggested helper:** Codex.
 - **Depends on:** `03_monster_roster_and_fusion_rules.md` ✅, `04_store_economy_and_validator.md` ✅ (both on `main`), and `05_battle_hud_deck_and_lane_picker.md` for the battle hand-off.
