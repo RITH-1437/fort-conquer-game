@@ -22,6 +22,17 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
     version: APP_VERSION_LABEL,
     date: 'Dec 14, 2026',
+    title: 'Faster Loading, Smoother Battles & Skill Effects',
+    tag: 'PERF',
+    highlights: [
+      'The game opens faster: its start-up code is about half its previous size.',
+      'Smoother walking and flying animations, new skill effects, and polished wave, boss and Lab reveals.',
+      'The Stages button now always shows on first launch, and Cloud Save explains clearly when it is off.',
+    ],
+  },
+  {
+    version: 'v1.3.0',
+    date: 'Dec 14, 2026',
     title: 'First-Battle Guide & Weekly Challenge',
     tag: 'NEW',
     highlights: [

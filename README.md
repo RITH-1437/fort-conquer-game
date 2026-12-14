@@ -3,7 +3,7 @@
 **5-lane monster strategy game** · summon beasts ➜ push lanes ➜ break the enemy fort.
 
 [![Play](https://img.shields.io/badge/▶_Play_now-fort--conquer--game.vercel.app-2563eb)](https://fort-conquer-game.vercel.app/)
-[![Version](https://img.shields.io/badge/version-v1.3.0-16a34a)](public/changelog.html)
+[![Version](https://img.shields.io/badge/version-v1.3.1-16a34a)](public/changelog.html)
 [![CI](https://github.com/RITH-1437/fort-conquer-game/actions/workflows/ci.yml/badge.svg)](https://github.com/RITH-1437/fort-conquer-game/actions/workflows/ci.yml)
 
 `TypeScript` · `Phaser 3` · `Vite` · `Supabase` · `Vercel`

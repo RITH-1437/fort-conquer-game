@@ -7,6 +7,12 @@ All notable changes, art milestones, balance updates, and bug fixes are document
 
 ---
 
+## v1.3.1 — Dec 14, 2026 (Faster Loading, Smoother Battles & Skill Effects)
+
+- **Performance (PR #90):** scenes load lazily, so the start-up chunk shrank from 277 kB to 140 kB (Phaser loads separately).
+- **Battle polish (PR #92):** smoother two-foot, four-foot and fly animations, new skill VFX, polished wave, boss and Lab reveals, and new audio hooks.
+- **Fixes (PR #90, PR #91):** the STAGES button always shows on first launch, early taps wait for scenes to load, and players see a clear message when Cloud Save is off.
+
 ## v1.3.0 — Dec 14, 2026 (First-Battle Guide & Weekly Challenge)
 
 - Added a skippable three-step guide before a new player's first Stage 1 battle.
