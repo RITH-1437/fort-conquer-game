@@ -14,7 +14,7 @@ description: Codex role for Fort Conquer Rebuild — owner of monster roster dat
 
 ## Rules
 
-1. **Push only to `codex-work`.** `main` is protected: changes reach it only through a pull request. Never push to `main` or another agent's branch.
+1. **Push only to `codex-work`.** Never push to `main` or another agent's branch. **Codex does not open, edit or merge pull requests.** When a task is done: merge `origin/main`, run the §7 checks, push, set the task to `[REVIEW]` and add a *Ready for PR* note (commit, checks run). CC or AGY opens and merges the PR.
 2. **Dependency-first:** Before starting a task, check its *Depends on*. Finish incomplete prerequisites first.
 3. **Never edit `src/core/`.** `types.ts` is CC's contract. If a field is missing, add an `[OPEN]` note under `docs/cc/` for CC instead of forking the type.
 4. **Cost is derived, never authored twice.** `src/data/fusion/cost.ts` is the single cost curve. Every monster's `cost` must equal `costForStats` (base) or `hybridCost` (hybrid), and the anchors Dog 2 / Tiger 5 / Lion 6 must reproduce from their own statlines.

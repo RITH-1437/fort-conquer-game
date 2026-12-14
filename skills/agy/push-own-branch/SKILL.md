@@ -65,4 +65,4 @@ gh pr create --base main --head agy-work --title "Task NN: <what>" --body-file <
 gh pr edit <pr-number> --title "Task NN: <what>" --body-file <path-to-body.md>
 ```
 
-Never merge PRs yourself unless the user explicitly asks you to.
+AGY (with CC) is one of the two agents allowed to open and merge PRs, including PRs for `codex-work` and `oc-work` once their task doc says *Ready for PR*. Merge only when CI is green, the branch is current with `origin/main`, and the Definition of Done holds: `gh pr merge <n> --merge`.

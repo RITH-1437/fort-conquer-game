@@ -524,6 +524,42 @@ export class BattleVfx {
     });
   }
 
+  /** Beast Claws skill: sweeping triple-rake marks with a short impact pulse. */
+  playBeastClawStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
+    points.forEach((point, idx) => {
+      this.scene.time.delayedCall(idx * 45, () => {
+        if (!this.scene.scene.isActive()) return;
+        const claw = this.scene.add.graphics().setDepth(236);
+        claw.lineStyle(5, 0xfef3c7, 0.95);
+        for (let i = 0; i < 3; i++) {
+          const off = (i - 1) * 9;
+          claw.beginPath();
+          claw.moveTo(point.x - 34, point.y - 18 + off);
+          claw.lineTo(point.x - 4, point.y + off);
+          claw.lineTo(point.x + 28, point.y + 14 + off);
+          claw.strokePath();
+        }
+        claw.lineStyle(2, 0xfb7185, 0.9);
+        claw.strokeCircle(point.x, point.y, 14);
+
+        const flash = this.scene.add
+          .circle(point.x, point.y, 8, 0xfef3c7, 0.7)
+          .setDepth(237);
+        this.scene.tweens.add({
+          targets: [claw, flash],
+          alpha: 0,
+          scale: 1.12,
+          duration: 270,
+          ease: 'Cubic.easeOut',
+          onComplete: () => {
+            claw.destroy();
+            flash.destroy();
+          },
+        });
+      });
+    });
+  }
+
   /** 🔥 Fireball skill: a meteor falls onto each hit point and detonates. */
   playFireballStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
     points.forEach((point, idx) => {
@@ -546,6 +582,32 @@ export class BattleVfx {
           onComplete: () => {
             meteor.destroy();
             trail.destroy();
+            const breath = this.scene.add.graphics().setDepth(236);
+            breath.fillStyle(0xf97316, 0.42);
+            breath.fillTriangle(
+              point.x - 18,
+              point.y - 130,
+              point.x - 52,
+              point.y - 18,
+              point.x + 52,
+              point.y - 18,
+            );
+            breath.fillStyle(0xfef08a, 0.72);
+            breath.fillTriangle(
+              point.x - 8,
+              point.y - 96,
+              point.x - 26,
+              point.y - 12,
+              point.x + 26,
+              point.y - 12,
+            );
+            this.scene.tweens.add({
+              targets: breath,
+              alpha: 0,
+              duration: 180,
+              ease: 'Quad.easeOut',
+              onComplete: () => breath.destroy(),
+            });
             const blast = this.scene.add
               .circle(point.x, point.y, 14, 0xf97316, 0.7)
               .setStrokeStyle(2, 0xfef08a, 0.95)
@@ -633,12 +695,82 @@ export class BattleVfx {
     bounds: BattlefieldBounds,
     stage: number,
     tier: number,
+    bossName = 'Final Boss',
   ): void {
     const centerX = (bounds.leftX + bounds.rightX) / 2;
     const spanW = bounds.rightX - bounds.leftX;
     const isMilestone = stage % 5 === 0 && tier > 0;
     const beamColor = isMilestone ? 0xf43f5e : 0xf59e0b;
     const strokeColor = isMilestone ? 0xfde047 : 0xfca5a5;
+
+    // Full-screen 2-second boss-intro alert: warning scanlines, a pulsing crown,
+    // and a named boss panel centered over the battlefield.
+    const alertBackdrop = this.scene.add
+      .rectangle(centerX, laneCenterY, spanW, laneHeight + 220, 0x18050b, 0.28)
+      .setStrokeStyle(3, beamColor, 0.72)
+      .setDepth(301);
+    this.scene.tweens.add({
+      targets: alertBackdrop,
+      alpha: 0,
+      duration: 2000,
+      ease: 'Cubic.easeIn',
+      onComplete: () => alertBackdrop.destroy(),
+    });
+
+    const alertRing = this.scene.add
+      .circle(centerX, laneCenterY, 58, beamColor, 0.12)
+      .setStrokeStyle(5, strokeColor, 0.95)
+      .setDepth(302);
+    const ringCore = this.scene.add
+      .circle(centerX, laneCenterY, 34, 0x020617, 0.82)
+      .setStrokeStyle(2, 0xfef3c7, 0.9)
+      .setDepth(303);
+    const crown = this.scene.add
+      .text(centerX, laneCenterY - 16, '☠', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '34px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        stroke: '#020617',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setDepth(304);
+    const nameLabel = this.scene.add
+      .text(centerX, laneCenterY + 46, bossName.toUpperCase(), {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#fef3c7',
+        stroke: '#450a0a',
+        strokeThickness: 5,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(304);
+
+    this.scene.tweens.add({
+      targets: [alertRing, ringCore],
+      scale: 1.24,
+      alpha: 0.38,
+      duration: 420,
+      yoyo: true,
+      repeat: 2,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        alertRing.destroy();
+        ringCore.destroy();
+        crown.destroy();
+        nameLabel.destroy();
+      },
+    });
+    this.scene.tweens.add({
+      targets: [crown, nameLabel],
+      alpha: 0,
+      delay: 1550,
+      duration: 350,
+      ease: 'Quad.easeOut',
+    });
 
     const beam = this.scene.add
       .rectangle(centerX, laneCenterY, spanW, laneHeight - 6, beamColor, isMilestone ? 0.28 : 0.2)

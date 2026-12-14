@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 
 /**
- * PWA install prompt & automatic update handling.
+ * PWA install prompt & automatic update handling (browser-only, so it lives
+ * in src/ui rather than the headless src/core).
  * - Registers `/sw.js` and checks for updates on launch and when returning to the window.
  * - Automatically reloads once when a newly deployed service worker takes control,
  *   so installed desktop/mobile PWAs stay up to date without reinstalling.

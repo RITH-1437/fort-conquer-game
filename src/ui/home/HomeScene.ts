@@ -17,17 +17,9 @@ import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene
 import { popUp } from '@rendering/motion/index.ts';
 import { shouldAutoPlayArcherIntro, showArcherHeroIntro, showChangelogCard } from '@rendering/vfx/index.ts';
 import { addPortrait } from '@ui/common/portrait.ts';
-import {
-  createGoogleSignInButton,
-  getCloudState,
-  initCloudSync,
-  showCloudAccountModal,
-  showSaveConflictModal,
-  signInWithGoogle,
-  subscribeCloudState,
-  subscribeProfileApplied,
-  type CloudSyncState,
-  type GoogleSignInButtonHandle,
+import type {
+  CloudSyncState,
+  GoogleSignInButtonHandle,
 } from '@ui/cloud/index.ts';
 import {
   activeHeroKindOf,
@@ -47,7 +39,7 @@ import {
   totalOwnedBeasts,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
-import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@core/pwa.ts';
+import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@ui/pwa.ts';
 import { shouldShowFirstBattleGuide } from '@ui/tutorial/firstBattleGuideEligibility.ts';
 import { showFirstBattleGuide } from '@ui/tutorial/firstBattleGuide.ts';
 
@@ -83,6 +75,22 @@ interface Drifter {
 export interface HomeSceneData {
   readonly toast?: string;
 }
+
+type CloudModule = typeof import('@ui/cloud/index.ts');
+let cloudModule: CloudModule | null = null;
+const loadCloudModule = (): Promise<CloudModule> =>
+  cloudModule ? Promise.resolve(cloudModule) : import('@ui/cloud/index.ts').then((module) => {
+    cloudModule = module;
+    return module;
+  });
+const scheduleIdle = (callback: () => void): number => {
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  };
+  return typeof idleWindow.requestIdleCallback === 'function'
+    ? idleWindow.requestIdleCallback(callback, { timeout: 1500 })
+    : window.setTimeout(callback, 300);
+};
 
 export class HomeScene extends Phaser.Scene {
   /** Removes the battle-result watcher started by startBattle (see there). */
@@ -120,7 +128,6 @@ export class HomeScene extends Phaser.Scene {
   create(data?: HomeSceneData): void {
     globalThis.document?.getElementById('fc-boot-splash')?.remove();
     HomeScene.detachWatcher?.();
-    initCloudSync();
     this.profile = loadProfile();
     this.starting = false;
     this.modalOpen = false;
@@ -147,28 +154,31 @@ export class HomeScene extends Phaser.Scene {
       });
     }
 
-    const applyCloudUi = (cloud: CloudSyncState): void => {
-      this.refreshCloudPill(cloud);
-      if (cloud.conflict && !this.modalOpen && !this.starting) {
-        this.openConflictModal(cloud);
-      }
-    };
-    const unsubCloud = subscribeCloudState(applyCloudUi);
-    const unsubApplied = subscribeProfileApplied((source) => {
-      if (this.starting) return;
-      const toast =
-        source === 'cloud'
-          ? 'Google Cloud save loaded!'
-          : 'Local progress saved to Google Cloud!';
-      this.scene.restart({ toast } satisfies HomeSceneData);
-    });
+    let unsubCloud = (): void => {};
+    let unsubApplied = (): void => {};
+    scheduleIdle(() => void loadCloudModule().then((cloud) => {
+      cloud.initCloudSync();
+      const applyCloudUi = (state: CloudSyncState): void => {
+        this.refreshCloudPill(state);
+        if (state.conflict && !this.modalOpen && !this.starting) this.openConflictModal(state);
+      };
+      unsubCloud = cloud.subscribeCloudState(applyCloudUi);
+      unsubApplied = cloud.subscribeProfileApplied((source) => {
+        if (this.starting) return;
+        const toast =
+          source === 'cloud'
+            ? 'Google Cloud save loaded!'
+            : 'Local progress saved to Google Cloud!';
+        this.scene.restart({ toast } satisfies HomeSceneData);
+      });
+      applyCloudUi(cloud.getCloudState());
+    }));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsubCloud();
       unsubApplied();
       window.removeEventListener('pwa-installable', this.onPwaInstallable);
       window.removeEventListener('pwa-installed', this.onPwaInstalled);
     });
-    applyCloudUi(getCloudState());
 
     // PWA install prompt handling.
     this.onPwaInstallable = () => this.updateInstallButton();
@@ -282,7 +292,18 @@ export class HomeScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // Compact right utility pills: Google Cloud Save, ? GUIDE, UPDATES & 📥 INSTALL.
-    this.cloudButton = createGoogleSignInButton(this, width - 384, 36, 206, 36, () => this.handleCloudButtonClick());
+    scheduleIdle(() => void loadCloudModule().then((cloud) => {
+      this.cloudButton = cloud.createGoogleSignInButton(
+        this,
+        width - 384,
+        36,
+        206,
+        36,
+        () => this.handleCloudButtonClick(),
+      );
+      this.cloudButton.update(cloud.getCloudState());
+      this.layoutTopRightPills();
+    }));
     this.guideButton = this.pillButton(width - 210, 36, 112, 34, '? GUIDE', 0x162235, () => this.openGuide());
     this.updatesButton = this.pillButton(width - 82, 36, 112, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
     this.installButton = this.pillButton(width - 76, 36, 108, 34, '📥 INSTALL', 0x0f766e, () => this.promptInstall());
@@ -319,36 +340,42 @@ export class HomeScene extends Phaser.Scene {
 
   private handleCloudButtonClick(): void {
     if (this.starting || this.modalOpen) return;
-    const cloud = getCloudState();
-    if (cloud.conflict) {
-      this.openConflictModal(cloud);
-      return;
-    }
-    if (!cloud.configured || cloud.account) {
-      this.openCloudAccountModal(cloud);
-      return;
-    }
-    void signInWithGoogle();
+    void loadCloudModule().then((cloud) => {
+      const state = cloud.getCloudState();
+      if (state.conflict) {
+        this.openConflictModal(state);
+        return;
+      }
+      if (!state.configured || state.account) {
+        this.openCloudAccountModal(state);
+        return;
+      }
+      void cloud.signInWithGoogle();
+    });
   }
 
   private openCloudAccountModal(cloud: CloudSyncState): void {
     if (this.starting || this.modalOpen) return;
     this.modalOpen = true;
-    showCloudAccountModal(
-      this,
-      cloud,
-      () => {
-        this.modalOpen = false;
-      },
-      (msg) => this.showToast(msg),
-    );
+    void loadCloudModule().then((module) => {
+      module.showCloudAccountModal(
+        this,
+        cloud,
+        () => {
+          this.modalOpen = false;
+        },
+        (msg) => this.showToast(msg),
+      );
+    });
   }
 
   private openConflictModal(cloud: CloudSyncState): void {
     if (this.starting || this.modalOpen || !cloud.conflict) return;
     this.modalOpen = true;
-    showSaveConflictModal(this, cloud.conflict, () => {
-      this.modalOpen = false;
+    void loadCloudModule().then((module) => {
+      module.showSaveConflictModal(this, cloud.conflict!, () => {
+        this.modalOpen = false;
+      });
     });
   }
 
@@ -443,7 +470,6 @@ export class HomeScene extends Phaser.Scene {
     const stage = nextStage(this.profile);
     const bossTag = isBossStage(stage) ? ' · BOSS' : '';
     const hybrids = Object.values(this.profile.hybrids).filter((t) => t > 0).length;
-    const hasStagesScene = Boolean(this.scene.get('stages'));
 
     // Primary Hero CTA.
     this.actionButton(
@@ -461,24 +487,15 @@ export class HomeScene extends Phaser.Scene {
 
     // Secondary navigation row.
     const rowY = 472;
-    if (hasStagesScene) {
-      this.actionButton(width / 2 - 270, rowY, 240, 66, 'STAGES', `${Math.min(this.profile.stagesCleared, MAX_STAGE)}/${MAX_STAGE} cleared`, 0x0f766e, 0x0d9488, false, () =>
-        this.scene.start('stages'),
-      );
-      this.actionButton(width / 2, rowY, 240, 66, 'MONSTER LAB', `${hybrids}/${HYBRID_MONSTERS.length} hybrids · L`, 0x6d28d9, 0x7c3aed, false, () =>
-        this.openLab(),
-      );
-      this.actionButton(width / 2 + 270, rowY, 240, 66, 'STORE', `${this.profile.coins} coins · S`, 0xb45309, 0xd97706, false, () =>
-        this.openStore(),
-      );
-    } else {
-      this.actionButton(width / 2 - 146, rowY, 264, 68, 'MONSTER LAB', `Fuse & upgrade (${hybrids}/${HYBRID_MONSTERS.length}) · L`, 0x6d28d9, 0x7c3aed, false, () =>
-        this.openLab(),
-      );
-      this.actionButton(width / 2 + 146, rowY, 264, 68, 'STORE', `${this.profile.coins} coins · S`, 0xb45309, 0xd97706, false, () =>
-        this.openStore(),
-      );
-    }
+    this.actionButton(width / 2 - 270, rowY, 240, 66, 'STAGES', `${Math.min(this.profile.stagesCleared, MAX_STAGE)}/${MAX_STAGE} cleared`, 0x0f766e, 0x0d9488, false, () =>
+      this.goTo('stages'),
+    );
+    this.actionButton(width / 2, rowY, 240, 66, 'MONSTER LAB', `${hybrids}/${HYBRID_MONSTERS.length} hybrids · L`, 0x6d28d9, 0x7c3aed, false, () =>
+      this.openLab(),
+    );
+    this.actionButton(width / 2 + 270, rowY, 240, 66, 'STORE', `${this.profile.coins} coins · S`, 0xb45309, 0xd97706, false, () =>
+      this.openStore(),
+    );
 
     this.actionButton(
       width / 2,
@@ -634,17 +651,30 @@ export class HomeScene extends Phaser.Scene {
 
   private openLab(): void {
     if (this.starting || this.modalOpen) return;
-    this.scene.start('lab');
+    this.goTo('lab');
   }
 
   private openStore(): void {
     if (this.starting || this.modalOpen) return;
-    this.scene.start('store');
+    this.goTo('store');
   }
 
   private openWeeklyChallenge(): void {
     if (this.starting || this.modalOpen) return;
-    this.scene.start('weekly');
+    this.goTo('weekly');
+  }
+
+  /**
+   * Starts a scene, waiting first if it is still being lazy-loaded at boot
+   * (see `secondaryScenesReady` in main.ts).
+   */
+  private goTo(key: string, data?: object): void {
+    if (this.scene.get(key)) {
+      this.scene.start(key, data);
+      return;
+    }
+    const ready = this.registry.get('secondaryScenesReady') as Promise<void> | undefined;
+    void ready?.then(() => this.scene.start(key, data));
   }
 
   /** Covers the menu cleanly with a focused stage-ready screen, then launches BattleScene. */
@@ -756,7 +786,6 @@ export class HomeScene extends Phaser.Scene {
       playerHeroKind: activeHeroKindOf(this.profile),
       enemyFortLevel: world.index,
       deck: battleDeck(this.profile, catalog),
-      showPlaytestControls: false,
       onExitToMenu: () => {
         HomeScene.detachWatcher?.();
         const result = last as { played: number; victory: boolean } | null;
@@ -769,6 +798,6 @@ export class HomeScene extends Phaser.Scene {
         scenes.start('home', { toast } satisfies HomeSceneData);
       },
     };
-    this.scene.start('battle', data);
+    this.goTo('battle', data);
   }
 }

@@ -67,11 +67,6 @@ export interface BattleSceneData {
   readonly fusionRecipes?: readonly FusionRecipe[];
   readonly session?: BattleSession;
   readonly audio?: AudioManager;
-  /**
-   * Retained for backward compatibility with Task 06 callers.
-   * The temporary playtest dock has been replaced by the Task 05 HUD & Deck.
-   */
-  readonly showPlaytestControls?: boolean;
   /** Set true only if an external caller mounts its own HUD instead of Task 05's default UI. */
   readonly disableBattleUi?: boolean;
   /** Optional callback to return to Stage Select / Store / Lab (Task 06). */
@@ -586,8 +581,10 @@ export class BattleScene extends Phaser.Scene {
           }));
         if (event.skill === 'lightning') {
           this.vfx.playLightningStrike(points);
-        } else {
+        } else if (event.skill === 'fireball') {
           this.vfx.playFireballStrike(points);
+        } else {
+          this.vfx.playBeastClawStrike(points);
         }
         this.cameras.main.shake(160, 0.005);
         break;
@@ -620,6 +617,7 @@ export class BattleScene extends Phaser.Scene {
           this.getLaneBounds(),
           event.stage,
           event.tier,
+          bossName,
         );
         this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2800);
         this.bossIntroActive = true;

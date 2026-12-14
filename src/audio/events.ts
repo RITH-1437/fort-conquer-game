@@ -22,6 +22,7 @@ export type AudioCue =
   | 'generatorUpgraded'
   | 'lightningStrike'
   | 'fireballStrike'
+  | 'beastClawStrike'
   | 'waveEasy'
   | 'waveMedium'
   | 'waveHard'
@@ -147,7 +148,12 @@ export const mapBattleEventToAudio = (
     }
     case 'skillCast': {
       return {
-        cue: event.skill === 'lightning' ? 'lightningStrike' : 'fireballStrike',
+        cue:
+          event.skill === 'lightning'
+            ? 'lightningStrike'
+            : event.skill === 'fireball'
+              ? 'fireballStrike'
+              : 'beastClawStrike',
         context: { damage: event.hits[0]?.damage },
       };
     }

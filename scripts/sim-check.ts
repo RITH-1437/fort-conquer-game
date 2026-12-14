@@ -52,6 +52,22 @@ const check = (name: string, ok: boolean, detail = ''): void => {
 const rejections = (events: BattleEvent[]) =>
   events.flatMap((e) => (e.type === 'actionRejected' ? [e.reason] : []));
 
+// 1a. Beast Claws is a valid deterministic battle skill and respects cooldown.
+{
+  const s = createBattleSession(config, catalog);
+  s.queue({ type: 'castSkill', skill: 'beastClaws' });
+  const castEvents = s.step();
+  check(
+    'beast claws casts and emits a skill event',
+    castEvents.some((event) => event.type === 'skillCast' && event.skill === 'beastClaws'),
+  );
+  s.queue({ type: 'castSkill', skill: 'beastClaws' });
+  check(
+    'beast claws respects its 15-second cooldown',
+    rejections(s.step()).includes('skill-cooldown'),
+  );
+}
+
 // 1. Generator income: 1/s at level 1 (10-level curve 1 -> 5/s).
 {
   const s = createBattleSession(config, catalog);

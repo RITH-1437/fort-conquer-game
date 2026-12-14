@@ -68,7 +68,11 @@ export class SkillBar {
       const x = firstX + idx * (width + gap);
       const bg = scene.add
         .rectangle(x, dockY, width, height, 0x1e1b4b, 0.98)
-        .setStrokeStyle(2, id === 'lightning' ? 0xfacc15 : 0xf97316, 0.95)
+        .setStrokeStyle(
+          2,
+          id === 'lightning' ? 0xfacc15 : id === 'fireball' ? 0xf97316 : 0xe2e8f0,
+          0.95,
+        )
         .setInteractive({ useHandCursor: true });
 
       const icon = scene.add
