@@ -15,7 +15,7 @@ A headless, deterministic, pure-TypeScript 5-lane battle simulation that UI and 
 - Attacks target the nearest enemy ahead, in range, on a layer the attack can hit.
 - Breaching a fort line deals `breachDamage` to that side's shared Fort HP; the unit then stays and keeps attacking the fort (siege) until killed. *(Changed from "despawns" at the user's request; see `fortDamaged.hit`.)*
 - Summon checks: battle points, per-card cooldown, per-lane and total unit caps.
-- Point generator: 2/s → 3/s → 5/s, upgrade costs and point cap from `BattleConfig`.
+- Point generator: 10 levels, 1/s → 10/s (originally 2/s → 3/s → 5/s; expanded in v1.0.0 and PR #73), upgrade costs and point cap from `BattleConfig`.
 - Seeded RNG, replay log, and a state hash for comparing runs.
 - `BattleSession` with fixed-tick `advance(elapsedMs)` for UI/rendering.
 

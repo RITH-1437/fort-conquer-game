@@ -12,6 +12,7 @@ import { ALL_MONSTERS, ENEMY_POOL, MONSTER_CATALOG } from '../src/data/monsters/
 import { enemyPoolForStage, STARTER_BEASTS, storeBeastsAt, storeUnlockStage } from '../src/data/monsters/unlocks.ts';
 import { BASE_MONSTERS } from '../src/data/monsters/base.ts';
 import { buildStageDef } from '../src/core/waves/stages.ts';
+import { DEFAULT_BATTLE_CONFIG } from '../src/core/battle/config.ts';
 import { FUSION_RECIPES } from '../src/data/fusion/recipes.ts';
 import { HYBRID_MONSTERS } from '../src/data/fusion/hybrids.ts';
 import { COST_ANCHORS, costForStats, hybridCost } from '../src/data/fusion/cost.ts';
@@ -333,6 +334,11 @@ for (const h of HYBRID_MONSTERS) {
     'generator upgrades strictly increase across levels 2..10',
     genLevels.every((lv, i) => i === 0 || GENERATOR_UPGRADE_COSTS[lv] > GENERATOR_UPGRADE_COSTS[genLevels[i - 1]!]),
     genLevels.map((lv) => GENERATOR_UPGRADE_COSTS[lv]).join(' -> '),
+  );
+  check(
+    'in-battle generator costs (core BattleConfig) match the store table',
+    genLevels.every((lv) => DEFAULT_BATTLE_CONFIG.generatorUpgradeCosts[lv] === GENERATOR_UPGRADE_COSTS[lv]),
+    `core ${genLevels.map((lv) => DEFAULT_BATTLE_CONFIG.generatorUpgradeCosts[lv]).join('/')} vs store ${genLevels.map((lv) => GENERATOR_UPGRADE_COSTS[lv]).join('/')}`,
   );
 
   check('base sell-back is 50%-70% of store price',

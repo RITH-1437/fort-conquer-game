@@ -1,5 +1,7 @@
 # Fort Conquer Rebuild — MVP Kickoff Summary & Checklist
 
+> **Original planning doc (Dec 2026).** Kept for history. Where it differs from the shipped game (for example the 10-level generator and slot-ordered fusion), [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`rules.md`](rules.md) are the source of truth.
+
 ## Kickoff Summary
 
 - **Stack & speedup model:** TypeScript + Phaser 3 + Vite across four parallel agents (CC, Codex, OC, AGY) in isolated git worktree branches (`cc-work`, `codex-work`, `oc-work`, `agy-work`) that integrate into `main`, for roughly 4–5x build speed over sequential solo work.

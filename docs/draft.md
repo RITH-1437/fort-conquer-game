@@ -1,5 +1,7 @@
 # Monster Roster Draft, 3-Monster Fusion & Agent Order
 
+> **Original planning doc (Dec 2026).** Kept for history. Where it differs from the shipped game (for example the 10-level generator and slot-ordered fusion), [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`rules.md`](rules.md) are the source of truth.
+
 ## Monster Roster
 
 | Monster                 | Type / Role         | Movement | Durability | Attack                            | Cost |

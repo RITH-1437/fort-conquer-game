@@ -1,5 +1,7 @@
 # Fort Conquer Rebuild — Introduction
 
+> **Original planning doc (Dec 2026).** Kept for history. Where it differs from the shipped game (for example the 10-level generator and slot-ordered fusion), [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`rules.md`](rules.md) are the source of truth.
+
 What if you could condense fifteen days of game architecture, combat simulation, dynamic UI and rendering into two to three days of build cycles without a single merge conflict? By orchestrating four specialized AI agents in isolated Git worktrees, the Fort Conquer Rebuild project aims to speed up production 4x to 5x while keeping strict architectural discipline.
 
 This lesson covers the principles behind this multi-agent game engineering setup: its git workflow and the core mechanics of the 5-lane tug-of-war battle engine.

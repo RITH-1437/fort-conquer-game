@@ -105,11 +105,16 @@ export const showCloudAccountModal = (
     const info = scene.add.text(
       -w / 2 + 24,
       -h / 2 + 68,
-      'Google Cloud Save is ready in code, but Supabase keys are not set yet.\n\n' +
-        'To enable cross-device sync:\n' +
-        '1. Run docs/agy/supabase-cloud-save.sql in your Supabase project.\n' +
-        '2. Enable Google Auth in Supabase and set VITE_SUPABASE_URL &\n' +
-        '   VITE_SUPABASE_ANON_KEY in .env.local / Vercel.',
+      // Players only need to know their progress is safe; setup steps are for developers.
+      import.meta.env.DEV
+        ? 'Google Cloud Save is ready in code, but Supabase keys are not set yet.\n\n' +
+          'To enable cross-device sync:\n' +
+          '1. Run docs/agy/supabase-cloud-save.sql in your Supabase project.\n' +
+          '2. Enable Google Auth in Supabase and set VITE_SUPABASE_URL &\n' +
+          '   VITE_SUPABASE_ANON_KEY in .env.local / Vercel (see .env.example).'
+        : 'Cloud Save is not available right now.\n\n' +
+          'Your progress is saved on this device and is safe.\n' +
+          'Google sign-in will appear here once cloud saves are switched on.',
       {
         fontFamily: FONT,
         fontSize: '14px',

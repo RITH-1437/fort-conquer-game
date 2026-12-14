@@ -15,7 +15,7 @@ In the Monster Lab, combining 3 monsters maps onto 3 anatomy roles:
 
 ## 3. Rules & Balance
 
-- **Order-independent assignment:** Players pick 3 monsters without worrying about slot order. The data and UI layers still show which monster contributes Head, Body and Hand & Foot, so players understand the hybrid's skill, durability, walk/fly trait and summon cost.
+- **Slot order matters:** Slot 1 is the Head, Slot 2 the Body and Slot 3 the Hand & Foot, so the same 3 monsters in a different order make a different hybrid. The data and UI layers show which monster contributes Head, Body and Hand & Foot, so players understand the hybrid's skill, durability, walk/fly trait and summon cost.
 - **Cost & validation:** The hybrid's summon cost reflects its combined strength, durability, movement and skill power, and is checked by the fusion validator.
 
 See also [rules.md](rules.md) for ingredient consumption and recipe matching.

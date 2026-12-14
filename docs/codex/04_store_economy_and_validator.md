@@ -13,7 +13,7 @@ A store layer that groups the roster by type, prices deck growth off the battle 
 - **Store grouping by type:** `STORE_BY_TYPE` buckets purchasable monsters into `Beast`, `Avian`, `Celestial`, `Drake`. `STORE_TABS` gives the UI its render order. `Hybrid` is intentionally empty — hybrids are Lab results, not store stock.
 - **Pricing:** `storePriceFor(id)` derives a store price as `cost * 2` from the battle cost, so the deck-growth curve tracks combat power without a second hand-tuned table.
 - **Generator upgrade costs:** `GENERATOR_UPGRADE_COSTS` (`8` to reach 3/s, `16` to reach 5/s) now live in `src/data/store/store.ts`. `src/core/battle/config.ts` notes these were CC's placeholder "until Codex's store/economy data (Task 04) takes over the upgrade costs"; this is that handover. Tier *rates* stay fixed in `GENERATOR_RATES`.
-- **Battle points vs. store currency:** deliberately separate. Battle points accrue in-battle at 2/s → 3/s → 5/s and buy summons; store prices are the meta-currency cost of adding a monster to the deck.
+- **Battle points vs. store currency:** deliberately separate. Battle points accrue in-battle at 1/s → 10/s (10 generator levels) and buy summons; store prices are the meta-currency cost of adding a monster to the deck.
 - **Validator:** `scripts/fusion-check.ts` (`npm run check:data`) proves roster, fusion, store grouping, pricing and upgrade costs are consistent, and exits non-zero on any failure so it can gate a build.
 
 ## Files
