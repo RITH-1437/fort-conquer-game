@@ -4,13 +4,11 @@ Requests to change shared contracts in `src/core/types.ts` (or other `src/core` 
 
 ## Open
 
-### Order-sensitive 3-slot Monster Lab fusion (optional follow-up)
-- **From:** AGY (relayed from User request)
-- **Date:** 2026-12-12
-- **Need:** Optional future switch of `src/data/fusion/matcher.ts` from order-independent multiset keys to order-sensitive keys (`Dog + Lion + Tiger !== Lion + Dog + Tiger`) once additional ordered hybrid variants & art are authored.
-- **Blocking?** no.
+_None._
 
 ## Done
+
+- **Order-sensitive 3-slot Monster Lab fusion (AGY, relayed from user, 2026-12-12):** done by Codex. `recipeKey` uses exact slot order (Head / Body / Limbs), and ordered hybrids have their own art (52/52 sprites). Specs updated to match on 2026-12-14.
 
 - **PR #54 (completed by AGY with explicit user authorization while CC/Codex were rate-limited):**
   - Mobile responsive scaling (`Phaser.Scale.FIT` + `CENTER_BOTH` in `src/main.ts`, `overflow: hidden` in `index.html`), `StageSelectScene` registration, and `vercel.json` asset caching headers.

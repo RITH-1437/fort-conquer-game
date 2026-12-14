@@ -7,7 +7,7 @@
 
 ## 2. Stage 1 — Introductory Boss Stage
 
-**Purpose:** Introduce the 5-lane tug-of-war, the point generator (2/s → 3/s → 5/s), summoning (Dog: 2, Tiger: 5, Lion: 6) and wave escalation without overwhelming a new player.
+**Purpose:** Introduce the 5-lane tug-of-war, the point generator (10 levels, 1/s → 10/s), summoning (Dog: 2, Tiger: 5, Lion: 6) and wave escalation without overwhelming a new player.
 
 **Wave & boss scaling:**
 

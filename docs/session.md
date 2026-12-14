@@ -1,5 +1,7 @@
 # Session Sync & Kickoff State (December 11, 2026)
 
+> **Original planning doc (Dec 2026).** Kept for history. Where it differs from the shipped game (for example the 10-level generator and slot-ordered fusion), [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`rules.md`](rules.md) are the source of truth.
+
 ## 1. Planning Status
 
 All 16 sources are active in the *Fort Conquer Rebuild – Multi-Agent Brief* notebook, covering:

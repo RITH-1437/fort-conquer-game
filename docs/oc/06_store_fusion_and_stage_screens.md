@@ -26,7 +26,7 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 
 ### Monster Lab (`src/ui/lab/`)
 
-- Three slots, filled from owned monsters in any order.
+- Three slots (Head, Body, Hand & Foot), filled from owned monsters. Slot order changes the result.
 - Live preview from `previewFusion` / `matchRecipe` (`@data/fusion/matcher.ts`): resulting hybrid, which ingredient supplies Head / Body / Hand & Foot (`contributorOf`), and the hybrid's stats and cost.
 - Invalid or incomplete combinations consume nothing and say why (no recipe, duplicates per `hasDuplicatePicks`).
 - Confirming consumes the 3 ingredients, unlocks or upgrades the hybrid, and plays AGY's reveal: `playFusionReveal(scene, recipe, catalog)` from `@rendering/vfx/index.ts`.
@@ -41,7 +41,7 @@ The out-of-battle screens as Phaser scenes in `src/ui/`: Stage Select, Monster S
 - [x] Store lists every beast (weak first, locked until its stage) and buying updates the collection. *(CC; AGY upgraded `drawGenerator()` to support 1–10 generator levels dynamically in a 2×5 grid and wired `playStorePurchaseVfx` / `playStorageUpgradeVfx`.)*
 - [x] Clicking a Store beast card opens a full monster sheet (portrait, all stats, tier / element / WALK–FLY, price, storage count) with BUY (or `STORAGE FULL`) inside it; backdrop, ✕ and ESC close it. *(AGY: `src/ui/store/MonsterDetailModal.ts` + `StoreScene.openMonsterDetail`; buying from the sheet reuses `buyBeastById`.)*
 - [x] **SELL button added to the monster detail sheet** — when the beast can be sold (`canSellBeast`), the sheet shows a second orange `SELL +{price}` button left of BUY, using `sellBeast` / `sellBeastPrice` and the `'sellMonster'` audio cue; clicking it refreshes the Store and shows a success popup. *(OC: `MonsterDetailModal.ts` secondary action + `StoreScene.sellBeastById`.)*
-- [x] Lab matches any slot order, shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect. *(CC; AGY fixed negative Lab counts on `loadRecipe`, duplicate anatomy badges on repeated ingredients, clickable FUSE error popups, and `tierLevel` reveal border.)*
+- [x] Lab matches the exact slot order (ordered fusion, user request), shows Head / Body / Hand & Foot contributors, rejects invalid combinations without consuming, and consumes exactly 3 ingredients on a valid fusion with the reveal effect. *(CC; AGY fixed negative Lab counts on `loadRecipe`, duplicate anatomy badges on repeated ingredients, clickable FUSE error popups, and `tierLevel` reveal border.)*
 - [x] `npm run typecheck`, `npm run check:sim`, `npm run check:data`, `npm run build` pass.
 
 ## Requests
@@ -59,7 +59,7 @@ Built by CC (home page + Lab):
 
 - **Home page** `src/ui/home/HomeScene.ts`, scene key `'home'`, the first scene in `src/main.ts`. Buttons: **START BATTLE** (next stage, then a 3-2-1 "get ready" countdown) and **MONSTER LAB** (`L`). When a battle exits, the result is recorded and you come back here with a toast.
 - **Monster stats** `src/ui/lab/monsterStats.ts`: `monsterStats(def)` turns raw stats into player-facing numbers (HP, damage per hit, hits/s, DPS, speed and range as % of the lane, fort damage, what it can hit, cost, cooldown). Lab beast cards show them; hovering a beast or a recipe shows the full sheet. The Store can reuse it.
-- **Monster Lab** `src/ui/lab/LabScene.ts`, scene key `'lab'`. Three slots in any order, the recipe book, a Head / Body / Hand & Foot preview, and `playFusionReveal`. A first fusion **unlocks** a hybrid (★1). Fusing the same recipe again **upgrades** it, up to ★5.
+- **Monster Lab** `src/ui/lab/LabScene.ts`, scene key `'lab'`. Three ordered slots (Head / Body / Hand & Foot), the recipe book, a Head / Body / Hand & Foot preview, and `playFusionReveal`. A first fusion **unlocks** a hybrid (★1). Fusing the same recipe again **upgrades** it, up to ★5.
 - **Player profile** `src/ui/profile/profile.ts`, saved in localStorage under `fort-conquer.profile`. This is the collection module the Store should use:
   - `loadProfile()` / `saveProfile(p)`
   - `addBeasts(p, { id: n })`: call this when the Store sells a beast

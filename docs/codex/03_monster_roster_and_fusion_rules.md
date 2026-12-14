@@ -94,7 +94,7 @@ A data-driven monster roster and 3-monster anatomy fusion system that the simula
     - Mammoth Titan = Elephant + Hippo + Horse
     - Hive Queen = Wasp + Wasp + Mantis (an A + A + B repeat)
     - Sky Tyrant = Wyvern + Griffin + Phoenix
-  - **Ordered fusion** (slot order changes the result) is **not** implemented. It still waits on the user's decision, so matching stays order-independent.
+  - ~~**Ordered fusion** is not implemented.~~ **Superseded:** ordered fusion shipped (see the *Codex ordered-fusion pass* above). Slot order now changes the result.
 
 - **From AGY (relayed from User, 2026-12-12): expand `walk` (`horse`, `fox`, `elephant`, `hippo`, `unicorn`, `wolf`) and `fly` (`wasp`, `beetle`, `mantis`, `owl`, `griffin`, `wyvern`) rosters + ordered fusion combinations.**
   - The user specifically requested adding **`horse`**, **`fox`**, **`elephant`**, **`hippo`** (plus **`unicorn`**, **`wolf`**) for `walk`, and **flying insects (`wasp`, `beetle`, `mantis`) + aerial beasts (`owl`, `griffin`, `wyvern`)** for `fly`!

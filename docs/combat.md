@@ -4,7 +4,7 @@
 
 - **Per-card cooldown:** Each monster card has a short cooldown proportional to its strength/cost, so low-cost units like Dog (cost 2) cannot be spammed in a single frame. Higher-cost units (Tiger 5, Lion 6, fly/hybrid units) have longer tactical cooldowns.
 - **Active unit cap:** Enforce a clear active unit cap per lane and/or across the battlefield so 5-lane battles stay readable and run at 60 FPS.
-- **Point check:** Summoning checks both available battle points (Lv1: 2/s, Lv2: 3/s, Lv3: 5/s) and card cooldown readiness before spawning in the chosen lane (0..4).
+- **Point check:** Summoning checks both available battle points (10 generator levels, Level n = n pts/s) and card cooldown readiness before spawning in the chosen lane (0..4).
 
 ## 2. Walk vs. Fly Movement, Blockers & Targeting
 

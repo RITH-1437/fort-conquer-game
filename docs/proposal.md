@@ -1,5 +1,7 @@
 # Fort Conquer Rebuild — Game Proposal (CC)
 
+> **Original planning doc (Dec 2026).** Kept for history. Where it differs from the shipped game (for example the 10-level generator and slot-ordered fusion), [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`rules.md`](rules.md) are the source of truth.
+
 ## 1. Summary & Vision
 
 - **Title:** Fort Conquer Rebuild (TypeScript + Phaser 3 + Vite).
