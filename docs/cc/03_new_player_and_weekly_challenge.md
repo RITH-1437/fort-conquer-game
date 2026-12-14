@@ -1,4 +1,4 @@
-# 03 — First-Battle Guide & Weekly Challenge `[REVIEW]`
+# 03 — First-Battle Guide & Weekly Challenge `[DONE]`
 
 - **Owner:** CC (`cc-new-user-experience`)
 - **Depends on:** Current `main`; uses existing battle/profile contracts.
