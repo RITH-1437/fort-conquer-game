@@ -1,59 +1,159 @@
-# Fort Conquer Game
+# 🏰 Fort Conquer
 
-A 5-lane strategy game about capturing and defending forts. Built with TypeScript, Phaser 3, Vite, and Supabase (Google Account cloud save).
+**5-lane monster strategy game** · summon beasts ➜ push lanes ➜ break the enemy fort.
 
-Play online: https://fort-conquer-game.vercel.app/
+[![Play](https://img.shields.io/badge/▶_Play_now-fort--conquer--game.vercel.app-2563eb)](https://fort-conquer-game.vercel.app/)
+[![Version](https://img.shields.io/badge/version-v1.3.0-16a34a)](public/changelog.html)
+[![CI](https://github.com/RITH-1437/fort-conquer-game/actions/workflows/ci.yml/badge.svg)](https://github.com/RITH-1437/fort-conquer-game/actions/workflows/ci.yml)
 
-## Current Release — v1.3.0
+`TypeScript` · `Phaser 3` · `Vite` · `Supabase` · `Vercel`
 
-- New players get a skippable guide before their first battle.
-- The weekly challenge rotates its deterministic battle rule each Monday UTC and tracks personal best times locally.
-- Existing campaign stages, rewards, and progression remain available from the challenge mode.
+---
 
-See the [full changelog](public/changelog.html).
+## 🎮 Game Loop
 
-## Google Account & Cloud Save
-
-- Click **Sign in with Google** in the top bar of the Home screen to back up your progress (stages cleared, coins, beasts, hybrids, fort level, and generator level) and continue on any device.
-- Progress saves locally right away and syncs automatically to Supabase Postgres after battles, Store purchases, and Monster Lab fusions.
-- Signing in on a new device pulls your cloud save automatically. If both the device and Google Cloud have different progress, a side-by-side **Choose Which Save to Keep** dialog lets you pick which one to keep.
-- Playing without signing in (guest mode) continues to work offline with `localStorage`.
-
-### Local Cloud-Save Setup
-
-Create `.env.local` (see `.env.example`) with your Supabase credentials:
-
-```env
-VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<your-publishable-or-anon-key>
+```mermaid
+flowchart LR
+    H[🏠 Home] --> S[🛒 Store]
+    H --> L[🧪 Monster Lab]
+    H --> G[🗺️ Stage Select]
+    S --> L
+    L --> G
+    G --> B[⚔️ Battle]
+    B -->|🏆 Win| C[🪙 Coins + next stage]
+    B -->|💀 Lose| H
+    C --> H
 ```
 
-Then run [`docs/agy/supabase-cloud-save.sql`](docs/agy/supabase-cloud-save.sql) in Supabase and enable the Google Auth provider — full steps are in [`docs/agy/google-cloud-save.md`](docs/agy/google-cloud-save.md).
+---
 
-## Run
+## ⚔️ Battle
 
-Requires Node 22+.
+```mermaid
+flowchart LR
+    P[⚡ Points / sec] --> N[🛣️ Pick lane 1–5] --> K[🃏 Play card] --> U[🐺 Beast marches]
+    U --> F{Meets enemy?}
+    F -->|Yes| X[💥 Fight]
+    F -->|No| E[🏰 Hits Enemy Fort]
+    E -->|Fort HP 0| W[🏆 Victory]
+```
+
+**Waves per stage:** 🟢 Easy ➜ 🟡 Medium ➜ 🔴 Hard to Break ➜ 👹 **Final Boss**
+
+| | 🐾 Walk | 🪽 Fly |
+| --- | --- | --- |
+| Lane layer | Ground | Air |
+| Blocked by ground enemies | ✅ Yes | ❌ Flies over |
+| Can attack | Walk only | Walk + Fly |
+
+**Win** ➜ break the 🏰 Enemy Fort · **Lose** ➜ your 🏯 Fort reaches 0 HP
+
+**Coin skills:** ⚡ Lightning (30) · 🔥 Fireball (50) · 🐾 Beast Claws (40)
+
+---
+
+## 🧪 Monster Lab (3 ➜ 1 fusion)
+
+```mermaid
+flowchart LR
+    A[Slot 1 · 🧠 Head<br/>skill & element] --> F((🧪 Fuse))
+    B[Slot 2 · 🛡️ Body<br/>HP & walk/fly] --> F
+    C[Slot 3 · 🦶 Hand & Foot<br/>attack speed] --> F
+    F --> H[✨ Hybrid ★1]
+    H -->|fuse again| U[⭐ ★2 ➜ … ➜ ★10]
+```
+
+- 🔀 **Slot order matters:** `Dog + Lion + Tiger` ≠ `Lion + Dog + Tiger`
+- 🐾 + 🐾 + 🐾 or 🪽 + 🪽 + 🪽 only (no mixing walk and fly)
+- ♻️ All 3 ingredients are consumed · **22 beasts** ➜ **30 hybrids**
+
+---
+
+## 📈 Progression
+
+| Upgrade | Path |
+| --- | --- |
+| ⚡ Point generator | Lv 1 ➜ Lv 10 · 1 ➜ 10 points/sec |
+| 🏯 Player fort | Lv 1 ➜ Lv 10 · 1,000 ➜ 10,000 HP · more storage |
+| 🏹 Hero rank | E ➜ D ➜ C ➜ B ➜ A ➜ S ➜ SS ➜ National ➜ Monarch |
+| 🗺️ Campaign | 100 stages · 10 worlds · 👹 every stage ends with a Final Boss; stage 1 and every 5th stage add a milestone boss |
+
+🌍 Grassland ➜ Highway ➜ Desert ➜ Cloud Silk ➜ Glass Sea ➜ Frost Field ➜ Stone Waste ➜ Moon ➜ Lava Rift ➜ Sun Core
+
+---
+
+## ⌨️ Controls
+
+| Where | Key | Action |
+| --- | --- | --- |
+| 🏠 Home | `Enter` · `L` · `S` | Start battle · Lab · Store |
+| ⚔️ Battle | `1`–`5` | Pick lane |
+| ⚔️ Battle | `Q` `W` `E` `R` `T` `Y` | Summon card 1–6 |
+| ⚔️ Battle | `U` | Upgrade generator |
+| ⚔️ Battle | `P` / `Esc` · `M` | Pause · Mute |
+| 🏁 After battle | `Space` · `N` | Retry · Next stage |
+
+📱 Touch: tap a lane ➜ tap a card.
+
+---
+
+## ☁️ Cloud Save
+
+```mermaid
+flowchart LR
+    G[👤 Guest<br/>saved on device] -->|Sign in with Google| S[☁️ Auto-sync]
+    S -->|new device| P[⬇️ Pull save]
+    P -->|both differ| C{Choose save}
+    C --> K[✅ Keep one]
+```
+
+Playing as a guest always works offline.
+
+---
+
+## 🛠️ Developers
+
+**Requirements:** Node 22+
 
 ```sh
 npm install
-npm run dev     # http://localhost:5173
-npm run build
+npm run dev        # ➜ http://localhost:5173
+npm run build      # ➜ dist/
 ```
 
-## Checks
+**Checks:**
 
 ```sh
-npm run typecheck
-npm run check:sim
-npm run check:data
-npm run check:profile
-npm run check:challenge
-npm run check:guide
+npm run typecheck      # types
+npm run check:sim      # battle simulation
+npm run check:data     # roster, fusion, store
+npm run check:profile  # progression and economy
+npm run check:challenge && npm run check:guide
 ```
 
-## Docs
+✅ CI runs ➜ typecheck · build · sim · data · profile · vitest (all tests)
 
-- [AGENTS.md](AGENTS.md): rules for the AI agents building the game
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture and contracts
-- [docs/agy/google-cloud-save.md](docs/agy/google-cloud-save.md): Google Sign-In & Supabase cloud save setup
-- [docs/](docs/): design notes
+**Cloud save (optional):** `.env.example` ➜ copy to `.env.local` ➜ add Supabase keys ➜ [setup guide](docs/agy/google-cloud-save.md)
+
+> 🔒 Never commit `.env.local`, `secrets/` or OAuth files: they are git-ignored, and a pre-commit hook blocks them.
+
+---
+
+## 🤖 How It's Built
+
+```mermaid
+flowchart LR
+    CC[CC · core] --> PR
+    AGY[AGY · rendering & audio] --> PR
+    CX[Codex · data] -->|push only| R[Ready for PR] --> PR
+    PR[🔀 Pull request<br/>opened by CC or AGY] --> CI{✅ CI green?}
+    CI -->|yes| M[main] --> V[🚀 Vercel deploy]
+```
+
+| Doc | What's inside |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Agent rules: ownership, git, Definition of Done |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture and shared contracts |
+| [docs/rules.md](docs/rules.md) | Lab and economy rules |
+| [docs/audit_report.md](docs/audit_report.md) | Latest project audit |
+| [Changelog](public/changelog.html) | What's new in each version |

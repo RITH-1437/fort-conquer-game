@@ -1,6 +1,6 @@
 # Fort Conquer Rebuild: Audit Report
 
-**Updated:** 2026-12-14 · **Auditor:** CC · **Scope:** `main` (`b0524a1`) + PR #91 · Game rules and balance unchanged.
+**Updated:** 2026-12-14 · **Auditor:** CC · **Scope:** `main` (`74b9752`, after PRs #90–#92) · Game rules and balance unchanged.
 
 ---
 
@@ -11,7 +11,7 @@
 | Typecheck · Build | ✅ pass · ✅ pass |
 | `check:sim` · `check:data` · `check:profile` | ✅ 51/51 · ✅ 1530/1530 · ✅ 101/101 |
 | Vitest | ✅ 4/4 |
-| CI (GitHub Actions + Vercel) | ✅ green on PR #91 |
+| CI (GitHub Actions + Vercel) | ✅ green on `main` |
 | Bundle | Entry 127 kB · Phaser 1.19 MB · Supabase 219 kB (loaded at idle) |
 
 **Signs:** ✅ 20 · 🔧 2 · ⚡ 2 · 🗑️ 0
