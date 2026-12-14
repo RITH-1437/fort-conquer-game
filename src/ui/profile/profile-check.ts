@@ -69,6 +69,13 @@ ok('generator needs coins', P.generatorBlock(fresh) === 'coins');
 // Fort (Town Hall) levels: Lv1 = 1000 HP → Lv10 = 10000 HP, bought with coins.
 ok('new profile fort Lv1 = 1000 HP', fresh.fortLevel === 1 && P.fortHpOf(fresh) === 1000);
 ok('fort HP table matches spec', P.FORT_HP_BY_LEVEL.join(',') === '1000,2000,3000,4000,5000,6000,7000,8000,9000,10000');
+ok(
+  'enemy fort HP scales per stage: Stage 1 = 2000, Stage 6 = 8000, Stage 20 = 22000 (+1000/stage)',
+  P.enemyFortHpForStage(1) === 2000 &&
+    P.enemyFortHpForStage(6) === 8000 &&
+    P.enemyFortHpForStage(20) === 22000 &&
+    P.enemyFortHpForStage(7) - P.enemyFortHpForStage(6) === 1000,
+);
 let f = { ...fresh, coins: 10_000 };
 const hpSeen: number[] = [P.fortHpOf(f)];
 for (let i = 0; i < 12; i++) {
@@ -102,7 +109,7 @@ ok(
   P.ownedCount(soldDog, 'dog') === 2 && soldDog.coins === fullRich.coins + P.sellBeastPrice('dog'),
 );
 
-// Lab fusion with a full collection (max tier = 5: Blue → Purple → Red → Gold → Cyan MAX).
+// Lab fusion with a full collection (★1–★5 via normal fusion; ★5→★6→★7→★8→★9→★10 MAX via 3× same-star only).
 const all = ['dog', 'tiger', 'lion', 'falcon', 'angel', 'dragon', 'boar', 'gorilla', 'bat', 'phoenix'];
 let p = P.addBeasts({ ...fresh, unlocked: all }, { tiger: 3, lion: 3, dog: 2 });
 ok('can fuse Apex Chimera with ingredients', P.fuseBlock(p, apex) === null);
@@ -122,12 +129,67 @@ p = P.fuse(p, apex);
 ok('fourth fusion reaches ★4 (Gold)', P.hybridTier(p, 'apexChimera') === 4);
 p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
 p = P.fuse(p, apex);
-ok('fifth fusion reaches ★5 MAX and blocks further upgrades', P.hybridTier(p, 'apexChimera') === 5 && P.fuseBlock(p, apex) === 'max-tier');
+ok(
+  'fifth fusion reaches ★5 (Cyan) and grants 1× ★5 copy',
+  P.hybridTier(p, 'apexChimera') === 5 && P.hybridCopyCount(p, 'apexChimera', 5) === 1,
+);
+
+// Normal recipe cannot jump past ★5: forging again mints extra ★5 copies for same-star ascension.
+p = P.addBeasts(p, { tiger: 2, lion: 2, dog: 2 });
+p = P.fuse(p, apex);
+p = P.fuse(p, apex);
+ok(
+  'normal fusion past ★5 mints extra ★5 copies (stays ★5, now 3× ★5)',
+  P.hybridTier(p, 'apexChimera') === 5 && P.hybridCopyCount(p, 'apexChimera', 5) === 3,
+);
+
+// Strict same-star rule from ★5 onward: cannot mix A★5 with base beasts or different stars.
+const k5 = P.hybridCopyKey('apexChimera', 5);
+const mix5WithBase = P.resolveLabFusion(P.addBeasts(p, { dog: 2 }), [k5, 'dog', 'dog'], FUSION_RECIPES, true);
+ok('★5 hybrid cannot mix with base beasts (same-star-only)', !mix5WithBase.ok && mix5WithBase.reason === 'same-star-only');
+
+// A★5 + A★5 + A★5 → A★6!
+p = P.applyLabFusion(p, [k5, k5, k5], FUSION_RECIPES);
+ok(
+  'A★5 + A★5 + A★5 ascends to ★6 and consumes 3× ★5',
+  P.hybridTier(p, 'apexChimera') === 6 &&
+    P.hybridCopyCount(p, 'apexChimera', 5) === 0 &&
+    P.hybridCopyCount(p, 'apexChimera', 6) === 1,
+);
+
+// Cannot mix A★5 + A★6 + A★6 (mismatched star tiers).
+const k6 = P.hybridCopyKey('apexChimera', 6);
+const mixedStar = P.resolveLabFusion(
+  { ...p, hybridCopies: { [k5]: 1, [k6]: 2 } },
+  [k5, k6, k6],
+  FUSION_RECIPES,
+  true,
+);
+ok('mismatched star hybrids (★5 + ★6 + ★6) are blocked', !mixedStar.ok && mixedStar.reason === 'same-star-only');
+
+// Ascend ★6 → ★7 → ★8 → ★9 → ★10 MAX via 3× identical same-star copies at every step.
+for (let s = 6; s <= 9; s++) {
+  const ks = P.hybridCopyKey('apexChimera', s);
+  const seeded = { ...p, hybridCopies: { ...(p.hybridCopies ?? {}), [ks]: 3 } };
+  p = P.applyLabFusion(seeded, [ks, ks, ks], FUSION_RECIPES);
+  ok(`3× ★${s} ascends to ★${s + 1}`, P.hybridTier(p, 'apexChimera') === s + 1 && P.hybridCopyCount(p, 'apexChimera', s + 1) === 1);
+}
+
+ok('★10 MAX blocks further recipe upgrades', P.hybridTier(p, 'apexChimera') === 10 && P.fuseBlock(p, apex) === 'max-tier');
 const blocked = P.fuse(p, apex);
 ok('blocked fuse changes nothing', blocked === p);
 const cat = P.tieredCatalog(p, MONSTER_CATALOG);
-ok('★5 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 1.8) && cat.apexChimera!.name.endsWith('★5'));
+ok('★10 hybrid is stronger in battle', cat.apexChimera!.durability === Math.round(MONSTER_CATALOG.apexChimera!.durability * 2.8) && cat.apexChimera!.name.endsWith('★10'));
 ok('base beasts untouched by tiers', cat.dog === MONSTER_CATALOG.dog);
+
+// A ★10 MAX hybrid cannot be fused again even with 3 copies.
+const k10 = P.hybridCopyKey('apexChimera', 10);
+const withThree10 = { ...p, hybridCopies: { [k10]: 3 } };
+const refusionAttempt = P.resolveLabFusion(withThree10, [k10, k10, k10], FUSION_RECIPES, true);
+ok(
+  '★10 MAX hybrid is permanently locked from re-fusion',
+  !refusionAttempt.ok && refusionAttempt.reason === 'max-tier' && P.applyLabFusion(withThree10, [k10, k10, k10], FUSION_RECIPES) === withThree10,
+);
 
 // A maxed signature recipe must not lock its 3 cards: they can still forge another walk hybrid.
 const maxedPicks = P.addBeasts(p, { tiger: 1, lion: 1, dog: 1 });
@@ -186,7 +248,7 @@ const normalized = P.normalizeProfile({
   coins: -10,
   fortLevel: 99,
   generatorLevel: 99,
-  hybrids: { apexChimera: 9, bad: 0 },
+  hybrids: { apexChimera: 99, bad: 0 },
 });
 ok(
   'normalizeProfile clamps out-of-range values safely',

@@ -2,26 +2,61 @@ import type Phaser from 'phaser';
 import type { MonsterDef } from '@core/types.ts';
 
 /**
- * 5-level monster strength & upgrade categorization:
- * - Level 1 / `weak`   (Blue):   Weakest / starter tier
- * - Level 2 / `medium` (Purple): Medium strength tier
- * - Level 3 / `strong` (Red):    Strong tier
- * - Level 4 / `elite`  (Gold):   Elite tier
- * - Level 5 / `mythic` (Cyan):   Strongest tier (upgraded 5 times — MAX, stops upgrading)
+ * 10-level monster strength & upgrade categorization:
+ * - Level 1  / `weak`      (Blue):      Weakest / starter tier
+ * - Level 2  / `medium`    (Purple):    Medium strength tier
+ * - Level 3  / `strong`    (Red):       Strong tier
+ * - Level 4  / `elite`     (Gold):      Elite tier
+ * - Level 5  / `mythic`    (Cyan):      Mythic tier (normal fusion cap; ★5+ requires 3× same-star copies)
+ * - Level 6  / `legendary` (Rose):      Legendary tier (★5 + ★5 + ★5)
+ * - Level 7  / `monarch`   (Prismatic): Monarch tier (★6 + ★6 + ★6)
+ * - Level 8  / `celestial` (Emerald):   Celestial tier (★7 + ★7 + ★7)
+ * - Level 9  / `imperial`  (Solar):     Imperial tier (★8 + ★8 + ★8)
+ * - Level 10 / `sovereign` (Divine):    Strongest tier (★9 + ★9 + ★9 — MAX, cannot fuse again)
  */
-export type MonsterStrengthLevel = 1 | 2 | 3 | 4 | 5;
-export type MonsterStrengthTier = 'weak' | 'medium' | 'strong' | 'elite' | 'mythic';
+export type MonsterStrengthLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type MonsterStrengthTier =
+  | 'weak'
+  | 'medium'
+  | 'strong'
+  | 'elite'
+  | 'mythic'
+  | 'legendary'
+  | 'monarch'
+  | 'celestial'
+  | 'imperial'
+  | 'sovereign';
 
-export const MONSTER_STRENGTH_LEVELS: readonly MonsterStrengthLevel[] = [1, 2, 3, 4, 5];
+export const MONSTER_STRENGTH_LEVELS: readonly MonsterStrengthLevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-/** Maximum number of upgrades before a monster reaches Level 5 Cyan (MAX) and stops upgrading. */
-export const MAX_MONSTER_UPGRADE_TIER: MonsterStrengthLevel = 5;
+/** Maximum number of upgrades before a monster reaches Level 10 Divine (MAX) and stops upgrading. */
+export const MAX_MONSTER_UPGRADE_TIER: MonsterStrengthLevel = 10;
 
 export interface TierLightStyle {
   readonly level: MonsterStrengthLevel;
   readonly tier: MonsterStrengthTier;
-  readonly categoryName: 'Weak' | 'Medium' | 'Strong' | 'Elite' | 'Mythic';
-  readonly colorName: 'Blue' | 'Purple' | 'Red' | 'Gold' | 'Cyan';
+  readonly categoryName:
+    | 'Weak'
+    | 'Medium'
+    | 'Strong'
+    | 'Elite'
+    | 'Mythic'
+    | 'Legendary'
+    | 'Monarch'
+    | 'Celestial'
+    | 'Imperial'
+    | 'Sovereign';
+  readonly colorName:
+    | 'Blue'
+    | 'Purple'
+    | 'Red'
+    | 'Gold'
+    | 'Cyan'
+    | 'Rose'
+    | 'Prismatic'
+    | 'Emerald'
+    | 'Solar'
+    | 'Divine';
   /** Primary crisp border color (0xRRGGBB). */
   readonly borderHex: number;
   /** Soft outer light glow color (0xRRGGBB). */
@@ -81,22 +116,97 @@ export const TIER_LIGHTS: Readonly<Record<MonsterStrengthTier, TierLightStyle>> 
     borderHex: 0x22d3ee,
     glowHex: 0x06b6d4,
     css: '#67e8f9',
-    label: 'LV 5 MAX',
+    label: 'LV 5',
+  },
+  legendary: {
+    level: 6,
+    tier: 'legendary',
+    categoryName: 'Legendary',
+    colorName: 'Rose',
+    borderHex: 0xfb7185,
+    glowHex: 0xf43f5e,
+    css: '#fda4af',
+    label: 'LV 6',
+  },
+  monarch: {
+    level: 7,
+    tier: 'monarch',
+    categoryName: 'Monarch',
+    colorName: 'Prismatic',
+    borderHex: 0xe879f9,
+    glowHex: 0xd946ef,
+    css: '#f5d0fe',
+    label: 'LV 7',
+  },
+  celestial: {
+    level: 8,
+    tier: 'celestial',
+    categoryName: 'Celestial',
+    colorName: 'Emerald',
+    borderHex: 0x34d399,
+    glowHex: 0x10b981,
+    css: '#6ee7b7',
+    label: 'LV 8',
+  },
+  imperial: {
+    level: 9,
+    tier: 'imperial',
+    categoryName: 'Imperial',
+    colorName: 'Solar',
+    borderHex: 0xfb923c,
+    glowHex: 0xf97316,
+    css: '#fdba74',
+    label: 'LV 9',
+  },
+  sovereign: {
+    level: 10,
+    tier: 'sovereign',
+    categoryName: 'Sovereign',
+    colorName: 'Divine',
+    borderHex: 0xffffff,
+    glowHex: 0xfacc15,
+    css: '#fef08a',
+    label: 'LV 10 MAX',
   },
 };
 
 export interface MonsterStrengthCategory {
   readonly level: MonsterStrengthLevel;
   readonly tier: MonsterStrengthTier;
-  readonly categoryName: 'Weak' | 'Medium' | 'Strong' | 'Elite' | 'Mythic';
-  readonly colorName: 'Blue' | 'Purple' | 'Red' | 'Gold' | 'Cyan';
+  readonly categoryName:
+    | 'Weak'
+    | 'Medium'
+    | 'Strong'
+    | 'Elite'
+    | 'Mythic'
+    | 'Legendary'
+    | 'Monarch'
+    | 'Celestial'
+    | 'Imperial'
+    | 'Sovereign';
+  readonly colorName:
+    | 'Blue'
+    | 'Purple'
+    | 'Red'
+    | 'Gold'
+    | 'Cyan'
+    | 'Rose'
+    | 'Prismatic'
+    | 'Emerald'
+    | 'Solar'
+    | 'Divine';
   readonly isMaxLevel: boolean;
   readonly style: TierLightStyle;
 }
 
-/** Maps an explicit upgrade/star tier (1..5+) directly to Blue / Purple / Red / Gold / Cyan. */
+/** Maps an explicit upgrade/star tier (1..10+) directly to its tier light style. */
 export const strengthTierFromLevel = (tierLevel: number): MonsterStrengthTier => {
-  if (tierLevel >= 5) return 'mythic';
+  if (tierLevel >= 10) return 'sovereign';
+  if (tierLevel === 9) return 'imperial';
+  if (tierLevel === 8) return 'celestial';
+  if (tierLevel === 7) return 'monarch';
+  if (tierLevel === 6) return 'legendary';
+  if (tierLevel === 5) return 'mythic';
   if (tierLevel === 4) return 'elite';
   if (tierLevel === 3) return 'strong';
   if (tierLevel === 2) return 'medium';
@@ -148,12 +258,23 @@ export const categorizeMonsterStrength = (
   };
 };
 
-/** Groups any list of monsters into the 5 strength levels (`1` Weak … `5` Mythic). */
+/** Groups any list of monsters into the 10 strength levels (`1` Weak … `10` Sovereign MAX). */
 export const groupMonstersByStrengthLevel = (
   defs: readonly MonsterDef[],
   levelOf?: (def: MonsterDef) => number | undefined,
 ): Readonly<Record<MonsterStrengthLevel, readonly MonsterDef[]>> => {
-  const buckets: Record<MonsterStrengthLevel, MonsterDef[]> = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+  const buckets: Record<MonsterStrengthLevel, MonsterDef[]> = {
+    1: [],
+    2: [],
+    3: [],
+    4: [],
+    5: [],
+    6: [],
+    7: [],
+    8: [],
+    9: [],
+    10: [],
+  };
   for (const def of defs) {
     const level = monsterStrengthLevelOf(def, levelOf?.(def));
     buckets[level].push(def);

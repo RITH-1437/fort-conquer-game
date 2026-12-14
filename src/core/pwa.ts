@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
 
 /**
- * PWA install prompt handling. The browser fires `beforeinstallprompt`
- * when the site meets installability criteria (HTTPS, manifest, SW).
- * We cache the event and show our own install button.
+ * PWA install prompt & automatic update handling.
+ * - Registers `/sw.js` and checks for updates on launch and when returning to the window.
+ * - Automatically reloads once when a newly deployed service worker takes control,
+ *   so installed desktop/mobile PWAs stay up to date without reinstalling.
  */
 declare global {
   interface Window {
@@ -18,14 +19,34 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 /**
- * Registers the service worker and sets up the install prompt handler.
+ * Registers the service worker, wires automatic updates, and captures the install prompt.
  * Call once on app start (e.g. from `src/main.ts`).
  */
 export function registerPwa(): void {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      // SW registration failed (offline, private mode, etc.) — app still works.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
     });
+
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        // Check for a fresh deploy immediately and whenever the player returns to the app.
+        void reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            void reg.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {
+        // SW registration failed (offline, private mode, etc.) — app still works.
+      });
   }
 
   window.addEventListener('beforeinstallprompt', (e: Event) => {

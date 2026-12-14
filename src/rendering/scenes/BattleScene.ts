@@ -35,11 +35,12 @@ import {
   registerMonsterSpriteAnims,
   UnitView,
 } from '@rendering/entities/index.ts';
-import { coinReward, FORT_HP_BY_LEVEL, loadProfile, saveProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
+import { coinReward, enemyFortHpForStage, FORT_HP_BY_LEVEL, loadProfile, saveProfile, storageRoom, type DefenderHeroKind } from '@ui/profile/profile.ts';
 import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
   playFusionReveal,
+  showBossIntro,
   type BattlefieldBounds,
   type FusionRevealHandle,
 } from '@rendering/vfx/index.ts';
@@ -131,6 +132,7 @@ export class BattleScene extends Phaser.Scene {
   private forts!: Record<Side, FortView>;
   private defenderHero: DefenderHeroView | null = null;
   private outcomeBannerShown = false;
+  private bossIntroActive = false;
 
   constructor() {
     super('battle');
@@ -147,6 +149,7 @@ export class BattleScene extends Phaser.Scene {
     this.disableBattleUi = data?.disableBattleUi ?? false;
     this.onExitToMenu = data?.onExitToMenu;
     this.outcomeBannerShown = false;
+    this.bossIntroActive = false;
     this.activeFusionReveal = null;
     this.battleUi = null;
     this.skillBar = null;
@@ -213,10 +216,10 @@ export class BattleScene extends Phaser.Scene {
   restartStage(stage: number): void {
     const nextPool = this.resolveEnemyPool ? this.resolveEnemyPool(stage) : this.enemyPool;
     const nextWorldLevel = worldOf(stage).index;
-    const nextConfig: BattleConfig =
-      nextWorldLevel !== this.enemyFortLevel
-        ? { ...this.config, enemyFortHp: Math.round(2000 * Math.pow(1.5, Math.max(0, nextWorldLevel - 1))) }
-        : this.config;
+    const nextConfig: BattleConfig = {
+      ...this.config,
+      enemyFortHp: enemyFortHpForStage(stage),
+    };
     this.scene.restart({
       stage,
       config: nextConfig,
@@ -279,7 +282,7 @@ export class BattleScene extends Phaser.Scene {
         restartStage: (stage) => this.restartStage(stage),
       });
 
-      // Bottom-left coin skills: ⚡ Lightning (30) / 🔥 Fireball (50).
+      // Bottom-right coin skills: ⚡ Lightning (30) / 🔥 Fireball (50).
       this.skillBar = new SkillBar(this, {
         session: this.session,
         getCoins: () => this.runProfile.coins,
@@ -319,6 +322,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.bossIntroActive) return;
     const clampedDelta = Math.min(delta, 100);
     const events = this.session.advance(clampedDelta);
 
@@ -618,6 +622,10 @@ export class BattleScene extends Phaser.Scene {
           event.tier,
         );
         this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2800);
+        this.bossIntroActive = true;
+        showBossIntro(this, def, event.stage, event.tier, event.lane, () => {
+          this.bossIntroActive = false;
+        });
         break;
       }
       case 'wavesCleared': {

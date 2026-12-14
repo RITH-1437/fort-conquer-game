@@ -21,6 +21,19 @@ export const heroRankTextureKey = (level: number, kind: DefenderHeroKind = 'arch
   return `hero-rank-${rank.id.toLowerCase()}`;
 };
 
+/** Preloads only a single Hero sprite (used by HomeScene to keep first-load payload tiny). */
+export const preloadHeroSprite = (
+  scene: Phaser.Scene,
+  level: number,
+  kind: DefenderHeroKind = 'archer',
+): void => {
+  const rank = kind === 'wizard' ? wizardRankFor(level) : heroRankFor(level);
+  const key = heroRankTextureKey(rank.level, kind);
+  if (!scene.textures.exists(key)) {
+    scene.load.image(key, rank.assetPath);
+  }
+};
+
 /** Preloads all Archer & Wizard Hero PNG sprites into Phaser's texture cache. */
 export const preloadHeroSprites = (scene: Phaser.Scene): void => {
   for (const rank of HERO_RANKS) {

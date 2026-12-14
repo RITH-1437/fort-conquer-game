@@ -6,7 +6,12 @@ import { MONSTER_CATALOG } from '@data/monsters/catalog.ts';
 import { enemyPoolForStage } from '@data/monsters/unlocks.ts';
 import { HYBRID_MONSTERS } from '@data/fusion/hybrids.ts';
 import { MAX_STAGE, WORLDS, stageLabel, worldOf } from '@core/waves/worlds.ts';
-import { ensureFortTexture, preloadHeroSprites, preloadMonsterSprites } from '@rendering/entities/index.ts';
+import {
+  ensureFortTexture,
+  MONSTER_SPRITES,
+  preloadHeroSprite,
+  preloadMonsterSprites,
+} from '@rendering/entities/index.ts';
 import { drawWorldBackground, preloadWorldBackgrounds } from '@rendering/scenes/worldBackground.ts';
 import type { BattleSceneData, BattleScene } from '@rendering/scenes/BattleScene.ts';
 import { popUp } from '@rendering/motion/index.ts';
@@ -29,16 +34,17 @@ import {
   activeHeroLevelOf,
   battleDeck,
   coinReward,
+  enemyFortHpForStage,
   fortHpOf,
   heroConfigOf,
   storageCapacity,
   loadProfile,
   nextStage,
-  ownedCount,
   recordBattle,
   resetProfile,
   saveProfile,
   tieredCatalog,
+  totalOwnedBeasts,
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
 import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@core/pwa.ts';
@@ -65,9 +71,6 @@ const C = {
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const COUNTDOWN_STEP_MS = 700;
 
-const enemyFortHpForLevel = (level: number): number =>
-  Math.round(2000 * Math.pow(1.5, Math.max(0, level - 1)));
-
 interface Drifter {
   readonly shape: Phaser.GameObjects.Image | Phaser.GameObjects.Shape;
   readonly speed: number;
@@ -88,6 +91,8 @@ export class HomeScene extends Phaser.Scene {
   private modalOpen = false;
   private resetArmed = false;
   private cloudButton: GoogleSignInButtonHandle | null = null;
+  private guideButton: Phaser.GameObjects.Container | null = null;
+  private updatesButton: Phaser.GameObjects.Container | null = null;
   private installButton: Phaser.GameObjects.Container | null = null;
   private onPwaInstallable = (): void => {};
   private onPwaInstalled = (): void => {};
@@ -97,12 +102,21 @@ export class HomeScene extends Phaser.Scene {
   }
 
   preload(): void {
-    preloadMonsterSprites(this);
-    preloadHeroSprites(this);
+    // Load only a tiny starter subset on Home so first-load payload stays under ~0.6 MB
+    // (Battle, Store, and Lab preload the full roster on demand).
+    const profile = loadProfile();
+    preloadMonsterSprites(this, {
+      dog: MONSTER_SPRITES.dog,
+      boar: MONSTER_SPRITES.boar,
+      falcon: MONSTER_SPRITES.falcon,
+      tiger: MONSTER_SPRITES.tiger,
+    });
+    preloadHeroSprite(this, profile.heroLevel, 'archer');
     preloadWorldBackgrounds(this);
   }
 
   create(data?: HomeSceneData): void {
+    globalThis.document?.getElementById('fc-boot-splash')?.remove();
     HomeScene.detachWatcher?.();
     initCloudSync();
     this.profile = loadProfile();
@@ -111,6 +125,9 @@ export class HomeScene extends Phaser.Scene {
     this.resetArmed = false;
     this.drifters = [];
     this.cloudButton = null;
+    this.guideButton = null;
+    this.updatesButton = null;
+    this.installButton = null;
     this.cameras.main.fadeIn(320, 11, 16, 24);
 
     this.drawBackdrop();
@@ -263,11 +280,35 @@ export class HomeScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // Compact right utility pills: Google Cloud Save, ? GUIDE, UPDATES & 📥 INSTALL.
-    this.cloudButton = createGoogleSignInButton(this, width - 520, 36, 206, 36, () => this.handleCloudButtonClick());
-    this.pillButton(width - 346, 36, 118, 34, '? GUIDE', 0x162235, () => this.openGuide());
-    this.pillButton(width - 220, 36, 114, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
-    this.installButton = this.pillButton(width - 96, 36, 80, 34, '📥 INSTALL', 0x0f766e, () => this.promptInstall());
-    this.installButton?.setVisible(false);
+    this.cloudButton = createGoogleSignInButton(this, width - 384, 36, 206, 36, () => this.handleCloudButtonClick());
+    this.guideButton = this.pillButton(width - 210, 36, 112, 34, '? GUIDE', 0x162235, () => this.openGuide());
+    this.updatesButton = this.pillButton(width - 82, 36, 112, 34, 'UPDATES', 0x0c4a6e, () => this.openChangelog());
+    this.installButton = this.pillButton(width - 76, 36, 108, 34, '📥 INSTALL', 0x0f766e, () => this.promptInstall());
+    this.installButton.setVisible(false);
+    this.layoutTopRightPills();
+  }
+
+  private layoutTopRightPills(): void {
+    const rightEdge = this.scale.width - 24;
+    const gap = 12;
+    const showInstall = Boolean(this.installButton?.visible);
+
+    let cursorRight = rightEdge;
+    if (showInstall && this.installButton) {
+      this.installButton.setX(cursorRight - 54);
+      cursorRight -= 108 + gap;
+    }
+    if (this.updatesButton) {
+      this.updatesButton.setX(cursorRight - 56);
+      cursorRight -= 112 + gap;
+    }
+    if (this.guideButton) {
+      this.guideButton.setX(cursorRight - 56);
+      cursorRight -= 112 + gap;
+    }
+    if (this.cloudButton) {
+      this.cloudButton.container.setX(cursorRight - 103);
+    }
   }
 
   private refreshCloudPill(cloud: CloudSyncState): void {
@@ -312,10 +353,10 @@ export class HomeScene extends Phaser.Scene {
   private pillButton(x: number, y: number, w: number, h: number, label: string, fill: number, onClick: () => void): Phaser.GameObjects.Container {
     const container = this.add.container(x, y);
     const bg = this.add.rectangle(0, 0, w, h, fill, 0.92).setStrokeStyle(1, 0x3b4d68).setInteractive({ useHandCursor: true });
-    this.add
+    const txt = this.add
       .text(0, 0, label, { fontFamily: FONT, fontSize: '12px', fontStyle: 'bold', color: '#e2e8f0' })
       .setOrigin(0.5);
-    container.add(bg);
+    container.add([bg, txt]);
     bg.on('pointerover', () => bg.setAlpha(1).setStrokeStyle(1, C.gold));
     bg.on('pointerout', () => bg.setAlpha(0.92).setStrokeStyle(1, 0x3b4d68));
     bg.on('pointerdown', onClick);
@@ -442,7 +483,7 @@ export class HomeScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const next = nextStage(this.profile);
     const current = worldOf(next);
-    const owned = BASE_MONSTERS.reduce((n, m) => n + ownedCount(this.profile, m.id), 0);
+    const owned = totalOwnedBeasts(this.profile);
 
     // Single unobtrusive footer bar replacing three stacked info boxes.
     this.add.rectangle(width / 2, height - 30, width, 60, 0x070b12, 0.72).setStrokeStyle(1, 0x1a2638);
@@ -560,6 +601,7 @@ export class HomeScene extends Phaser.Scene {
 
   private updateInstallButton(): void {
     this.installButton?.setVisible(isPwaInstallable());
+    this.layoutTopRightPills();
   }
 
   private async promptInstall(): Promise<void> {
@@ -675,7 +717,7 @@ export class HomeScene extends Phaser.Scene {
         ...DEFAULT_BATTLE_CONFIG,
         startingGeneratorLevel: this.profile.generatorLevel,
         playerFortHp: fortHpOf(this.profile),
-        enemyFortHp: enemyFortHpForLevel(world.index),
+        enemyFortHp: enemyFortHpForStage(stage),
         defenderHero: heroConfigOf(this.profile),
       },
       catalog,

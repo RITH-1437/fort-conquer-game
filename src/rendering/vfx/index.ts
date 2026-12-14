@@ -9,6 +9,9 @@ export {
   markArcherIntroSeen,
   shouldAutoPlayArcherIntro,
   showArcherHeroIntro,
+  showBossIntro,
+  showMonsterIntro,
+  showWizardHeroIntro,
 } from './HeroIntroOverlay.ts';
 export {
   assignPartsBySlot,
