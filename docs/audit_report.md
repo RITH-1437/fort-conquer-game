@@ -1,23 +1,23 @@
 # Fort Conquer Rebuild: Audit Report
 
-**Date:** 2026-12-14 (rev. 3) · **Auditor:** CC · **Baseline:** `origin/main` @ `3c4107e` (PR #89) plus the `cc-work` cleanup PR (#90), checked from clean exports. Game rules and balance are unchanged.
+**Date:** 2026-12-14 (rev. 4, after the follow-up round) · **Auditor:** CC · **Baseline:** `origin/main` @ `b0524a1` (PR #90) plus the `cc-work` follow-up PR. Game rules and balance are unchanged.
 
 ---
 
 ## 1. Executive Snapshot
 
-| Check | `origin/main` | `cc-work` (this PR) |
-| --- | --- | --- |
-| `npm run typecheck` | ✅ pass | ✅ pass |
-| `npm run build` | ✅ pass | ✅ pass (entry chunk 277 → **127 kB**) |
-| `npm run check:sim` | ✅ 49 / 49 | ✅ 51 / 51 |
-| `npm run check:data` | ✅ 1529 / 1529 | ✅ 1529 / 1529 |
-| `npm run check:profile` | ✅ 101 / 101 (not in CI) | ✅ 101 / 101 (**now in CI**) |
-| `npx vitest run` | ✅ 4 / 4 | ✅ 4 / 4 |
+| Check | Result on `cc-work` |
+| --- | --- |
+| `npm run typecheck` | ✅ pass |
+| `npm run build` | ✅ pass (entry 127 kB · Phaser 1.19 MB · Supabase 219 kB, loaded at idle) |
+| `npm run check:sim` | ✅ 51 / 51 |
+| `npm run check:data` | ✅ 1530 / 1530 (+1: generator cost tables must match) |
+| `npm run check:profile` | ✅ 101 / 101 (in CI) |
+| `npx vitest run` | ✅ 4 / 4 |
 
-**Sign counts:** ✅ 24 · 🔧 6 · ⚡ 6 · 🗑️ 4
+**Sign counts:** ✅ 34 · 🔧 2 · ⚡ 2 · 🗑️ 3
 
-**Top risk:** `secrets/oauth.json` (Google `client_secret`) is safe locally (ignored and blocked by a hook) and has never been committed. It stays only locally protected until PR #90 (`.gitignore` rules) merges.
+Round outcome: every 🔧 item is resolved or documented, the ⚡ items are done or reasoned out, and the 🗑️ items are cleared except those needing your OK.
 
 ---
 
@@ -26,29 +26,39 @@
 | # | Area | Status | What's done | Where |
 | --- | --- | :---: | --- | --- |
 | 1 | Lanes | ✅ | 5 lanes, `LaneIndex = 0..4` | `src/core/types.ts:17` |
-| 2 | Blocking | ✅ | Walk units are body-blocked by enemy ground units; fly units pass over | `src/core/battle/simulation.ts:254` |
-| 3 | Forts and caps | ✅ | Player fort 1000 HP; enemy fort 2000 + 1000/stage; unit caps per lane and total; card cooldowns | `src/core/battle/config.ts` |
+| 2 | Blocking | ✅ | Walk units are body-blocked by enemy ground units; fly units pass over; yellow clash marker when blocked | `simulation.ts:254`, `UnitView.ts` |
+| 3 | Forts and caps | ✅ | Player fort 1000–10000 HP by level; enemy fort 2000 + 1000/stage; unit caps; card cooldowns | `config.ts`, `profile.ts` |
 | 4 | Summon costs | ✅ | Dog 2 · Tiger 5 · Lion 6, every cost validated against `costForStats` | `src/data/monsters/base.ts` |
 | 5 | Waves | ✅ | `normal → mid → final` = Easy → Medium → Hard to Break | `src/core/types.ts:154` |
-| 6 | Bosses | ✅ | Boss on `stage === 1 \|\| stage % 5 === 0`; Final Boss cutscene every stage | `src/core/waves/stages.ts`, PR #85 |
-| 7 | Determinism | ✅ | No `Math.random` / clock / Phaser in core or data; replays reproduce exactly | `src/core/replay/` |
-| 8 | Monster Lab | ✅ | Head / Body / Limbs fusion consumes all 3 ingredients and blocks mixed movement; hybrids up to 10★ | `src/ui/profile/profile.ts`, PR #86 |
-| 9 | Two-foot walkers | ✅ | Gorilla outranges four-foot walkers (0.05 vs 0.04); stage 9 final wave mixes all three gaits | PR #87 |
-| 10 | Motion | ✅ | `popUp`, `drop`, `reveal`, `shake` presets | `src/rendering/motion/presets.ts` |
-| 11 | Auth | ✅ | Supabase Google OAuth via an env-based, lazily created client | `src/ui/cloud/` |
-| 12 | Deploy | ✅ | Vercel caching for hashed JS/CSS and sprites; PWA install and auto-update | `vercel.json`, `src/ui/pwa.ts` |
+| 6 | Bosses | ✅ | Boss on `stage === 1 \|\| stage % 5 === 0`; Final Boss cutscene every stage | `stages.ts`, PR #85 |
+| 7 | Determinism | ✅ | No `Math.random` / clock / Phaser / DOM in core; replays reproduce exactly | `src/core/` |
+| 8 | Monster Lab | ✅ | Head / Body / Limbs, **slot order matters** (user request); consumes 3; hybrids to 10★ | `matcher.ts`, PR #86 |
+| 9 | Gait | ✅ | Gorilla (two-foot) outranges four-foot walkers; gait is display-only (`locomotionOf`) and documented | PR #87, `ARCHITECTURE.md` |
+| 10 | Motion | ✅ | `popUp`, `drop`, `reveal`, `shake` presets | `rendering/motion/presets.ts` |
+| 11 | Auth | ✅ | Supabase Google OAuth, lazy client, loaded at idle so it never blocks first paint | `src/ui/cloud/` |
+| 12 | Deploy and SEO | ✅ | Vercel caching, PWA, description, canonical, Open Graph and Twitter tags, `robots.txt`, `sitemap.xml` | `index.html`, `public/` |
 | 13 | Onboarding | ✅ | First-battle guide and weekly challenge | PR #89 |
-| 14 | Secrets (repo) | ✅ | `.gitignore` blocks `secrets/`, OAuth / credential / key files; `.env.example` stays trackable | PR #90 |
-| 15 | Secrets (local) | ✅ | Shared `pre-commit` hook and `.git/info/exclude` block secret files and content in every worktree; tested with `git add -f` | `.git/hooks/pre-commit` |
-| 16 | CI | ✅ | Adds `check:profile`, npm cache and run cancelling; duplicate `check-sim` job removed | PR #90 |
-| 17 | Core purity | ✅ | `pwa.ts` moved from `src/core` to `src/ui` | PR #90 |
-| 18 | First load | ✅ | Lazy scene loading; entry chunk 277 → 127 kB (−54%) | PR #90 |
-| 19 | Home nav bug | ✅ | STAGES button no longer hidden on first boot; early taps wait for lazy scenes (`goTo`) | PR #90 |
-| 20 | Boss intro merge | ✅ | Two separate boss-intro pauses reduced to one (AGY's cutscene) | PR #90 |
-| 21 | Env template | ✅ | `.env.example` documents all four `VITE_` variables | PR #90 |
-| 22 | Agent rules | ✅ | Only CC and AGY open and merge PRs; Codex and OC push to their own branch only | `AGENTS.md` §3, PR #90 |
-| 23 | Task 06 | ✅ | All criteria ticked and screens on `main`, so marked `[DONE]` | `docs/oc/06_*.md` |
-| 24 | Branches | ✅ | `codex-work`, `agy-work`, `cc-new-user-experience` have no unmerged work | git |
+| 14 | Secrets (repo) | ✅ | `.gitignore` blocks `secrets/`, OAuth / credential / key files | PR #90 |
+| 15 | Secrets (local) | ✅ | Shared `pre-commit` hook and `.git/info/exclude` in every worktree | `.git/hooks/pre-commit` |
+| 16 | CI | ✅ | Adds `check:profile`, npm cache and run cancelling; duplicate job removed | PR #90 |
+| 17 | Core purity | ✅ | `pwa.ts` moved to `src/ui` | PR #90 |
+| 18 | First load | ✅ | Lazy scenes; entry chunk 277 → 127 kB (−54%) | PR #90 |
+| 19 | Home nav bug | ✅ | STAGES button shown on first boot; early taps wait for lazy scenes | PR #90 |
+| 20 | Agent rules | ✅ | Only CC and AGY open and merge PRs; Codex and OC push to their own branch only | `AGENTS.md` §3 |
+| 21 | `main` folder | ✅ | Fast-forwarded to `origin/main` and clean; old local edits kept in a stash | integration folder |
+| 22 | Generator spec | ✅ | Docs now match the shipped 10-level curve (1 → 10 pts/s), with a full cost table | `rules.md`, `ARCHITECTURE.md` |
+| 23 | Fusion spec | ✅ | Docs and Codex skill now say slot order matters; contract request closed | `rules.md`, `lab.md`, `skills/codex` |
+| 24 | Stale numbers | ✅ | Fort HP and generator coin prices in `ARCHITECTURE.md` corrected | `ARCHITECTURE.md` |
+| 25 | Cost drift guard | ✅ | New data check: core `generatorUpgradeCosts` must equal the store table | `scripts/fusion-check.ts` |
+| 26 | Planning docs | ✅ | intro / mvp / proposal / checklist / session / draft carry a "source of truth is ARCHITECTURE.md" banner | `docs/` |
+| 27 | Cloud-off UX | ✅ | Players see "progress is safe on this device"; setup steps only in dev builds | `CloudModals.ts` |
+| 28 | Supabase loading | ✅ | Confirmed: not preloaded, fetched at idle after Home paints | `HomeScene.ts` |
+| 29 | Lane feedback | ✅ | Confirmed: blocked marker and air layer already render | `UnitView.ts` |
+| 30 | Task 06 | ✅ | Marked `[DONE]` | `docs/oc/06_*.md` |
+| 31 | OC retired | ✅ | Agent docs mark OC retired; its work is all on `main` (PRs #71, #76) | `AGENTS.md`, `ARCHITECTURE.md` |
+| 32 | Branches | ✅ | `codex-work`, `agy-work`, `cc-new-user-experience`, `oc-work` have no unmerged work | git |
+| 33 | Release tag | ✅ | `v1.2.0` is tagged on GitHub, so the local release branch is redundant | git |
+| 34 | Dead code | ✅ | Removed `showPlaytestControls` and the empty `write_storage_scene.py` | PR #90 |
 
 ---
 
@@ -56,43 +66,42 @@
 
 | # | Pri | Issue | Where |
 | --- | --- | --- | --- |
-| 1 | **P0** | 🔧 **Merge the `cc-work` PR** so the secret rules reach every clone. **Rotate the Google client secret** if `oauth.json` was ever shared, emailed or uploaded. | GitHub, Google Cloud Console |
-| 2 | **P0** | 🔧 **The `main` folder is 48 commits behind and dirty.** Its edits to `base.ts`, `fusion-check.ts` and the Codex doc already landed in PR #87. Its `.gitignore` edit is superseded by the PR. Only the staged **`@vercel/analytics`** is new, and it is not imported anywhere, so it needs your decision. | `fort-conquer-game/` |
-| 3 | P1 | 🔧 **Generator drift:** the spec says `2/s → 3/s → 5/s`; the code is linear 1→10 pts/s over 10 levels. This is a design decision: pick one, then align `GENERATOR_RATES` or the docs. | `src/core/types.ts:127` |
-| 4 | P1 | 🔧 **Fusion order drift:** the spec says order-independent; `matchRecipe` is slot-sensitive (Head, Body, Limbs in order), and the recipes and sprites are built per order (52 hybrids). This is a design decision; updating the spec to "slot-sensitive" is probably right. | `src/data/fusion/matcher.ts` |
-| 5 | P2 | 🔧 **Locomotion is UI-only:** `two_foot` / `four_foot` lives in `src/ui/profile/profile.ts` (`locomotionOf`) and the sim only knows `walk` / `fly`. That is fine unless gait should affect combat. If it should, add a `gait` field to `MonsterDef`. | `src/ui/profile/profile.ts:254` |
-| 6 | P2 | 🔧 The worktrees were created on Windows (`D:/` gitdirs), so plain `git` fails inside `fc-*` from WSL. Use one OS for git, or set `GIT_DIR` explicitly. **Don't run `git worktree prune`**: it would treat these worktrees as gone and remove them. | worktrees |
+| 1 | **P0** | 🔧 **Rotate the Google OAuth client secret** if `secrets/oauth.json` was ever shared, emailed or uploaded. Only you can do this, in Google Cloud Console. | Google Cloud |
+| 2 | P2 | 🔧 **Worktrees from WSL:** they were created by Windows Git with `D:/` paths. Relative paths would need Git ≥ 2.48 everywhere, but WSL has 2.43 and would then fail to open the repo. **Workaround:** run git from Windows, or set `GIT_DIR` / `GIT_WORK_TREE` / `GIT_COMMON_DIR`. Never `git worktree prune` from WSL. | worktrees |
 
 ---
 
 ## 4. ⚡ Should Enhance
 
-- ⚡ **Bundle:** Phaser is still 1.19 MB (318 kB gzip), and Supabase (219 kB) is loaded at boot. Load Supabase only when the cloud modal opens.
-- ⚡ **Assets:** `public/assets/monsters` is about 15 MB (GIFs 9.2 MB). Convert to WebP/AVIF or sprite sheets for mobile.
-- ⚡ **Auth UX:** show a clear "cloud disabled" state when env vars are missing, and add the Vercel preview URLs to the Supabase redirect allow-list.
-- ⚡ **SEO/share:** check the meta description, Open Graph image and manifest icons in `index.html`.
-- ⚡ **Balance:** add a sim check per stage that each wave is winnable with the Store unlocks available then.
-- ⚡ **HUD:** show the `blocked` state and fly-over more clearly in each lane.
+- ⚡ **Balance tooling (needs a design call):** I tried a bot that plays all 100 stages with only Store beasts. It won 2–3 stages, because it lacks hybrids, coin skills and hero ranks, so I didn't commit it: its numbers would wrongly suggest the game is unwinnable. A useful check needs a model of real progression (hybrid tiers, hero rank, fort level by stage). What I learned while trying:
+  - Stacking units in one lane breaks through, while spreading them thin loses.
+  - On stage 1, Dogs can't stop the boss; racing the enemy fort wins.
+- ⚡ **Phaser bundle (1.19 MB):** a custom Phaser build with only the modules the game uses could cut it substantially. Medium effort; needs a build-config change and a full visual check.
+
+*Reasoned out this round:* lossless PNG recompression saves only about 11% (~600 KB) and would add about 5 MB of new blobs to git history, while the service worker already caches sprites. Not worth it.
 
 ---
 
 ## 5. 🗑️ Should Remove
 
-- 🗑️ `docs/Fort_Conquer_Rebuild_Blueprint.pdf` (14 MB in git). Keep it outside the repo or in Git LFS (your call).
-- 🗑️ `oc-work`: 36 commits behind with no unique work. Retire the branch and the `fc-oc` worktree.
-- 🗑️ Local branch `agy-release-v1.2.0` (no remote). Delete it once `v1.2.0` is tagged.
-- 🗑️ A `fc-cc` stash holding a superseded two-foot request, already done on `main`. Drop it with `git stash drop`.
+| Item | Status | Note |
+| --- | --- | --- |
+| 🗑️ `oc-work` branch and `../fc-oc` worktree | Pending your OK | 0 unique commits; the only leftover file is the body of merged PR #76 |
+| 🗑️ Local branch `agy-release-v1.2.0` | Pending your OK | 0 unique commits; `v1.2.0` tag exists on GitHub |
+| 🗑️ Superseded `fc-cc` stash (two-foot request) | Pending your OK | Already done on `main` (PR #87) |
 
-*Not stale (corrected from rev. 1):* the root docs (`rules.md`, `lab.md` and others) and `tasks/` are referenced by code, `AGENTS.md` and the skills, so keep them.
+*Kept on purpose:*
+- **`public/assets/monsters/gifs/` (9.2 MB):** the game never loads them, but they are approved preview art, so deleting them needs your OK.
+- **Blueprint PDF (14 MB):** deleting it would not shrink the repo, since git history keeps it and rewriting history is forbidden.
+- **Root planning docs and `tasks/`:** still referenced, now bannered.
+- **The `main` folder stash** (`@vercel/analytics` and others): keep it until you decide on analytics.
 
 ---
 
 ## 6. Next Action Order
 
-1. **`cc-work`:** merge PR #90 once CI is green (secrets, CI, core purity, lazy-load fix, agent rules).
-2. **`main` folder (you):** decide on `@vercel/analytics`, drop the redundant local edits, then `git pull --ff-only`. Rotate the OAuth secret if it was shared.
-3. **Design calls (you):** settle the generator curve and fusion order (🔧3, 🔧4). CC then updates the code or the docs.
-4. **`codex-work`:** merge `origin/main` (6 behind) and add per-stage winnability checks.
-5. **`agy-work`:** merge `origin/main`, compress monster GIFs and sprites, lazy-load Supabase, and polish lane feedback.
-6. **`oc-work`:** retire the branch (Task 06 is now `[DONE]`).
-7. **`main`:** after the merges, rerun the full Definition of Done.
+1. **You:** rotate the OAuth secret if it was shared. Decide on `@vercel/analytics`, the monster GIFs, and balance tooling.
+2. **`cc-work`:** merge the follow-up PR (spec alignment, cost guard, cloud-off UX, OC retirement, this report).
+3. **Cleanup (after your OK):** delete `oc-work` (remote and local), the `../fc-oc` worktree, the local `agy-release-v1.2.0` branch, and the superseded stash.
+4. **`codex-work` / `agy-work`:** merge `origin/main` before their next task. Codex: no more `gh pr` commands, per the new §3.
+5. **`main`:** after each merge, `git pull --ff-only` in the integration folder and rerun the Definition of Done.
