@@ -27,12 +27,25 @@ const game = new Phaser.Game({
 
 setupMobile(game);
 
+/**
+ * Resolves once Stages, Lab, Store, Battle and the other lazy scenes are
+ * registered. HomeScene waits on it so an early tap is never lost.
+ */
+let markSecondaryScenesReady!: () => void;
+game.registry.set(
+  'secondaryScenesReady',
+  new Promise<void>((resolve) => {
+    markSecondaryScenesReady = resolve;
+  }),
+);
+
 const registerSecondaryScenes = async (): Promise<void> => {
   const [
     { StageSelectScene },
     { LabScene },
     { StoreScene },
     { StorageScene },
+    { WeeklyChallengeScene },
     { BattleScene },
     { PauseScene },
   ] = await Promise.all([
@@ -40,6 +53,7 @@ const registerSecondaryScenes = async (): Promise<void> => {
     import('@ui/lab/LabScene.ts'),
     import('@ui/store/StoreScene.ts'),
     import('@ui/store/StorageScene.ts'),
+    import('@ui/challenge/WeeklyChallengeScene.ts'),
     import('@rendering/scenes/index.ts'),
     import('@ui/pause/PauseScene.ts'),
   ]);
@@ -48,8 +62,10 @@ const registerSecondaryScenes = async (): Promise<void> => {
   game.scene.add('lab', LabScene, false);
   game.scene.add('store', StoreScene, false);
   game.scene.add('storage', StorageScene, false);
+  game.scene.add('weekly', WeeklyChallengeScene, false);
   game.scene.add('battle', BattleScene, false);
   game.scene.add('pause', PauseScene, false);
+  markSecondaryScenesReady();
 };
 
 game.events.once(Phaser.Core.Events.READY, () => {

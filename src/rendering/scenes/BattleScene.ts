@@ -40,6 +40,7 @@ import { reveal } from '@rendering/motion/index.ts';
 import {
   BattleVfx,
   playFusionReveal,
+  showBossIntro,
   type BattlefieldBounds,
   type FusionRevealHandle,
 } from '@rendering/vfx/index.ts';
@@ -66,11 +67,6 @@ export interface BattleSceneData {
   readonly fusionRecipes?: readonly FusionRecipe[];
   readonly session?: BattleSession;
   readonly audio?: AudioManager;
-  /**
-   * Retained for backward compatibility with Task 06 callers.
-   * The temporary playtest dock has been replaced by the Task 05 HUD & Deck.
-   */
-  readonly showPlaytestControls?: boolean;
   /** Set true only if an external caller mounts its own HUD instead of Task 05's default UI. */
   readonly disableBattleUi?: boolean;
   /** Optional callback to return to Stage Select / Store / Lab (Task 06). */
@@ -126,12 +122,12 @@ export class BattleScene extends Phaser.Scene {
   private skillBar: SkillBar | null = null;
   private runProfile = loadProfile();
   private activeFusionReveal: FusionRevealHandle | null = null;
-  private bossIntroRemainingMs = 0;
 
   private readonly unitViews = new Map<number, UnitView>();
   private forts!: Record<Side, FortView>;
   private defenderHero: DefenderHeroView | null = null;
   private outcomeBannerShown = false;
+  private bossIntroActive = false;
 
   constructor() {
     super('battle');
@@ -148,10 +144,10 @@ export class BattleScene extends Phaser.Scene {
     this.disableBattleUi = data?.disableBattleUi ?? false;
     this.onExitToMenu = data?.onExitToMenu;
     this.outcomeBannerShown = false;
+    this.bossIntroActive = false;
     this.activeFusionReveal = null;
     this.battleUi = null;
     this.skillBar = null;
-    this.bossIntroRemainingMs = 0;
     this.runProfile = loadProfile();
     this.unitViews.clear();
 
@@ -321,15 +317,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.bossIntroActive) return;
     const clampedDelta = Math.min(delta, 100);
-    if (this.bossIntroRemainingMs > 0) {
-      this.bossIntroRemainingMs = Math.max(0, this.bossIntroRemainingMs - clampedDelta);
-      this.syncUnits(clampedDelta);
-      this.battleUi?.sync();
-      this.skillBar?.sync();
-      return;
-    }
-
     const events = this.session.advance(clampedDelta);
 
     for (const event of events) {
@@ -616,7 +605,6 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'bossIncoming': {
-        this.bossIntroRemainingMs = 2000;
         const def = this.catalog[event.monsterId];
         const bossName = def?.name ?? event.monsterId;
         const subtitle =
@@ -631,7 +619,11 @@ export class BattleScene extends Phaser.Scene {
           event.tier,
           bossName,
         );
-        this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2000);
+        this.showBanner(`☠ FINAL BOSS: ${bossName.toUpperCase()}`, subtitle, 0x6b1024, '#fde047', 2800);
+        this.bossIntroActive = true;
+        showBossIntro(this, def, event.stage, event.tier, event.lane, () => {
+          this.bossIntroActive = false;
+        });
         break;
       }
       case 'wavesCleared': {

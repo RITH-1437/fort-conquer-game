@@ -21,6 +21,28 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
     version: APP_VERSION_LABEL,
+    date: 'Dec 14, 2026',
+    title: 'First-Battle Guide & Weekly Challenge',
+    tag: 'NEW',
+    highlights: [
+      'New players get a skippable three-step guide before their first Stage 1 battle.',
+      'A deterministic challenge rule rotates every Monday UTC and applies to the next campaign stage.',
+      'Track a personal best clear time for each weekly challenge and stage on this device.',
+    ],
+  },
+  {
+    version: 'v1.2.0',
+    date: 'Dec 14, 2026',
+    title: '10-Star Hybrid Ascension, Final Boss Intros & Full Monster Art',
+    tag: 'NEW',
+    highlights: [
+      'Hybrids can now ascend from ★5 to ★10 by fusing three copies at the same star tier.',
+      'Every stage now features a Final Boss intro, with custom art coverage expanded to all 52 monsters.',
+      "Gorilla's attack range now exceeds four-foot walkers, while Stage 9 enemy waves mix ground, two-foot, and flying units.",
+    ],
+  },
+  {
+    version: 'v1.1.0',
     date: 'Dec 13, 2026',
     title: 'Coin Skills, 5-Star Fusions, Attack Flair & Installable App',
     tag: 'NEW',

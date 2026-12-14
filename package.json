@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "check:sim": "node scripts/sim-check.ts",
     "check:data": "node scripts/fusion-check.ts",
-    "check:profile": "node src/ui/profile/profile-check.ts"
+    "check:profile": "node src/ui/profile/profile-check.ts",
+    "check:challenge": "node scripts/weekly-challenge-check.ts && vitest run src/ui/challenge/weeklyChallenge.test.ts",
+    "check:guide": "vitest run src/ui/tutorial/firstBattleGuide.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -4,6 +4,14 @@ A 5-lane strategy game about capturing and defending forts. Built with TypeScrip
 
 Play online: https://fort-conquer-game.vercel.app/
 
+## Current Release — v1.3.0
+
+- New players get a skippable guide before their first battle.
+- The weekly challenge rotates its deterministic battle rule each Monday UTC and tracks personal best times locally.
+- Existing campaign stages, rewards, and progression remain available from the challenge mode.
+
+See the [full changelog](public/changelog.html).
+
 ## Google Account & Cloud Save
 
 - Click **Sign in with Google** in the top bar of the Home screen to back up your progress (stages cleared, coins, beasts, hybrids, fort level, and generator level) and continue on any device.
@@ -39,6 +47,8 @@ npm run typecheck
 npm run check:sim
 npm run check:data
 npm run check:profile
+npm run check:challenge
+npm run check:guide
 ```
 
 ## Docs

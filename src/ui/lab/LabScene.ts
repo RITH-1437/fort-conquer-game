@@ -14,15 +14,21 @@ import { monsterStats } from '@ui/lab/monsterStats.ts';
 import {
   MAX_BEAST_STAR,
   MAX_HYBRID_TIER,
+  SAME_STAR_MIN_TIER,
   applyLabFusion,
   fuseBlock,
+  hybridCopyCount,
+  hybridCopyKey,
   hybridTier,
   isEvolvedBeastId,
+  isHybridCopyId,
+  isHybridId,
   loadProfile,
   mixesMovement,
   movementOf,
   ownedCount,
   parseBeastKey,
+  parseHybridCopyKey,
   resolveLabFusion,
   resolveMonsterDef,
   saveProfile,
@@ -218,18 +224,54 @@ export class LabScene extends Phaser.Scene {
     return missing.join(', ');
   }
 
+  private highStarOf(id: MonsterId): { readonly hybridId: MonsterId; readonly star: number } | null {
+    const copy = parseHybridCopyKey(id);
+    if (copy) return copy;
+    if (isHybridId(id)) {
+      const t = hybridTier(this.profile, id);
+      if (t >= SAME_STAR_MIN_TIER) return { hybridId: id, star: t };
+    }
+    return null;
+  }
+
   private addPick(id: MonsterId): void {
     if (this.busy) return;
+    const high = this.highStarOf(id);
+    if (high && high.star >= MAX_HYBRID_TIER) {
+      showErrorPopupCard(
+        this,
+        `${this.nameOf(id)} is ★${MAX_HYBRID_TIER} MAX`,
+        '10-star hybrids have reached maximum power and cannot be fused again.',
+        { tag: `★${MAX_HYBRID_TIER} MAX` },
+      );
+      return;
+    }
     if (this.picks.length >= 3) {
       showErrorPopupCard(this, 'All 3 slots are full', 'Click a slot to remove a beast.', { tag: 'LAB' });
       return;
     } else if (this.available(id) <= 0) {
-      showErrorPopupCard(this, `No ${this.nameOf(id)} left`, 'Win battles or buy one in the Store.', { tag: 'LAB' });
+      showErrorPopupCard(this, `No ${this.nameOf(id)} left`, 'Win battles, buy copies, or forge more ★5 copies.', { tag: 'LAB' });
       return;
     } else if (this.picks.length > 0 && movementOf(id) !== movementOf(this.picks[0]!)) {
       const type = (movementOf(this.picks[0]!) ?? 'walk').toUpperCase();
       showErrorPopupCard(this, `${type} fusion only`, `Pick ${type} beasts only. Press CLEAR to switch.`, { tag: 'SAME TYPE RULE' });
       return;
+    } else if (this.picks.length > 0) {
+      const firstHigh = this.highStarOf(this.picks[0]!);
+      if (
+        (firstHigh && (!high || high.hybridId !== firstHigh.hybridId || high.star !== firstHigh.star)) ||
+        (!firstHigh && high)
+      ) {
+        showErrorPopupCard(
+          this,
+          'Same star only (★5+)',
+          'From ★5 onward, only 3 identical same-star hybrids can fuse (e.g. A★5 + A★5 + A★5 → A★6).',
+          { tag: 'SAME STAR RULE' },
+        );
+        return;
+      }
+      this.picks.push(id);
+      this.message = '';
     } else {
       this.picks.push(id);
       this.message = '';
@@ -278,12 +320,19 @@ export class LabScene extends Phaser.Scene {
         showErrorPopupCard(this, 'Missing ingredients', `Need ${this.missingPicksText()}. Win battles or buy them in the Store.`, {
           tag: 'LAB',
         });
+      } else if (res.reason === 'same-star-only') {
+        showErrorPopupCard(
+          this,
+          'Same star only (★5+)',
+          'From ★5 onward, only 3 identical same-star hybrids can upgrade (e.g. A★5 + A★5 + A★5 → A★6).',
+          { tag: 'SAME STAR RULE' },
+        );
       } else if (res.reason === 'max-tier') {
         showErrorPopupCard(
           this,
           'Max tier reached',
-          `This fusion is already at ★${MAX_HYBRID_TIER} MAX. Fuse different beasts or sell it in the Store.`,
-          { tag: 'LAB' },
+          `This fusion is already at ★${MAX_HYBRID_TIER} MAX and cannot be fused again.`,
+          { tag: `★${MAX_HYBRID_TIER} MAX` },
         );
       } else {
         showErrorPopupCard(this, 'No matching recipe', 'Try 3 of the same beast (A+A+A → A★2) or pick a combo from the Recipe Book.', {
@@ -315,9 +364,13 @@ export class LabScene extends Phaser.Scene {
     this.message =
       res.kind === 'evolve'
         ? `Star Evolution! ${this.nameOf(res.resultId)} joins your storage & can fuse again!`
-        : beforeHybrid === 0
-          ? `3 beasts fused into ${this.nameOf(res.recipe.result)} ★${res.nextTier}!`
-          : `3 beasts fused: ${this.nameOf(res.recipe.result)} upgraded to ★${res.nextTier}!`;
+        : res.sameStarAscend
+          ? `Same-Star Ascension! 3× ★${res.fromStar} forged ${this.nameOf(res.recipe.result)} ★${res.nextTier}!`
+          : res.forgedCopyStar
+            ? `Forged +1 copy of ${this.nameOf(res.recipe.result)} ★${res.forgedCopyStar} (collect 3 to ascend)!`
+            : beforeHybrid === 0
+              ? `3 beasts fused into ${this.nameOf(res.recipe.result)} ★${res.nextTier}!`
+              : `3 beasts fused: ${this.nameOf(res.recipe.result)} upgraded to ★${res.nextTier}!`;
 
     this.picks = [];
     this.busy = true;
@@ -352,12 +405,23 @@ export class LabScene extends Phaser.Scene {
 
   private drawBeasts(): void {
     // 10 cards per page: 2 columns × 5 rows. Full stats are in the hover sheet.
-    // Fused hybrids come first (fusion turns 3 beasts into 1 hybrid, so it must
-    // show up here), then base beasts you own, then the rest.
-    const hybrids = Object.entries(this.profile.hybrids)
-      .filter(([id, tier]) => tier > 0 && this.def(id))
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([id]) => this.def(id)!);
+    // High-star hybrid copy buckets (★10..★5) and ★1..★4 hybrids come first, then evolved beasts, then base beasts.
+    const hybridCards: MonsterDef[] = [];
+    for (const [id, tier] of Object.entries(this.profile.hybrids).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+      if (tier <= 0) continue;
+      if (tier < SAME_STAR_MIN_TIER) {
+        const def = this.def(id);
+        if (def) hybridCards.push(def);
+        continue;
+      }
+      // Show each owned high-star copy bucket (★10 down to ★5) so players can pick 3× ★5, 3× ★6, etc.
+      for (let s = MAX_HYBRID_TIER; s >= SAME_STAR_MIN_TIER; s--) {
+        if (hybridCopyCount(this.profile, id, s) > 0) {
+          const copyDef = this.def(hybridCopyKey(id, s));
+          if (copyDef) hybridCards.push(copyDef);
+        }
+      }
+    }
     const evolved = Object.entries(this.profile.evolvedBeasts)
       .filter(([id, count]) => count > 0 && this.def(id))
       .sort((a, b) => parseBeastKey(b[0]).star - parseBeastKey(a[0]).star || a[0].localeCompare(b[0]))
@@ -365,7 +429,7 @@ export class LabScene extends Phaser.Scene {
     const bases = [...BASE_MONSTERS].sort(
       (a, b) => Number(ownedCount(this.profile, b.id) > 0) - Number(ownedCount(this.profile, a.id) > 0) || a.cost - b.cost,
     );
-    const order: MonsterDef[] = [...hybrids, ...evolved, ...bases];
+    const order: MonsterDef[] = [...hybridCards, ...evolved, ...bases];
     const pages = pageCount(order.length, 10);
     this.beastPage = Math.min(this.beastPage, pages - 1);
     addPager(this, 340, 120, this.beastPage, pages, (p) => {
@@ -377,7 +441,7 @@ export class LabScene extends Phaser.Scene {
       const row = Math.floor(i / 2);
       const x = 46 + col * 190;
       const y = 140 + row * 108;
-      if (m.type === 'Hybrid') {
+      if (m.type === 'Hybrid' || isHybridCopyId(m.id)) {
         this.drawHybridCard(m, x, y);
         return;
       }
@@ -424,11 +488,16 @@ export class LabScene extends Phaser.Scene {
       this.dynamic.add(slot);
       if (id) {
         this.portrait(x, y - 10, id, 90, 58, slotMissing ? 0.5 : 1);
-        const { baseId, star } = parseBeastKey(id);
+        const hCopy = parseHybridCopyKey(id);
+        const { baseId, star } = hCopy
+          ? { baseId: hCopy.hybridId, star: hCopy.star }
+          : parseBeastKey(id);
         const baseShort = (MONSTER_CATALOG[baseId]?.name ?? baseId).split(' ').pop() ?? baseId;
         const slotLabel = star > 1 ? `${baseShort} ★${star}` : baseShort;
         this.text(x, y + 26, slotLabel, slotMissing ? C.bad : star > 1 ? C.gold : C.text, 12, true).setOrigin(0.5, 0);
-        if (parts.length > 0) {
+        if (previewRes?.ok && previewRes.kind === 'hybrid' && previewRes.sameStarAscend) {
+          this.text(x, y - 66, `★${star} COPY`, C.gold, 11, true).setOrigin(0.5, 0);
+        } else if (parts.length > 0) {
           const label = parts.map((p) => p.toUpperCase()).join('+');
           this.text(x, y - 66, label, primaryPart ? C[primaryPart] : C.muted, 12, true).setOrigin(0.5, 0);
         } else if (previewRes?.ok && previewRes.kind === 'evolve') {
@@ -496,10 +565,13 @@ export class LabScene extends Phaser.Scene {
       const tier = hybridTier(this.profile, previewRes.recipe.result);
       const canFuse = Boolean(ownRes?.ok) && !this.busy;
       const bonusNote = previewRes.tierGain > 1 ? ` (+${previewRes.tierGain - 1} ★ BONUS!)` : '';
-      const tierLabel =
-        tier === 0
-          ? `NEW HYBRID · ★${previewRes.nextTier}${bonusNote}`
-          : `UPGRADE ★${tier} → ★${previewRes.nextTier}${bonusNote}`;
+      const tierLabel = previewRes.sameStarAscend
+        ? `SAME-STAR ASCENSION · 3× ★${previewRes.fromStar} → ★${previewRes.nextTier}`
+        : previewRes.forgedCopyStar
+          ? `FORGE +1 ★${previewRes.forgedCopyStar} COPY (3× ★${previewRes.forgedCopyStar} → ★${previewRes.forgedCopyStar + 1})`
+          : tier === 0
+            ? `NEW HYBRID · ★${previewRes.nextTier}${bonusNote}`
+            : `UPGRADE ★${tier} → ★${previewRes.nextTier}${bonusNote}`;
 
       // The new monster these three make (slots above show which gives HEAD / BODY / LIMBS).
       this.portrait(640, y + 42, previewRes.recipe.result, 230, 88, tier === 0 ? 0.92 : 1);
@@ -536,11 +608,20 @@ export class LabScene extends Phaser.Scene {
         });
       }
 
-      const label = tier === 0 ? 'FUSE' : 'UPGRADE ★';
-      this.button(600, 610, 200, 52, label, canFuse ? 0x15803d : 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
+      const label = previewRes.sameStarAscend
+        ? `ASCEND ★${previewRes.nextTier}`
+        : previewRes.forgedCopyStar
+          ? `FORGE ★${previewRes.forgedCopyStar} COPY`
+          : tier === 0
+            ? 'FUSE'
+            : 'UPGRADE ★';
+      this.button(600, 610, 200, 52, label, canFuse ? (previewRes.sameStarAscend ? 0x7c3aed : 0x15803d) : 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
       if (ownRes && !ownRes.ok && ownRes.reason === 'missing-ingredients') {
         this.message ||= `Missing: ${this.missingPicksText()}`;
       }
+    } else if (full && previewRes && !previewRes.ok && previewRes.reason === 'same-star-only') {
+      this.text(640, y + 40, 'From ★5 onward, only 3 identical same-star\nhybrids can fuse (e.g. A★5 + A★5 + A★5 → A★6).', C.gold, 15, true).setOrigin(0.5, 0).setAlign('center');
+      this.button(600, 610, 200, 52, 'SAME ★ ONLY', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
     } else if (full && previewRes && !previewRes.ok && previewRes.reason === 'max-tier') {
       this.text(640, y + 40, `Already at ★${MAX_HYBRID_TIER} MAX tier.`, C.gold, 16, true).setOrigin(0.5, 0);
       this.button(600, 610, 200, 52, 'MAX ★', 0x334155, () => this.doFuse(), !this.busy, this.dynamic);
@@ -558,19 +639,34 @@ export class LabScene extends Phaser.Scene {
   }
 
   /** Full stat sheet for one monster, shown while hovering its card. */
-  /** A fused hybrid you own: fights in your deck AND can be picked to fuse again with same-type beasts! */
+  /** A fused hybrid you own: ★1–★4 can fuse freely; ★5–★9 require 3× identical same-star copies; ★10 MAX is locked. */
   private drawHybridCard(m: MonsterDef, x: number, y: number): void {
-    const tier = hybridTier(this.profile, m.id);
+    const copy = parseHybridCopyKey(m.id);
+    const baseHybridId = copy ? copy.hybridId : m.id;
+    const baseDef = MONSTER_CATALOG[baseHybridId] ?? m;
+    const tier = copy ? copy.star : hybridTier(this.profile, m.id);
+    const isMaxed = tier >= MAX_HYBRID_TIER;
     const have = this.available(m.id);
-    const view = addMonsterCard(this, x + 87, y + 50, 174, 100, m, {
-      footer: have > 0 ? `★${tier} · click to fuse` : `★${tier} · in slot`,
-      footerColor: have > 0 ? C.gold : C.muted,
+    const totalCopies = copy ? hybridCopyCount(this.profile, baseHybridId, tier) : 1;
+    const scaled = scaleForTier(baseDef, tier);
+    const footer = isMaxed
+      ? `★${tier} MAX · LOCKED`
+      : tier >= SAME_STAR_MIN_TIER
+        ? have > 0
+          ? `★${tier} · ×${have} (${totalCopies >= 3 ? `3→★${tier + 1}` : 'need 3'})`
+          : `★${tier} · in slot`
+        : have > 0
+          ? `★${tier} · click to fuse`
+          : `★${tier} · in slot`;
+    const view = addMonsterCard(this, x + 87, y + 50, 174, 100, scaled, {
+      footer,
+      footerColor: isMaxed ? '#fef08a' : have > 0 ? C.gold : C.muted,
     });
-    view.setReady(have > 0);
+    view.setReady(!isMaxed && have > 0);
     this.dynamic.add(view.container);
     const card = view.bg;
-    card.setInteractive({ useHandCursor: have > 0 });
-    card.on('pointerover', () => this.showTip(m, 440, y - 10, tier));
+    card.setInteractive({ useHandCursor: !isMaxed && have > 0 });
+    card.on('pointerover', () => this.showTip(baseDef, 440, y - 10, tier));
     card.on('pointerout', () => this.hideTip());
     card.on('pointerdown', () => this.addPick(m.id));
   }

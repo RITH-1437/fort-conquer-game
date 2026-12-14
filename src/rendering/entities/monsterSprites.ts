@@ -44,10 +44,12 @@ export const monsterAnimKey = (id: MonsterId, activity: UnitActivity): string =>
   `monster-${id}-${activity}`;
 
 const EVOLVED_SUFFIX_RE = /^(.+)__s([23])$/;
+const HYBRID_COPY_SUFFIX_RE = /^(.+)__h([5-9]|10)$/;
 
 /**
- * Resolves the best registered sprite id and spec for any base, hybrid, or
- * evolved ★2/★3 beast (`dog__s2` → custom `dog-s2.png`; `dog__s3` → `dog-s2.png`;
+ * Resolves the best registered sprite id and spec for any base, hybrid,
+ * high-star hybrid copy (`apexChimera__h5`..`__h10`), or evolved ★2/★3 beast
+ * (`dog__s2` → custom `dog-s2.png`; `dog__s3` → `dog-s2.png`;
  * other evolved beasts without custom ★2 art fall back to their base sprite).
  */
 export const resolveMonsterSprite = (
@@ -56,6 +58,12 @@ export const resolveMonsterSprite = (
 ): { readonly spriteId: MonsterId; readonly spec: MonsterSpriteSpec } | null => {
   const direct = registry[id];
   if (direct) return { spriteId: id, spec: direct };
+  const hybridCopy = HYBRID_COPY_SUFFIX_RE.exec(id);
+  if (hybridCopy) {
+    const baseHybrid = hybridCopy[1]!;
+    const spec = registry[baseHybrid];
+    return spec ? { spriteId: baseHybrid, spec } : null;
+  }
   const match = EVOLVED_SUFFIX_RE.exec(id);
   if (!match) return null;
   const baseId = match[1]!;
@@ -375,6 +383,67 @@ export const MONSTER_SPRITES: MonsterSpriteRegistry = {
     kind: 'image',
     path: '/assets/monsters/falcon-s2.png',
     displayHeight: 58,
+    offsetY: -6,
+  },
+  // Ordered walk & fly permutation hybrids (Codex 52-monster roster)
+  sunhoundPact: {
+    kind: 'image',
+    path: '/assets/monsters/sunhound-pact.png',
+    displayHeight: 60,
+    offsetY: -10,
+  },
+  lionHoundCharger: {
+    kind: 'image',
+    path: '/assets/monsters/lion-hound-charger.png',
+    displayHeight: 62,
+    offsetY: -11,
+  },
+  stripedSunmaw: {
+    kind: 'image',
+    path: '/assets/monsters/striped-sunmaw.png',
+    displayHeight: 60,
+    offsetY: -10,
+  },
+  dawnProwler: {
+    kind: 'image',
+    path: '/assets/monsters/dawn-prowler.png',
+    displayHeight: 62,
+    offsetY: -11,
+  },
+  bloodmaneWalker: {
+    kind: 'image',
+    path: '/assets/monsters/bloodmane-walker.png',
+    displayHeight: 68,
+    offsetY: -14,
+  },
+  falconDragonAngel: {
+    kind: 'image',
+    path: '/assets/monsters/falcon-dragon-angel.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  angelDragonFalcon: {
+    kind: 'image',
+    path: '/assets/monsters/angel-dragon-falcon.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  dragonAngelFalcon: {
+    kind: 'image',
+    path: '/assets/monsters/dragon-angel-falcon.png',
+    displayHeight: 74,
+    offsetY: -6,
+  },
+  falconAngelDragon: {
+    kind: 'image',
+    path: '/assets/monsters/falcon-angel-dragon.png',
+    displayHeight: 72,
+    offsetY: -6,
+  },
+  angelFalconDragon: {
+    kind: 'image',
+    path: '/assets/monsters/angel-falcon-dragon.png',
+    displayHeight: 74,
     offsetY: -6,
   },
 };

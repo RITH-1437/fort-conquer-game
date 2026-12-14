@@ -40,6 +40,8 @@ import {
   type PlayerProfile,
 } from '@ui/profile/profile.ts';
 import { registerPwa, isPwaInstallable, triggerPwaInstall } from '@core/pwa.ts';
+import { shouldShowFirstBattleGuide } from '@ui/tutorial/firstBattleGuideEligibility.ts';
+import { showFirstBattleGuide } from '@ui/tutorial/firstBattleGuide.ts';
 
 /**
  * Home / Splash screen: clean, uncluttered landing screen focused on
@@ -504,6 +506,19 @@ export class HomeScene extends Phaser.Scene {
         this.openStore(),
       );
     }
+
+    this.actionButton(
+      width / 2,
+      568,
+      360,
+      58,
+      'WEEKLY CHALLENGE',
+      'New rule each Monday · beat your best time',
+      0x7c2d12,
+      0x9a3412,
+      false,
+      () => this.openWeeklyChallenge(),
+    );
   }
 
   private drawFooter(): void {
@@ -654,13 +669,26 @@ export class HomeScene extends Phaser.Scene {
     this.scene.start('store');
   }
 
+  private openWeeklyChallenge(): void {
+    if (this.starting || this.modalOpen) return;
+    this.scene.start('weekly');
+  }
+
   /** Covers the menu cleanly with a focused stage-ready screen, then launches BattleScene. */
   private beginStart(): void {
     if (this.starting || this.modalOpen) return;
+    const stage = nextStage(this.profile);
+    if (shouldShowFirstBattleGuide(this.profile, stage)) {
+      this.modalOpen = true;
+      showFirstBattleGuide(this, () => {
+        this.modalOpen = false;
+        this.beginStart();
+      });
+      return;
+    }
     this.starting = true;
 
     const { width, height } = this.scale;
-    const stage = nextStage(this.profile);
     const world = worldOf(stage);
     const catalog = tieredCatalog(this.profile, MONSTER_CATALOG);
 
