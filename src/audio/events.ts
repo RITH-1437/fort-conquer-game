@@ -23,6 +23,12 @@ export type AudioCue =
   | 'lightningStrike'
   | 'fireballStrike'
   | 'beastClawStrike'
+  | 'monsterSkillRoar'
+  | 'monsterSkillBreath'
+  | 'monsterSkillSlash'
+  | 'monsterSkillDive'
+  | 'monsterSkillSupport'
+  | 'skillReady'
   | 'waveEasy'
   | 'waveMedium'
   | 'waveHard'
@@ -42,7 +48,9 @@ export interface AudioEventContext {
   readonly side?: Side;
   readonly lane?: LaneIndex;
   readonly movement?: Movement;
+  readonly locomotion?: 'two_foot' | 'four_foot' | 'fly';
   readonly element?: Element;
+  readonly skillId?: string;
   readonly isBoss?: boolean;
   readonly level?: GeneratorLevel;
   readonly stage?: number;
@@ -66,6 +74,13 @@ const WAVE_CUE: Readonly<Record<WaveKind, AudioCue>> = {
   final: 'waveHard',
 };
 
+const inferLocomotion = (defId: string, movement?: Movement): 'two_foot' | 'four_foot' | 'fly' | undefined => {
+  if (movement === 'fly') return 'fly';
+  const baseId = defId.split('__')[0] ?? defId;
+  if (baseId === 'gorilla') return 'two_foot';
+  return movement === 'walk' ? 'four_foot' : undefined;
+};
+
 /**
  * Pure mapper converting a core `BattleEvent` into a typed `AudioCuePayload`.
  * Reads `state` and `catalog` without mutating either.
@@ -79,6 +94,7 @@ export const mapBattleEventToAudio = (
     case 'unitSpawned': {
       const unit = state.units.find((u) => u.uid === event.uid);
       const def = catalog[event.defId];
+      const locomotion = inferLocomotion(event.defId, def?.movement);
       if (unit?.isBoss) {
         return {
           cue: 'bossSpawned',
@@ -86,6 +102,7 @@ export const mapBattleEventToAudio = (
             side: event.side,
             lane: event.lane,
             movement: def?.movement,
+            locomotion,
             element: def?.element,
             isBoss: true,
           },
@@ -100,6 +117,7 @@ export const mapBattleEventToAudio = (
           side: event.side,
           lane: event.lane,
           movement,
+          locomotion,
           element: def?.element,
         },
       };
@@ -112,6 +130,8 @@ export const mapBattleEventToAudio = (
         context: {
           side: attacker?.side,
           lane: attacker?.lane,
+          movement: def?.movement,
+          locomotion: attacker ? inferLocomotion(attacker.defId, def?.movement) : undefined,
           element: def?.element,
           damage: event.damage,
         },
@@ -154,7 +174,7 @@ export const mapBattleEventToAudio = (
             : event.skill === 'fireball'
               ? 'fireballStrike'
               : 'beastClawStrike',
-        context: { damage: event.hits[0]?.damage },
+        context: { skillId: event.skill, damage: event.hits[0]?.damage },
       };
     }
     case 'waveStarted': {

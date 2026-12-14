@@ -1,6 +1,24 @@
 import Phaser from 'phaser';
-import { MAX_GENERATOR_LEVEL, type Element, type GeneratorLevel, type Movement, type Side, type WaveKind } from '@core/types.ts';
+import {
+  isBossStage,
+  MAX_GENERATOR_LEVEL,
+  type BattleSkillId,
+  type Element,
+  type GeneratorLevel,
+  type Movement,
+  type Side,
+  type WaveKind,
+} from '@core/types.ts';
 import { elementHex, FLY_ELEVATION_PX } from '@rendering/constants.ts';
+import {
+  SkillVfx,
+  type DiveStrikeOptions,
+  type ElementalBurstOptions,
+  type RoarShockwaveOptions,
+  type SkillPoint,
+  type SlashRushOptions,
+  type SupportPulseOptions,
+} from './SkillVfx.ts';
 
 export interface BattlefieldBounds {
   readonly leftX: number;
@@ -12,15 +30,18 @@ export interface BattlefieldBounds {
 /**
  * Phase 1 vector/geometric Battle VFX controller (Task 08).
  *
- * Drives summon dust/dive effects, elemental hit sparks, wave escalation
- * sweeps (Easy -> Medium -> Hard to Break), generator upgrade surges, and
- * Stage 1 / milestone boss entrance VFX.
+ * Drives summon dust/dive effects, elemental hit sparks, monster/player skill
+ * effects, wave escalation sweeps (Easy -> Medium -> Hard to Break), generator
+ * upgrade surges, and Stage 1 / milestone boss entrance VFX.
  */
 export class BattleVfx {
   private readonly scene: Phaser.Scene;
+  private readonly skills: SkillVfx;
+  private destroyed = false;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
+    this.skills = new SkillVfx(scene);
   }
 
   /** Summon drop dust (`walk`), aerial dive streaks (`fly`), or boss arrival pillar (`isBoss`). */
@@ -363,50 +384,58 @@ export class BattleVfx {
   }
 
   /**
-   * Dragon breath: a fire cone for Fire drakes, an ice-shard cone otherwise.
+   * Dragon breath: lane-aligned cone/beam burst + ember/ice particle dissipation.
    */
   playDragonBreath(fromX: number, fromY: number, toX: number, toY: number, element: Element): void {
-    const fire = element === 'fire';
-    const main = fire ? 0xf97316 : 0x7dd3fc;
-    const core = fire ? 0xfef08a : 0xe0f2fe;
-    const dx = toX - fromX;
-    const dy = toY - fromY;
-    const len = Math.hypot(dx, dy) || 1;
-    const spread = 12;
-
-    const cone = this.scene.add.graphics().setDepth(233);
-    cone.fillStyle(main, 0.55);
-    cone.fillTriangle(fromX, fromY, toX - (dy / len) * spread, toY + (dx / len) * spread, toX + (dy / len) * spread, toY - (dx / len) * spread);
-    cone.fillStyle(core, 0.9);
-    cone.fillCircle(toX, toY, 7);
-    this.scene.tweens.add({
-      targets: cone,
-      alpha: 0,
-      duration: fire ? 240 : 300,
-      ease: 'Quad.easeOut',
-      onComplete: () => cone.destroy(),
+    const side: Side = toX >= fromX ? 'player' : 'enemy';
+    this.skills.playElementalBurst({
+      fromX,
+      fromY,
+      toX,
+      toY,
+      element: element === 'fire' ? 'fire' : 'wind',
+      side,
     });
+  }
 
-    // Embers (fire) or ice shards (freeze) spraying past the impact point.
-    for (let i = 0; i < 6; i++) {
-      const t = 0.35 + i * 0.1;
-      const px = fromX + dx * t;
-      const py = fromY + dy * t;
-      const shard = this.scene.add
-        .rectangle(px, py, fire ? 5 : 3, fire ? 5 : 9, i % 2 === 0 ? main : core, 0.95)
-        .setAngle(i * 37)
-        .setDepth(234);
-      this.scene.tweens.add({
-        targets: shard,
-        x: px + dx * 0.16 + (i - 3) * 4,
-        y: py + dy * 0.16 - (fire ? 10 : 4),
-        alpha: 0,
-        scale: 0.2,
-        duration: 260 + i * 24,
-        ease: 'Quad.easeOut',
-        onComplete: () => shard.destroy(),
-      });
-    }
+  /** Roar / Shockwave / Stun-Push skill VFX. */
+  playRoarShockwave(options: RoarShockwaveOptions): void {
+    this.skills.playRoarShockwave(options);
+  }
+
+  /** Claw / Pounce / Slash Rush skill VFX. */
+  playSlashRush(options: SlashRushOptions): void {
+    this.skills.playSlashRush(options);
+  }
+
+  /** Fire Breath / Beam / Elemental AoE skill VFX. */
+  playElementalBurst(options: ElementalBurstOptions): void {
+    this.skills.playElementalBurst(options);
+  }
+
+  /** Dive Strike / Talon Swoop skill VFX. */
+  playDiveStrike(options: DiveStrikeOptions): void {
+    this.skills.playDiveStrike(options);
+  }
+
+  /** Radiant Support / Heal / Shield Pulse skill VFX. */
+  playSupportPulse(options: SupportPulseOptions): void {
+    this.skills.playSupportPulse(options);
+  }
+
+  /** Player bottom-right special skill activation surge. */
+  playSkillActivationSurge(
+    originX: number,
+    originY: number,
+    skill: BattleSkillId,
+    bounds: BattlefieldBounds,
+  ): void {
+    this.skills.playSkillActivationSurge(originX, originY, skill, bounds);
+  }
+
+  /** Cooldown-ready shimmer pulse on a bottom-right special skill button. */
+  playSkillReadyPulse(x: number, y: number, color: number): void {
+    this.skills.playSkillReadyPulse(x, y, color);
   }
 
   /** Tiger maul: a tiger-head burst plus three claw rakes on the target. */
@@ -483,212 +512,110 @@ export class BattleVfx {
   }
 
   /** ⚡ Lightning skill: sky bolts spear down onto each hit point. */
-  playLightningStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
-    points.forEach((point, idx) => {
-      this.scene.time.delayedCall(idx * 55, () => {
-        if (!this.scene.scene.isActive()) return;
-        const bolt = this.scene.add.graphics().setDepth(236);
-        bolt.lineStyle(4, 0xfef08a, 1);
-        bolt.beginPath();
-        bolt.moveTo(point.x - 8, point.y - 150);
-        let x = point.x - 8;
-        for (let seg = 1; seg <= 5; seg++) {
-          x += seg % 2 === 0 ? -9 : 13;
-          bolt.lineTo(x, point.y - 150 + seg * 30);
-        }
-        bolt.lineTo(point.x, point.y);
-        bolt.strokePath();
-        bolt.lineStyle(1.5, 0xffffff, 0.95);
-        bolt.lineBetween(point.x - 3, point.y - 150, point.x + 2, point.y);
-
-        const flash = this.scene.add
-          .circle(point.x, point.y, 10, 0xfef9c3, 0.8)
-          .setStrokeStyle(2, 0xffffff, 0.95)
-          .setDepth(237);
-        this.scene.tweens.add({
-          targets: flash,
-          scale: 2.4,
-          alpha: 0,
-          duration: 230,
-          ease: 'Quad.easeOut',
-          onComplete: () => flash.destroy(),
-        });
-        this.scene.tweens.add({
-          targets: bolt,
-          alpha: 0,
-          duration: 220,
-          ease: 'Quad.easeOut',
-          onComplete: () => bolt.destroy(),
-        });
-      });
-    });
+  playLightningStrike(points: readonly SkillPoint[]): void {
+    this.skills.playLightningStrike(points);
   }
 
   /** Beast Claws skill: sweeping triple-rake marks with a short impact pulse. */
-  playBeastClawStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
-    points.forEach((point, idx) => {
-      this.scene.time.delayedCall(idx * 45, () => {
-        if (!this.scene.scene.isActive()) return;
-        const claw = this.scene.add.graphics().setDepth(236);
-        claw.lineStyle(5, 0xfef3c7, 0.95);
-        for (let i = 0; i < 3; i++) {
-          const off = (i - 1) * 9;
-          claw.beginPath();
-          claw.moveTo(point.x - 34, point.y - 18 + off);
-          claw.lineTo(point.x - 4, point.y + off);
-          claw.lineTo(point.x + 28, point.y + 14 + off);
-          claw.strokePath();
-        }
-        claw.lineStyle(2, 0xfb7185, 0.9);
-        claw.strokeCircle(point.x, point.y, 14);
-
-        const flash = this.scene.add
-          .circle(point.x, point.y, 8, 0xfef3c7, 0.7)
-          .setDepth(237);
-        this.scene.tweens.add({
-          targets: [claw, flash],
-          alpha: 0,
-          scale: 1.12,
-          duration: 270,
-          ease: 'Cubic.easeOut',
-          onComplete: () => {
-            claw.destroy();
-            flash.destroy();
-          },
-        });
-      });
-    });
+  playBeastClawStrike(points: readonly SkillPoint[]): void {
+    this.skills.playBeastClawStrike(points);
   }
 
   /** 🔥 Fireball skill: a meteor falls onto each hit point and detonates. */
-  playFireballStrike(points: readonly { readonly x: number; readonly y: number }[]): void {
-    points.forEach((point, idx) => {
-      this.scene.time.delayedCall(idx * 70, () => {
-        if (!this.scene.scene.isActive()) return;
-        const meteor = this.scene.add
-          .circle(point.x - 24, point.y - 150, 9, 0xf97316, 1)
-          .setStrokeStyle(2, 0xfef08a, 0.95)
-          .setDepth(236);
-        const trail = this.scene.add
-          .rectangle(point.x - 40, point.y - 168, 30, 5, 0xfbbf24, 0.6)
-          .setAngle(45)
-          .setDepth(235);
-        this.scene.tweens.add({
-          targets: [meteor, trail],
-          x: point.x,
-          y: point.y,
-          duration: 240,
-          ease: 'Quad.easeIn',
-          onComplete: () => {
-            meteor.destroy();
-            trail.destroy();
-            const breath = this.scene.add.graphics().setDepth(236);
-            breath.fillStyle(0xf97316, 0.42);
-            breath.fillTriangle(
-              point.x - 18,
-              point.y - 130,
-              point.x - 52,
-              point.y - 18,
-              point.x + 52,
-              point.y - 18,
-            );
-            breath.fillStyle(0xfef08a, 0.72);
-            breath.fillTriangle(
-              point.x - 8,
-              point.y - 96,
-              point.x - 26,
-              point.y - 12,
-              point.x + 26,
-              point.y - 12,
-            );
-            this.scene.tweens.add({
-              targets: breath,
-              alpha: 0,
-              duration: 180,
-              ease: 'Quad.easeOut',
-              onComplete: () => breath.destroy(),
-            });
-            const blast = this.scene.add
-              .circle(point.x, point.y, 14, 0xf97316, 0.7)
-              .setStrokeStyle(2, 0xfef08a, 0.95)
-              .setDepth(237);
-            this.scene.tweens.add({
-              targets: blast,
-              scale: 2.2,
-              alpha: 0,
-              duration: 260,
-              ease: 'Quad.easeOut',
-              onComplete: () => blast.destroy(),
-            });
-            for (let i = 0; i < 5; i++) {
-              const angle = (Math.PI * 2 * i) / 5;
-              const spark = this.scene.add
-                .circle(point.x, point.y, 4, i % 2 === 0 ? 0xfde047 : 0xf97316, 0.95)
-                .setDepth(237);
-              this.scene.tweens.add({
-                targets: spark,
-                x: point.x + Math.cos(angle) * 28,
-                y: point.y + Math.sin(angle) * 20,
-                alpha: 0,
-                scale: 0.3,
-                duration: 300,
-                ease: 'Quad.easeOut',
-                onComplete: () => spark.destroy(),
-              });
-            }
-          },
-        });
-      });
-    });
+  playFireballStrike(points: readonly SkillPoint[]): void {
+    this.skills.playFireballStrike(points);
   }
 
   /** Wave escalation sweep across all 5 lanes (Easy -> Medium -> Hard to Break). */
   playWaveEscalation(kind: WaveKind, bounds: BattlefieldBounds): void {
+    if (this.destroyed) return;
     const spanH = bounds.bottomY - bounds.topY;
     const centerY = (bounds.topY + bounds.bottomY) / 2;
+    const centerX = (bounds.leftX + bounds.rightX) / 2;
     const spanW = bounds.rightX - bounds.leftX;
 
     const palette =
       kind === 'normal'
-        ? { color: 0x34d399, alpha: 0.22, sweeps: 1, duration: 540 }
+        ? { color: 0x34d399, alpha: 0.22, sweeps: 1, duration: 520, width: 22 }
         : kind === 'mid'
-          ? { color: 0xfbbf24, alpha: 0.3, sweeps: 2, duration: 480 }
-          : { color: 0xf43f5e, alpha: 0.38, sweeps: 2, duration: 460 };
+          ? { color: 0xfbbf24, alpha: 0.32, sweeps: 2, duration: 480, width: 28 }
+          : { color: 0xf43f5e, alpha: 0.42, sweeps: 3, duration: 440, width: 38 };
 
     for (let i = 0; i < palette.sweeps; i++) {
       const bar = this.scene.add
-        .rectangle(bounds.rightX, centerY, kind === 'final' ? 36 : 22, spanH, palette.color, palette.alpha)
+        .rectangle(bounds.rightX, centerY, palette.width, spanH, palette.color, palette.alpha)
         .setDepth(180);
 
       this.scene.tweens.add({
         targets: bar,
         x: bounds.leftX,
         alpha: 0,
-        delay: i * 170,
+        delay: i * 150,
         duration: palette.duration,
         ease: 'Cubic.easeInOut',
-        onComplete: () => bar.destroy(),
+        onComplete: () => {
+          if (bar.active) bar.destroy();
+        },
       });
     }
 
-    if (kind === 'final') {
-      // Intense Hard-to-Break crimson border pulse across the battlefield.
+    if (kind === 'mid') {
+      // Medium wave: amber midfield caution border + edge pulse.
+      const midFrame = this.scene.add
+        .rectangle(centerX, centerY, spanW, spanH, 0xfbbf24, 0.05)
+        .setStrokeStyle(2.5, 0xfbbf24, 0.72)
+        .setDepth(181);
+      this.scene.tweens.add({
+        targets: midFrame,
+        alpha: 0,
+        duration: 620,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (midFrame.active) midFrame.destroy();
+        },
+      });
+    } else if (kind === 'final') {
+      // Hard-to-Break wave: intense crimson danger frame + marching 5-lane threat chevrons.
       const frame = this.scene.add
-        .rectangle((bounds.leftX + bounds.rightX) / 2, centerY, spanW, spanH, 0xf43f5e, 0.08)
-        .setStrokeStyle(4, 0xf43f5e, 0.85)
+        .rectangle(centerX, centerY, spanW, spanH, 0xf43f5e, 0.11)
+        .setStrokeStyle(4, 0xf43f5e, 0.9)
         .setDepth(181);
 
       this.scene.tweens.add({
         targets: frame,
         alpha: 0,
-        duration: 750,
+        duration: 840,
         ease: 'Quad.easeOut',
-        onComplete: () => frame.destroy(),
+        onComplete: () => {
+          if (frame.active) frame.destroy();
+        },
       });
+
+      const laneH = spanH / 5;
+      for (let lane = 0; lane < 5; lane++) {
+        const ly = bounds.topY + lane * laneH + laneH / 2;
+        const chev = this.scene.add.graphics().setPosition(bounds.rightX - 18, ly).setDepth(182);
+        chev.lineStyle(2.5, 0xfda4af, 0.9);
+        chev.lineBetween(10, -9, -6, 0);
+        chev.lineBetween(10, 9, -6, 0);
+        this.scene.tweens.add({
+          targets: chev,
+          x: bounds.leftX + 36,
+          alpha: 0,
+          delay: lane * 45,
+          duration: 640,
+          ease: 'Quad.easeOut',
+          onComplete: () => {
+            if (chev.active) chev.destroy();
+          },
+        });
+      }
+
+      this.scene.cameras.main.shake(180, 0.0035);
     }
   }
 
-  /** Boss incoming telegraph beam & hazard chevrons for Stage 1 and `stage % 5 === 0`. */
+  /** Boss incoming telegraph beam & hazard chevrons for Stage 1 and `stage % 5 === 0` (plus regular Final Bosses). */
   playBossIncoming(
     laneCenterY: number,
     laneHeight: number,
@@ -697,38 +624,41 @@ export class BattleVfx {
     tier: number,
     bossName = 'Final Boss',
   ): void {
+    if (this.destroyed) return;
     const centerX = (bounds.leftX + bounds.rightX) / 2;
     const spanW = bounds.rightX - bounds.leftX;
+    const critical = isBossStage(stage);
     const isMilestone = stage % 5 === 0 && tier > 0;
-    const beamColor = isMilestone ? 0xf43f5e : 0xf59e0b;
-    const strokeColor = isMilestone ? 0xfde047 : 0xfca5a5;
+    const beamColor = isMilestone ? 0xf43f5e : critical ? 0xf97316 : 0xf59e0b;
+    const strokeColor = isMilestone ? 0xfde047 : critical ? 0xfef08a : 0xfca5a5;
 
-    // Full-screen 2-second boss-intro alert: warning scanlines, a pulsing crown,
-    // and a named boss panel centered over the battlefield.
+    // Full-screen boss-intro alert: warning scanlines, pulsing crown, and named boss panel.
     const alertBackdrop = this.scene.add
-      .rectangle(centerX, laneCenterY, spanW, laneHeight + 220, 0x18050b, 0.28)
-      .setStrokeStyle(3, beamColor, 0.72)
+      .rectangle(centerX, laneCenterY, spanW, laneHeight + (critical ? 260 : 220), 0x18050b, critical ? 0.36 : 0.26)
+      .setStrokeStyle(critical ? 4 : 3, beamColor, critical ? 0.88 : 0.72)
       .setDepth(301);
     this.scene.tweens.add({
       targets: alertBackdrop,
       alpha: 0,
       duration: 2000,
       ease: 'Cubic.easeIn',
-      onComplete: () => alertBackdrop.destroy(),
+      onComplete: () => {
+        if (alertBackdrop.active) alertBackdrop.destroy();
+      },
     });
 
     const alertRing = this.scene.add
-      .circle(centerX, laneCenterY, 58, beamColor, 0.12)
+      .circle(centerX, laneCenterY, critical ? 66 : 58, beamColor, 0.14)
       .setStrokeStyle(5, strokeColor, 0.95)
       .setDepth(302);
     const ringCore = this.scene.add
-      .circle(centerX, laneCenterY, 34, 0x020617, 0.82)
+      .circle(centerX, laneCenterY, 34, 0x020617, 0.84)
       .setStrokeStyle(2, 0xfef3c7, 0.9)
       .setDepth(303);
     const crown = this.scene.add
       .text(centerX, laneCenterY - 16, '☠', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '34px',
+        fontSize: critical ? '38px' : '34px',
         fontStyle: 'bold',
         color: '#fde047',
         stroke: '#020617',
@@ -751,17 +681,17 @@ export class BattleVfx {
 
     this.scene.tweens.add({
       targets: [alertRing, ringCore],
-      scale: 1.24,
+      scale: critical ? 1.32 : 1.24,
       alpha: 0.38,
       duration: 420,
       yoyo: true,
       repeat: 2,
       ease: 'Sine.easeInOut',
       onComplete: () => {
-        alertRing.destroy();
-        ringCore.destroy();
-        crown.destroy();
-        nameLabel.destroy();
+        if (alertRing.active) alertRing.destroy();
+        if (ringCore.active) ringCore.destroy();
+        if (crown.active) crown.destroy();
+        if (nameLabel.active) nameLabel.destroy();
       },
     });
     this.scene.tweens.add({
@@ -773,8 +703,8 @@ export class BattleVfx {
     });
 
     const beam = this.scene.add
-      .rectangle(centerX, laneCenterY, spanW, laneHeight - 6, beamColor, isMilestone ? 0.28 : 0.2)
-      .setStrokeStyle(isMilestone ? 2.5 : 2, strokeColor, 0.92)
+      .rectangle(centerX, laneCenterY, spanW, laneHeight - 6, beamColor, isMilestone ? 0.32 : critical ? 0.24 : 0.18)
+      .setStrokeStyle(isMilestone ? 3 : 2, strokeColor, 0.92)
       .setDepth(15);
 
     this.scene.tweens.add({
@@ -784,55 +714,64 @@ export class BattleVfx {
       yoyo: true,
       repeat: isMilestone ? 5 : 4,
       ease: 'Sine.easeInOut',
-      onComplete: () => beam.destroy(),
+      onComplete: () => {
+        if (beam.active) beam.destroy();
+      },
     });
 
     // Sweeping warning chevrons marching from enemy fort toward player fort in the boss lane.
-    const chevronCount = isMilestone ? 5 : 3;
+    const chevronCount = isMilestone ? 6 : critical ? 4 : 3;
     for (let i = 0; i < chevronCount; i++) {
       const ch = this.scene.add.graphics().setPosition(bounds.rightX - i * 44, laneCenterY).setDepth(16);
-      ch.lineStyle(3, strokeColor, 0.9);
+      ch.lineStyle(3, strokeColor, 0.92);
       ch.lineBetween(10, -14, -8, 0);
       ch.lineBetween(10, 14, -8, 0);
       this.scene.tweens.add({
         targets: ch,
         x: bounds.leftX + 20,
         alpha: 0,
-        delay: i * 110,
+        delay: i * 105,
         duration: 950,
         ease: 'Quad.easeOut',
-        onComplete: () => ch.destroy(),
+        onComplete: () => {
+          if (ch.active) ch.destroy();
+        },
       });
     }
 
-    const shakeIntensity = Math.min(0.01, 0.0045 + tier * 0.0015);
-    this.scene.cameras.main.shake(isMilestone ? 340 : 220, shakeIntensity);
+    const shakeIntensity = Math.min(0.011, (critical ? 0.0055 : 0.004) + tier * 0.0015);
+    this.scene.cameras.main.shake(isMilestone ? 360 : critical ? 260 : 200, shakeIntensity);
   }
 
   /** Dramatic boss arrival pillar, triple shockwaves, and ember burst on boss spawn. */
   playBossArrival(x: number, laneFloorY: number): void {
+    if (this.destroyed) return;
     const outerBeam = this.scene.add
-      .rectangle(x, laneFloorY - 120, 74, 280, 0xf43f5e, 0.32)
+      .rectangle(x, laneFloorY - 120, 80, 290, 0xf43f5e, 0.34)
       .setDepth(184);
     this.scene.tweens.add({
       targets: outerBeam,
       scaleX: 0.1,
       alpha: 0,
-      duration: 620,
+      duration: 640,
       ease: 'Cubic.easeOut',
-      onComplete: () => outerBeam.destroy(),
+      onComplete: () => {
+        if (outerBeam.active) outerBeam.destroy();
+      },
     });
 
     const pillar = this.scene.add
-      .rectangle(x, laneFloorY - 110, 42, 260, 0xfbbf24, 0.58)
+      .rectangle(x, laneFloorY - 110, 44, 265, 0xfbbf24, 0.62)
       .setDepth(185);
     this.scene.tweens.add({
       targets: pillar,
       scaleX: 0.1,
       alpha: 0,
-      duration: 540,
+      duration: 560,
       ease: 'Cubic.easeOut',
-      onComplete: () => pillar.destroy(),
+      onComplete: () => {
+        if (pillar.active) pillar.destroy();
+      },
     });
 
     for (let i = 0; i < 3; i++) {
@@ -842,13 +781,15 @@ export class BattleVfx {
         .setDepth(186);
       this.scene.tweens.add({
         targets: ring,
-        scaleX: 5.4 + i * 1.6,
-        scaleY: 2.9 + i * 0.9,
+        scaleX: 5.6 + i * 1.7,
+        scaleY: 3.1 + i * 0.95,
         alpha: 0,
         delay: i * 95,
         duration: 580,
         ease: 'Cubic.easeOut',
-        onComplete: () => ring.destroy(),
+        onComplete: () => {
+          if (ring.active) ring.destroy();
+        },
       });
     }
 
@@ -860,13 +801,15 @@ export class BattleVfx {
         .setDepth(187);
       this.scene.tweens.add({
         targets: shard,
-        x: x + Math.cos(a) * 64,
-        y: laneFloorY - 20 + Math.sin(a) * 38,
+        x: x + Math.cos(a) * 68,
+        y: laneFloorY - 20 + Math.sin(a) * 40,
         alpha: 0,
         scale: 0.25,
         duration: 460,
         ease: 'Quad.easeOut',
-        onComplete: () => shard.destroy(),
+        onComplete: () => {
+          if (shard.active) shard.destroy();
+        },
       });
     }
 
@@ -875,6 +818,7 @@ export class BattleVfx {
 
   /** Rising energy surge along the Player Fort when upgrading the point generator. */
   playGeneratorUpgrade(fortX: number, topY: number, bottomY: number, level: GeneratorLevel): void {
+    if (this.destroyed) return;
     const color = level >= MAX_GENERATOR_LEVEL ? 0xfacc15 : level >= Math.ceil(MAX_GENERATOR_LEVEL / 2) ? 0x34d399 : 0x38bdf8;
     const spanH = bottomY - topY;
     const surge = this.scene.add
@@ -888,7 +832,9 @@ export class BattleVfx {
       alpha: 0,
       duration: 520,
       ease: 'Cubic.easeOut',
-      onComplete: () => surge.destroy(),
+      onComplete: () => {
+        if (surge.active) surge.destroy();
+      },
     });
 
     const glow = this.scene.add
@@ -899,7 +845,15 @@ export class BattleVfx {
       alpha: 0,
       duration: 420,
       ease: 'Quad.easeOut',
-      onComplete: () => glow.destroy(),
+      onComplete: () => {
+        if (glow.active) glow.destroy();
+      },
     });
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.skills.destroy();
   }
 }

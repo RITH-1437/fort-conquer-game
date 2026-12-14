@@ -9,7 +9,7 @@ import {
   elementHex,
 } from '@rendering/constants.ts';
 import { monsterTextureKey } from '@rendering/entities/monsterSprites.ts';
-import { drop, popUp, reveal } from '@rendering/motion/index.ts';
+import { popUp, reveal } from '@rendering/motion/index.ts';
 
 export interface FusionRevealOptions {
   readonly audio?: AudioManager;
@@ -27,7 +27,7 @@ export interface FusionRevealHandle {
 const PART_META: Readonly<Record<AnatomyPart, { readonly title: string; readonly color: string }>> = {
   head: { title: 'HEAD', color: '#fde047' },
   body: { title: 'BODY', color: '#38bdf8' },
-  limbs: { title: 'LIMBS', color: '#34d399' },
+  limbs: { title: 'HAND & FOOT', color: '#34d399' },
 };
 
 const SLOT_OFFSETS: readonly [
@@ -164,7 +164,13 @@ export const playFusionReveal = (
     dismissTimer?.remove(false);
     dismissTimer = null;
     if (immediate) {
-      if (root.active) root.destroy(true);
+      scene.tweens.killTweensOf(root);
+      if (root.active) {
+        for (const child of root.list) {
+          scene.tweens.killTweensOf(child);
+        }
+        root.destroy(true);
+      }
       options.onComplete?.();
       return;
     }
@@ -174,7 +180,12 @@ export const playFusionReveal = (
       duration: 240,
       ease: 'Quad.easeIn',
       onComplete: () => {
-        if (root.active) root.destroy(true);
+        if (root.active) {
+          for (const child of root.list) {
+            scene.tweens.killTweensOf(child);
+          }
+          root.destroy(true);
+        }
         options.onComplete?.();
       },
     });
@@ -189,16 +200,23 @@ export const playFusionReveal = (
   backdrop.on('pointerdown', () => dismiss(false));
   root.add(backdrop);
 
-  // Geometric alchemy circle behind the convergence.
+  // Geometric alchemy circle + core charge glow behind the convergence.
   const sigil = scene.add.graphics().setPosition(cx, cy);
-  sigil.lineStyle(2, accentHex, 0.45);
+  sigil.lineStyle(2.5, accentHex, 0.55);
   sigil.strokeCircle(0, 0, 128);
-  sigil.lineStyle(1.5, 0x38bdf8, 0.35);
+  sigil.lineStyle(1.5, 0x38bdf8, 0.4);
   sigil.strokeCircle(0, 0, 82);
-  root.add(sigil);
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6;
+    sigil.lineStyle(1.5, 0xfde047, 0.35);
+    sigil.lineBetween(Math.cos(a) * 62, Math.sin(a) * 62, Math.cos(a) * 128, Math.sin(a) * 128);
+  }
+  const coreGlow = scene.add.circle(cx, cy, 26, accentHex, 0.16).setStrokeStyle(2, 0xfef08a, 0.6);
+  const tethers = scene.add.graphics();
+  root.add([sigil, coreGlow, tethers]);
 
   const header = scene.add
-    .text(cx, cy - 220, 'MONSTER LAB — 3-PART ANATOMY FUSION', {
+    .text(cx, cy - 220, 'MONSTER LAB — HEAD + BODY + HAND & FOOT FUSION', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '18px',
       fontStyle: 'bold',
@@ -212,6 +230,7 @@ export const playFusionReveal = (
   // 1. Create and popUp all 3 consumed ingredients in slot order (#1 -> #2 -> #3).
   const slotParts = assignPartsBySlot(recipe);
   const nodes: Phaser.GameObjects.Container[] = [];
+  const nodeColors: number[] = [];
   const orderArrows: Phaser.GameObjects.Text[] = [];
 
   recipe.ingredients.forEach((ingId, idx) => {
@@ -219,6 +238,7 @@ export const playFusionReveal = (
     const parts = slotParts[idx] ?? [];
     const primaryPart = parts[0];
     const color = primaryPart ? PART_META[primaryPart].color : '#c084fc';
+    const colorHex = Phaser.Display.Color.HexStringToColor(color).color;
     const roleText =
       parts.length > 0
         ? parts.map((p) => PART_META[p].title).join(' + ')
@@ -227,10 +247,13 @@ export const playFusionReveal = (
     const nx = cx + dx;
     const ny = cy + dy;
 
+    tethers.lineStyle(2.5, colorHex, 0.45);
+    tethers.lineBetween(nx, ny + 34, cx, cy);
+
     const node = scene.add.container(nx, ny);
     const cardBg = scene.add
       .rectangle(0, 0, 186, 74, 0x0f172a, 0.96)
-      .setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(color).color, 0.95);
+      .setStrokeStyle(2, colorHex, 0.95);
 
     const ingTex = monsterTextureKey(ingId);
     const hasThumb = scene.textures.exists(ingTex);
@@ -271,6 +294,7 @@ export const playFusionReveal = (
 
     root.add(node);
     nodes.push(node);
+    nodeColors.push(colorHex);
 
     popUp(scene, node, { durationMs: 240, delayMs: idx * 90, liftY: 12 });
 
@@ -302,29 +326,71 @@ export const playFusionReveal = (
         targets: arrow,
         alpha: 0,
         duration: 180,
-        onComplete: () => arrow.destroy(),
+        onComplete: () => {
+          if (arrow.active) arrow.destroy();
+        },
       });
     }
 
     scene.tweens.add({
+      targets: tethers,
+      alpha: 0,
+      duration: 380,
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        if (tethers.active) tethers.destroy();
+      },
+    });
+
+    scene.tweens.add({
       targets: sigil,
-      angle: 120,
-      scale: 0.45,
+      angle: 160,
+      scale: 0.38,
       duration: 460,
       ease: 'Cubic.easeIn',
     });
 
-    nodes.forEach((node) => {
+    scene.tweens.add({
+      targets: coreGlow,
+      scale: 2.2,
+      alpha: 0.85,
+      duration: 450,
+      ease: 'Cubic.easeIn',
+      onComplete: () => {
+        if (coreGlow.active) coreGlow.destroy();
+      },
+    });
+
+    nodes.forEach((node, idx) => {
+      const orb = scene.add
+        .circle(node.x, node.y, 8, nodeColors[idx] ?? accentHex, 0.92)
+        .setStrokeStyle(2, 0xffffff, 0.9);
+      root.add(orb);
+      scene.tweens.add({
+        targets: orb,
+        x: cx,
+        y: cy,
+        scale: 0.4,
+        alpha: 0,
+        duration: 450,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          if (orb.active) orb.destroy();
+        },
+      });
+
       scene.tweens.add({
         targets: node,
         x: cx,
         y: cy,
-        scaleX: 0.25,
-        scaleY: 0.25,
+        scaleX: 0.2,
+        scaleY: 0.2,
         alpha: 0,
         duration: 450,
         ease: 'Cubic.easeIn',
-        onComplete: () => node.destroy(),
+        onComplete: () => {
+          if (node.active) node.destroy();
+        },
       });
     });
   });
@@ -435,7 +501,7 @@ export const playFusionReveal = (
       .text(
         0,
         74,
-        `${orderLine}\nHead: ${headName}  •  Body: ${bodyName}  •  Limbs: ${limbsName}`,
+        `${orderLine}\nHead: ${headName}  •  Body: ${bodyName}  •  Hand & Foot: ${limbsName}`,
         {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '11px',
@@ -460,21 +526,20 @@ export const playFusionReveal = (
     resultPanel.add(panelItems);
     root.add(resultPanel);
 
-    if (resultDef?.movement === 'walk') {
-      drop(scene, resultPanel, {
-        dropHeight: 68,
-        toScale: 1,
-        durationMs: 360,
-        squash: true,
-      });
-    } else {
-      reveal(scene, resultPanel, {
-        fromScale: 0.48,
-        toScale: 1,
-        durationMs: 420,
-        slideY: -22,
-      });
-    }
+    reveal(scene, resultPanel, {
+      fromScale: 0.42,
+      toScale: 1,
+      durationMs: 400,
+      slideY: resultDef?.movement === 'walk' ? -24 : 18,
+      ease: 'Back.easeOut',
+    });
+
+    popUp(scene, badge, {
+      durationMs: 260,
+      delayMs: 140,
+      fromScale: 0.6,
+      liftY: 6,
+    });
 
     if (autoDismissMs > 0) {
       dismissTimer = scene.time.delayedCall(autoDismissMs, dismiss);

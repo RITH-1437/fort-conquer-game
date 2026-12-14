@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { AudioManager } from '@audio/index.ts';
 import { DEFAULT_BATTLE_CONFIG } from '@core/battle/config.ts';
 import type { BattleSession } from '@core/battle/session.ts';
-import { BATTLE_SKILLS } from '@core/battle/skills.ts';
+import { BATTLE_SKILL_IDS, BATTLE_SKILLS } from '@core/battle/skills.ts';
 import {
   isBossStage,
   LANE_COUNT,
@@ -23,7 +23,7 @@ import { buildStageDef } from '@core/waves/stages.ts';
 import { stageLabel, worldOf } from '@core/waves/worlds.ts';
 import { FUSION_RECIPES } from '@data/fusion/recipes.ts';
 import { ENEMY_POOL, MONSTER_CATALOG } from '@data/monsters/catalog.ts';
-import { FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
+import { elementHex, FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import {
   clampFortArtLevel,
   DefenderHeroView,
@@ -124,6 +124,12 @@ export class BattleScene extends Phaser.Scene {
   private activeFusionReveal: FusionRevealHandle | null = null;
 
   private readonly unitViews = new Map<number, UnitView>();
+  private readonly attackCountByUid = new Map<number, number>();
+  private lastSkillReady: Record<BattleSkillId, boolean> = {
+    lightning: true,
+    fireball: true,
+    beastClaws: true,
+  };
   private forts!: Record<Side, FortView>;
   private defenderHero: DefenderHeroView | null = null;
   private outcomeBannerShown = false;
@@ -150,6 +156,8 @@ export class BattleScene extends Phaser.Scene {
     this.skillBar = null;
     this.runProfile = loadProfile();
     this.unitViews.clear();
+    this.attackCountByUid.clear();
+    this.lastSkillReady = { lightning: true, fireball: true, beastClaws: true };
 
     if (data?.audio) {
       this.audio = data.audio;
@@ -308,8 +316,12 @@ export class BattleScene extends Phaser.Scene {
       this.skillBar = null;
       this.defenderHero?.destroy();
       this.defenderHero = null;
+      this.forts?.player.destroy();
+      this.forts?.enemy.destroy();
+      this.vfx?.destroy();
       for (const view of this.unitViews.values()) view.destroy(false);
       this.unitViews.clear();
+      this.attackCountByUid.clear();
       if (this.ownsAudio) {
         this.audio.destroy();
       }
@@ -332,6 +344,32 @@ export class BattleScene extends Phaser.Scene {
     this.forts.enemy.sync(this.session.state.forts.enemy);
     this.battleUi?.sync();
     this.skillBar?.sync();
+    this.checkSkillCooldownTransitions();
+  }
+
+  private skillButtonPos(skill: BattleSkillId): { readonly x: number; readonly y: number } {
+    const idx = Math.max(0, BATTLE_SKILL_IDS.indexOf(skill));
+    const width = 54;
+    const gap = 8;
+    const lanePanelLeftEdge = this.scale.width - 13 - 170;
+    const skillGroupWidth = width * BATTLE_SKILL_IDS.length + gap * (BATTLE_SKILL_IDS.length - 1);
+    const firstX = lanePanelLeftEdge - 14 - skillGroupWidth + width / 2;
+    return { x: firstX + idx * (width + gap), y: 673 };
+  }
+
+  private checkSkillCooldownTransitions(): void {
+    if (this.disableBattleUi || this.session.state.outcome !== 'ongoing') return;
+    const state = this.session.state;
+    for (const skill of BATTLE_SKILL_IDS) {
+      const ready = state.timeMs >= (state.skillReadyAtMs[skill] ?? 0);
+      if (ready && !this.lastSkillReady[skill]) {
+        const pos = this.skillButtonPos(skill);
+        const color = skill === 'lightning' ? 0xfacc15 : skill === 'fireball' ? 0xf97316 : 0xfb7185;
+        this.vfx.playSkillReadyPulse(pos.x, pos.y, color);
+        this.audio.play('skillReady', { skillId: skill });
+      }
+      this.lastSkillReady[skill] = ready;
+    }
   }
 
   /**
@@ -516,14 +554,146 @@ export class BattleScene extends Phaser.Scene {
           this.vfx.playAttackProjectile(attackerX, attackerY, targetX, impactY, elem, attacker.side);
           this.vfx.playElementalImpact(targetX, impactY, elem, attacker.side);
 
-          // Monster-specific attack flair (dragon breath, tiger maul, two-foot claw).
-          const defId = def?.id;
-          if (defId === 'dragon' || def?.type === 'Drake') {
-            this.vfx.playDragonBreath(attackerX, attackerY, targetX, impactY, elem);
-          } else if (defId === 'tiger') {
-            this.vfx.playTigerMaul(attackerX, attackerY, targetX, impactY, attacker.side);
-          } else if (def?.movement === 'walk' && TWO_FOOT_ATTACKERS.has(defId ?? '')) {
-            this.vfx.playClawSwipe(attackerX, attackerY, targetX, impactY, attacker.side);
+          const hitCount = (this.attackCountByUid.get(attacker.uid) ?? 0) + 1;
+          this.attackCountByUid.set(attacker.uid, hitCount);
+          const isSkillBeat = hitCount === 1 || hitCount % 3 === 0;
+          const baseId = (def?.id ?? attacker.defId).split('__')[0] ?? attacker.defId;
+          const skillId = def?.skill?.id;
+
+          if (
+            skillId === 'apexRoar' ||
+            skillId === 'blazeRoar' ||
+            ((baseId === 'elephant' || baseId === 'mammothTitan' || baseId === 'hippo' || baseId === 'riverBehemoth') && isSkillBeat)
+          ) {
+            if (isSkillBeat) {
+              this.vfx.playRoarShockwave({
+                x: attackerX,
+                y: attackerY,
+                side: attacker.side,
+                element: elem,
+                laneHeight: this.laneHeight(),
+                isBoss: attacker.isBoss,
+              });
+              const staggerColor = elementHex(elem);
+              for (const other of this.session.state.units) {
+                if (
+                  other.side !== attacker.side &&
+                  other.lane === attacker.lane &&
+                  other.hp > 0 &&
+                  Math.abs(other.position - attacker.position) <= 0.14
+                ) {
+                  this.unitViews.get(other.uid)?.playStagger(340, staggerColor);
+                }
+              }
+              this.audio.play('monsterSkillRoar', {
+                side: attacker.side,
+                lane: attacker.lane,
+                element: elem,
+                skillId,
+              });
+            }
+          } else if (skillId === 'seraphicBreath' || skillId === 'thunderBreath' || def?.type === 'Drake') {
+            this.vfx.playElementalBurst({
+              fromX: attackerX,
+              fromY: attackerY,
+              toX: targetX,
+              toY: impactY,
+              element: elem,
+              side: attacker.side,
+              beamLike: skillId === 'thunderBreath',
+            });
+            if (isSkillBeat) {
+              this.audio.play('monsterSkillBreath', {
+                side: attacker.side,
+                lane: attacker.lane,
+                element: elem,
+                skillId,
+              });
+            }
+          } else if (skillId === 'rebirthFlame' || (attacker.layer === 'air' && target.layer === 'ground' && isSkillBeat)) {
+            this.vfx.playDiveStrike({
+              fromX: attackerX,
+              fromY: attackerY,
+              toX: targetX,
+              laneFloorY: this.laneFloorY(target.lane),
+              side: attacker.side,
+              element: elem,
+            });
+            if (skillId === 'rebirthFlame') {
+              this.vfx.playElementalBurst({
+                fromX: attackerX,
+                fromY: attackerY,
+                toX: targetX,
+                toY: impactY,
+                element: 'fire',
+                side: attacker.side,
+              });
+            }
+            this.audio.play('monsterSkillDive', {
+              side: attacker.side,
+              lane: attacker.lane,
+              element: elem,
+              skillId,
+            });
+          } else if ((skillId === 'galeAegis' || skillId === 'dawnVigil') && isSkillBeat) {
+            const allies = this.session.state.units
+              .filter(
+                (u) =>
+                  u.side === attacker.side &&
+                  u.lane === attacker.lane &&
+                  u.hp > 0 &&
+                  Math.abs(u.position - attacker.position) <= 0.22,
+              )
+              .map((u) => ({
+                x: this.laneX(u.position),
+                y: this.laneFloorY(u.lane) + (u.layer === 'air' ? -FLY_ELEVATION_PX : WALK_BASE_Y),
+              }));
+            this.vfx.playSupportPulse({
+              x: attackerX,
+              y: attackerY,
+              element: elem,
+              allies,
+            });
+            this.audio.play('monsterSkillSupport', {
+              side: attacker.side,
+              lane: attacker.lane,
+              element: elem,
+              skillId,
+            });
+          } else if (
+            skillId === 'starlightCharge' ||
+            skillId === 'starlightGallop' ||
+            baseId === 'tiger' ||
+            baseId === 'wolf' ||
+            baseId === 'moonfangAlpha' ||
+            baseId === 'savageHound' ||
+            baseId === 'mantis' ||
+            baseId === 'ironGale' ||
+            baseId === 'fangBoar' ||
+            baseId === 'titanBrute' ||
+            baseId === 'hiveQueen' ||
+            (def?.movement === 'walk' && TWO_FOOT_ATTACKERS.has(baseId))
+          ) {
+            this.vfx.playSlashRush({
+              fromX: attackerX,
+              fromY: attackerY,
+              toX: targetX,
+              toY: impactY,
+              side: attacker.side,
+              element: elem,
+              heavy: TWO_FOOT_ATTACKERS.has(baseId) || baseId === 'titanBrute' || attacker.isBoss,
+            });
+            if (baseId === 'tiger') {
+              this.vfx.playTigerMaul(attackerX, attackerY, targetX, impactY, attacker.side);
+            }
+            if (isSkillBeat) {
+              this.audio.play('monsterSkillSlash', {
+                side: attacker.side,
+                lane: attacker.lane,
+                element: elem,
+                skillId,
+              });
+            }
           }
         }
         break;
@@ -546,6 +716,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'unitDied': {
+        this.attackCountByUid.delete(event.uid);
         const view = this.unitViews.get(event.uid);
         if (view) {
           view.destroy(true);
@@ -572,6 +743,8 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'skillCast': {
+        const origin = this.skillButtonPos(event.skill);
+        this.vfx.playSkillActivationSurge(origin.x, origin.y, event.skill, this.getLaneBounds());
         const points = event.hits
           .map((hit) => this.session.state.units.find((u) => u.uid === hit.uid))
           .filter((u): u is NonNullable<typeof u> => u !== undefined)
@@ -664,16 +837,35 @@ export class BattleScene extends Phaser.Scene {
       const floorY = this.laneFloorY(unit.lane) + spreadY;
 
       let view = this.unitViews.get(unit.uid);
+      const def = this.catalog[unit.defId];
       if (!view) {
-        view = new UnitView(this, unit, this.catalog[unit.defId], x, floorY);
+        view = new UnitView(this, unit, def, x, floorY);
         this.unitViews.set(unit.uid, view);
       }
-      view.sync(unit, x, floorY, deltaMs);
+      const passingOverGround =
+        unit.layer === 'air' &&
+        this.session.state.units.some(
+          (other) =>
+            other.layer === 'ground' &&
+            other.lane === unit.lane &&
+            other.hp > 0 &&
+            Math.abs(other.position - unit.position) <= 0.085,
+        );
+      view.sync(
+        unit,
+        x,
+        floorY,
+        deltaMs,
+        this.session.state.timeMs,
+        def?.attack.intervalMs,
+        passingOverGround,
+      );
     }
 
     // Remove views for units that breached or were otherwise removed from state.
     for (const [uid, view] of this.unitViews) {
       if (!alive.has(uid)) {
+        this.attackCountByUid.delete(uid);
         view.destroy(false);
         this.unitViews.delete(uid);
       }

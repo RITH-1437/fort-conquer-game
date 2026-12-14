@@ -819,6 +819,10 @@ export const showBossIntro = (
     scene.input.keyboard?.off('keydown-SPACE', finish);
     scene.input.keyboard?.off('keydown-ENTER', finish);
     if (root.active) {
+      scene.tweens.killTweensOf(root);
+      for (const child of root.list) {
+        scene.tweens.killTweensOf(child);
+      }
       scene.tweens.add({
         targets: root,
         alpha: 0,

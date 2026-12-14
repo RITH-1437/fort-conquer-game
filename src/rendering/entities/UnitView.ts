@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { MonsterDef, MonsterType, Side, UnitState } from '@core/types.ts';
 import { elementHex, FLY_ELEVATION_PX, WALK_BASE_Y } from '@rendering/constants.ts';
 import { drop, popUp, reveal } from '@rendering/motion/index.ts';
+import { locomotionOf, type Locomotion } from '@ui/profile/profile.ts';
 import {
   monsterAnimKey,
   monsterTextureKey,
@@ -54,6 +55,7 @@ export class UnitView {
   private readonly root: Phaser.GameObjects.Container;
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly altitudeTether: Phaser.GameObjects.Graphics | null;
+  private readonly airSlipstream: Phaser.GameObjects.Graphics | null;
   private readonly bodyContainer: Phaser.GameObjects.Container;
   private readonly bossHalo: Phaser.GameObjects.Graphics | null;
   private readonly bossAura: Phaser.GameObjects.Arc | null;
@@ -63,6 +65,7 @@ export class UnitView {
   private readonly spriteSpec: MonsterSpriteSpec | null;
   private readonly spriteBaseScale: number;
   private readonly defId: string;
+  private readonly locomotion: Locomotion;
   private readonly hitOverlay: Phaser.GameObjects.Graphics;
   private readonly blockedIndicator: Phaser.GameObjects.Graphics;
   private readonly attackFlare: Phaser.GameObjects.Graphics;
@@ -78,6 +81,10 @@ export class UnitView {
   private animTime = 0;
   private attackImpulse = 0;
   private hitRecoil = 0;
+  private staggerMs = 0;
+  private staggerTint: number | null = null;
+  private currentAirLift = 0;
+  private hitFlashTimer: Phaser.Time.TimerEvent | null = null;
   private currentActivity: UnitActivity | null = null;
   private lastHp: number;
   private destroyed = false;
@@ -93,6 +100,8 @@ export class UnitView {
     this.uid = unit.uid;
     this.defId = unit.defId;
     this.isFly = unit.layer === 'air';
+    this.locomotion =
+      locomotionOf(unit.defId) ?? (this.isFly ? 'fly' : 'four_foot');
     this.isBoss = unit.isBoss;
     this.side = unit.side;
     this.baseScale = this.isBoss ? BOSS_SCALE : 1;
@@ -114,7 +123,7 @@ export class UnitView {
     this.shadow.setStrokeStyle(this.isBoss ? 2.5 : 1.5, this.isBoss ? 0xfbbf24 : palette.primary, this.isBoss ? 0.92 : this.isFly ? 0.45 : 0.65);
     this.root.add(this.shadow);
 
-    // Subtle vertical altitude cue for fly units so elevation reads immediately.
+    // Subtle vertical altitude cue + flyover slipstream for `fly` units so elevation reads immediately.
     if (this.isFly) {
       this.altitudeTether = scene.add.graphics();
       this.altitudeTether.lineStyle(1, elementAccent, 0.28);
@@ -122,8 +131,16 @@ export class UnitView {
         this.altitudeTether.lineBetween(0, y, 0, y - 3);
       }
       this.root.add(this.altitudeTether);
+
+      this.airSlipstream = scene.add.graphics().setAlpha(0);
+      this.airSlipstream.lineStyle(1.8, elementAccent, 0.72);
+      this.airSlipstream.lineBetween(-16 * facing, 10, 12 * facing, 10);
+      this.airSlipstream.lineBetween(-10 * facing, 16, 16 * facing, 16);
+      this.airSlipstream.setPosition(0, this.bodyBaseY);
+      this.root.add(this.airSlipstream);
     } else {
       this.altitudeTether = null;
+      this.airSlipstream = null;
     }
 
     // 2. Unit body container (positioned at ground or elevated air layer).
@@ -1027,8 +1044,16 @@ export class UnitView {
     }
   }
 
-  /** Sync visual position, HP bar, and activity animation from read-only UnitState. */
-  sync(unit: UnitState, x: number, laneFloorY: number, deltaMs: number): void {
+  /** Sync visual position, HP bar, and locomotion-specific animation from read-only UnitState. */
+  sync(
+    unit: UnitState,
+    x: number,
+    laneFloorY: number,
+    deltaMs: number,
+    simTimeMs?: number,
+    attackIntervalMs?: number,
+    passingOverGround = false,
+  ): void {
     if (this.destroyed) return;
     this.animTime += deltaMs / 1000;
 
@@ -1039,73 +1064,167 @@ export class UnitView {
     this.syncHp(unit);
     this.syncSpriteAnimation(unit.activity);
 
-    // Decay event-driven strike lunge and hit recoil impulses cleanly each frame.
+    // Decay event-driven strike lunge, hit recoil, and stagger impulses cleanly each frame.
     const dt = deltaMs / 1000;
-    this.attackImpulse = Math.max(0, this.attackImpulse - dt * 4.6);
-    this.hitRecoil = Math.max(0, this.hitRecoil - dt * 5.8);
+    this.attackImpulse = Math.max(0, this.attackImpulse - dt * 4.4);
+    this.hitRecoil = Math.max(0, this.hitRecoil - dt * 5.6);
 
-    // Activity-driven procedural motion (never alters simulation coordinates).
+    if (this.staggerMs > 0) {
+      this.staggerMs = Math.max(0, this.staggerMs - deltaMs);
+      if (this.staggerMs === 0) {
+        this.staggerTint = null;
+        this.restoreBaseTint();
+      }
+    }
+
+    // Smooth extra altitude elevation when a `fly` unit passes directly over ground blockers.
+    const targetAirLift = this.locomotion === 'fly' && passingOverGround ? -10 : 0;
+    this.currentAirLift += (targetAirLift - this.currentAirLift) * Math.min(1, dt * 10);
+    if (this.airSlipstream) {
+      const targetSlipAlpha = passingOverGround ? 0.85 : 0;
+      this.airSlipstream.alpha += (targetSlipAlpha - this.airSlipstream.alpha) * Math.min(1, dt * 10);
+      this.airSlipstream.y = this.bodyBaseY + this.currentAirLift;
+    }
+
+    // Compute attack wind-up progress (0..1) shortly before the next strike fires.
+    let windUp = 0;
+    if (
+      unit.activity === 'attacking' &&
+      this.attackImpulse <= 0.05 &&
+      simTimeMs !== undefined &&
+      attackIntervalMs !== undefined
+    ) {
+      const effectiveInterval = attackIntervalMs / Math.max(0.5, unit.haste);
+      const windUpWindow = Math.min(260, Math.max(110, effectiveInterval * 0.34));
+      const untilStrike = unit.nextAttackAtMs - simTimeMs;
+      if (untilStrike > 0 && untilStrike <= windUpWindow) {
+        windUp = 1 - untilStrike / windUpWindow;
+      }
+    }
+
+    // Locomotion-driven procedural motion (never alters simulation coordinates).
     const facing = this.side === 'player' ? 1 : -1;
     let offsetX = 0;
-    let offsetY = 0;
+    let offsetY = this.currentAirLift;
     let rot = 0;
     let sxMul = 1;
     let syMul = 1;
 
     if (unit.activity === 'advancing') {
       this.blockedIndicator.setVisible(false);
-      if (this.isFly) {
-        // Clear soaring wing-beat hover + graceful glide bank.
-        const wing = Math.sin(this.animTime * 5.6 + this.uid);
-        const bank = Math.cos(this.animTime * 5.6 + this.uid);
-        offsetY = wing * 8;
-        rot = facing * (0.05 + bank * 0.065);
-        sxMul = 1 - wing * 0.05;
-        syMul = 1 + wing * 0.09;
+      if (this.locomotion === 'fly') {
+        // Aerial: elevated hover bob + wing/thruster banking tilt.
+        const wing = Math.sin(this.animTime * 5.2 + this.uid);
+        const bank = Math.cos(this.animTime * 5.2 + this.uid);
+        offsetY += wing * 6.5;
+        rot = facing * (0.065 + bank * 0.075);
+        sxMul = 1 - wing * 0.055;
+        syMul = 1 + wing * 0.095;
+      } else if (this.locomotion === 'two_foot') {
+        // Bipedal: heavy alternating stride bounce + upright chest swagger.
+        const stride = Math.sin(this.animTime * 7.4 + this.uid);
+        const step = Math.abs(stride);
+        offsetY += -step * 6.5;
+        rot = facing * (stride * 0.085);
+        sxMul = 1 + (0.5 - step) * 0.09;
+        syMul = 1 + (step - 0.5) * 0.11;
       } else {
-        // Clear bounding/running ground stride with hop arc & landing squash.
-        const raw = Math.sin(this.animTime * 10.5 + this.uid);
-        const hop = Math.abs(raw);
-        offsetY = -hop * 7;
-        rot = facing * (raw * 0.075);
-        sxMul = 1 + (0.5 - hop) * 0.08;
-        syMul = 1 + (hop - 0.5) * 0.1;
+        // Quadruped (`four_foot`): snappy bounding gait + horizontal pounce stretch.
+        const stride = Math.sin(this.animTime * 11.4 + this.uid);
+        const bound = Math.abs(stride);
+        offsetY += -bound * 8.5;
+        rot = facing * (stride * 0.105);
+        sxMul = 1 + (bound - 0.4) * 0.13;
+        syMul = 1 + (0.4 - bound) * 0.11;
       }
     } else if (unit.activity === 'attacking') {
       this.blockedIndicator.setVisible(false);
-      // Coiled combat ready stance between hits, snapping forward on actual `attack` strikes.
-      const breath = Math.sin(this.animTime * 7 + this.uid);
-      offsetX = -3 * facing;
-      offsetY = this.isFly ? breath * 4.5 : -Math.max(0, breath) * 1.5;
-      rot = -facing * 0.05;
-      sxMul = 0.97 + breath * 0.025;
-      syMul = 1.03 - breath * 0.025;
+      const breath = Math.sin(this.animTime * 6.4 + this.uid);
+      if (this.locomotion === 'fly') {
+        // Aerial idle & dive wind-up (banks upward before diving onto target).
+        offsetY += breath * 4 - windUp * 6;
+        offsetX = -3 * facing - windUp * 5 * facing;
+        rot = -facing * (0.04 + windUp * 0.16);
+        sxMul = 0.98 + breath * 0.025;
+        syMul = 1.02 - breath * 0.025 + windUp * 0.06;
+      } else if (this.locomotion === 'two_foot') {
+        // Bipedal combat idle & overhead wind-up coil.
+        offsetX = -2 * facing - windUp * 5 * facing;
+        offsetY += -Math.max(0, breath) * 1.5 - windUp * 3;
+        rot = -facing * (0.05 + windUp * 0.16);
+        sxMul = 0.98 + breath * 0.02 - windUp * 0.06;
+        syMul = 1.02 - breath * 0.02 + windUp * 0.09;
+      } else {
+        // Quadruped combat idle & low crouch wind-up before pouncing.
+        offsetX = -3 * facing - windUp * 6 * facing;
+        offsetY += Math.max(0, breath) * 1.2 + windUp * 4;
+        rot = -facing * (0.04 + windUp * 0.08);
+        sxMul = 1.02 + breath * 0.02 - windUp * 0.1;
+        syMul = 0.97 - breath * 0.02 + windUp * 0.08;
+      }
     } else {
-      // Blocked: firm braced stance with rapid clash tension.
+      // Blocked: distinct ground-blocker stop stance (or aerial hover hold).
       this.blockedIndicator.setVisible(!this.isFly);
-      offsetX = Math.sin(this.animTime * 30 + this.uid) * 2;
-      offsetY = this.isFly ? Math.sin(this.animTime * 4.5 + this.uid) * 4 : 0;
-      rot = -facing * 0.08;
-      sxMul = 0.94;
-      syMul = 1.05;
+      const clash = Math.sin(this.animTime * 28 + this.uid) * 1.8;
+      if (this.locomotion === 'fly') {
+        offsetX = clash * 0.6;
+        offsetY += Math.sin(this.animTime * 5 + this.uid) * 4;
+        rot = -facing * 0.05;
+        sxMul = 0.96;
+        syMul = 1.04;
+      } else if (this.locomotion === 'two_foot') {
+        // Braced upright guard stance.
+        offsetX = clash;
+        rot = -facing * 0.09;
+        sxMul = 1.07;
+        syMul = 0.94;
+      } else {
+        // Low dug-in haunches guard stance.
+        offsetX = clash;
+        offsetY += 3;
+        rot = -facing * 0.06;
+        sxMul = 1.06;
+        syMul = 0.89;
+      }
     }
 
-    // Layer crisp event-driven strike lunge and hit recoil on top of base activity motion.
+    // Layer crisp event-driven strike lunge, hit recoil, and stagger wobble on top.
     if (this.attackImpulse > 0) {
       const strike = Math.sin(this.attackImpulse * Math.PI);
-      offsetX += strike * 15 * facing;
-      offsetY -= strike * (this.isFly ? 2 : 4);
-      rot += facing * 0.2 * strike;
-      sxMul += strike * 0.16;
-      syMul -= strike * 0.08;
+      if (this.locomotion === 'fly') {
+        offsetX += strike * 16 * facing;
+        offsetY += strike * 9;
+        rot += facing * 0.24 * strike;
+        sxMul += strike * 0.15;
+        syMul -= strike * 0.06;
+      } else if (this.locomotion === 'two_foot') {
+        offsetX += strike * 16 * facing;
+        offsetY -= strike * 5;
+        rot += facing * 0.28 * strike;
+        sxMul += strike * 0.16;
+        syMul -= strike * 0.1;
+      } else {
+        // Quadruped low pounce lunge.
+        offsetX += strike * 20 * facing;
+        offsetY += strike * 2;
+        rot += facing * 0.18 * strike;
+        sxMul += strike * 0.22;
+        syMul -= strike * 0.12;
+      }
     }
 
     if (this.hitRecoil > 0) {
       const recoil = Math.sin(this.hitRecoil * Math.PI);
-      offsetX -= recoil * 9 * facing;
-      rot -= facing * 0.15 * recoil;
-      sxMul -= recoil * 0.08;
-      syMul += recoil * 0.08;
+      offsetX -= recoil * 11 * facing;
+      rot -= facing * 0.17 * recoil;
+      sxMul -= recoil * 0.09;
+      syMul += recoil * 0.09;
+    }
+
+    if (this.staggerMs > 0) {
+      const wobble = Math.sin(this.animTime * 42 + this.uid);
+      offsetX += wobble * 3.5;
+      rot += wobble * 0.09;
     }
 
     // Apply clear animation to single-image sprites (or container for geometric shapes).
@@ -1114,6 +1233,7 @@ export class UnitView {
       this.bodySprite.setScale(facing * s * sxMul, s * syMul);
       this.bodySprite.rotation = rot;
     } else if (this.bodyGraphics) {
+      this.bodyGraphics.setScale(facing * sxMul, syMul);
       this.bodyGraphics.rotation = rot;
     }
 
@@ -1124,7 +1244,7 @@ export class UnitView {
     }
 
     if (this.bossHalo) {
-      this.bossHalo.rotation += (this.bossEnraged ? 2.4 : 1.1) * (deltaMs / 1000);
+      this.bossHalo.rotation += (this.bossEnraged ? 2.4 : 1.1) * dt;
     }
     if (this.bossAura) {
       const ratio = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
@@ -1133,23 +1253,41 @@ export class UnitView {
         this.bossEnraged = enraged;
         this.bossAura.setFillStyle(enraged ? 0xdc2626 : 0x9f1239, enraged ? 0.34 : 0.24);
         this.bossAura.setStrokeStyle(2.5, enraged ? 0xf97316 : 0xfbbf24, 0.95);
-        if (this.bodySprite && !this.destroyed) {
-          if (enraged) this.bodySprite.setTint(0xffc2b4);
-          else this.bodySprite.clearTint();
-        }
+        this.restoreBaseTint();
       }
       const pulse = 1 + Math.sin(this.animTime * (this.bossEnraged ? 7.5 : 4.5)) * (this.bossEnraged ? 0.15 : 0.1);
       this.bossAura.setScale(pulse);
     }
 
-    // Ground shadow responds clearly to unit hop / fly height.
-    const shadowScale = Phaser.Math.Clamp(1 + offsetY * 0.016, 0.72, 1.15);
+    // Ground shadow responds clearly to unit hop / fly elevation height.
+    const heightDelta = offsetY - this.currentAirLift * 0.35;
+    const shadowScale = Phaser.Math.Clamp(1 + heightDelta * 0.016, 0.64, 1.16);
     this.shadow.setScale(shadowScale, shadowScale);
+    this.shadow.setAlpha(this.isFly ? (passingOverGround ? 0.24 : 0.32) : 0.55);
+  }
+
+  private restoreBaseTint(): void {
+    if (this.destroyed || !this.bodySprite?.active) return;
+    if (this.staggerTint !== null) {
+      this.bodySprite.setTint(this.staggerTint);
+    } else if (this.bossEnraged) {
+      this.bodySprite.setTint(0xffc2b4);
+    } else {
+      this.bodySprite.clearTint();
+    }
+  }
+
+  /** Brief visual stagger tint + wobble (e.g. from Roar / Shockwave / Stun-Push). */
+  playStagger(durationMs = 360, tintHex = 0xfde047): void {
+    if (this.destroyed) return;
+    this.staggerMs = Math.max(this.staggerMs, durationMs);
+    this.staggerTint = tintHex;
+    this.restoreBaseTint();
   }
 
   /** Current screen coordinates of the unit's body center (for arrow/projectile targeting). */
   getImpactPosition(): { readonly x: number; readonly y: number } {
-    return { x: this.root.x, y: this.root.y + this.bodyBaseY };
+    return { x: this.root.x, y: this.root.y + this.bodyBaseY + this.currentAirLift };
   }
 
   /** Visual strike lunge + slash/energy burst when core emits an `attack` event for this unit. */
@@ -1168,26 +1306,29 @@ export class UnitView {
       ease: 'Quad.easeOut',
     });
 
-    // Crisp forward strike arc/bolt so every attack reads unmistakably across the lane.
+    // Crisp locomotion-matched strike arc so every attack reads unmistakably across the lane.
     const facing = this.side === 'player' ? 1 : -1;
     const startX = this.root.x + facing * (this.spriteSpec ? 26 : 16);
-    const startY = this.root.y + this.bodyBaseY;
+    const startY = this.root.y + this.bodyBaseY + this.currentAirLift;
     const slash = this.scene.add.graphics().setPosition(startX, startY).setDepth(this.root.depth + 4);
-    slash.lineStyle(3, this.elementColor, 0.95);
+    slash.lineStyle(this.locomotion === 'two_foot' ? 3.5 : 2.8, this.elementColor, 0.95);
     slash.beginPath();
-    slash.arc(0, 0, this.isBoss ? 22 : 14, -0.9, 0.9, false);
+    slash.arc(0, 0, this.isBoss ? 22 : this.locomotion === 'two_foot' ? 16 : 14, -0.9, 0.9, false);
     slash.strokePath();
     slash.setScale(facing, 1);
 
     this.scene.tweens.add({
       targets: slash,
-      x: startX + facing * (this.isFly ? 26 : 16),
+      x: startX + facing * (this.locomotion === 'fly' ? 28 : this.locomotion === 'four_foot' ? 20 : 16),
+      y: startY + (this.locomotion === 'fly' ? 6 : 0),
       scaleX: facing * 1.45,
       scaleY: 1.35,
       alpha: 0,
       duration: 210,
       ease: 'Cubic.easeOut',
-      onComplete: () => slash.destroy(),
+      onComplete: () => {
+        if (slash.active) slash.destroy();
+      },
     });
   }
 
@@ -1197,14 +1338,10 @@ export class UnitView {
     this.hitRecoil = 1;
     if (this.bodySprite) {
       this.bodySprite.setTintFill(0xffffff);
-      this.scene.time.delayedCall(100, () => {
-        if (!this.destroyed && this.bodySprite?.active) {
-          if (this.bossEnraged) {
-            this.bodySprite.setTint(0xffc2b4);
-          } else {
-            this.bodySprite.clearTint();
-          }
-        }
+      this.hitFlashTimer?.remove(false);
+      this.hitFlashTimer = this.scene.time.delayedCall(95, () => {
+        this.hitFlashTimer = null;
+        this.restoreBaseTint();
       });
     } else {
       this.hitOverlay.setAlpha(0.8);
@@ -1218,7 +1355,7 @@ export class UnitView {
     }
 
     const popText = this.scene.add
-      .text(this.root.x, this.root.y + this.bodyBaseY - 18, `-${damage}`, {
+      .text(this.root.x, this.root.y + this.bodyBaseY + this.currentAirLift - 18, `-${damage}`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: this.isBoss ? '14px' : '12px',
         fontStyle: 'bold',
@@ -1242,16 +1379,23 @@ export class UnitView {
           alpha: 0,
           duration: 280,
           ease: 'Quad.easeOut',
-          onComplete: () => popText.destroy(),
+          onComplete: () => {
+            if (popText.active) popText.destroy();
+          },
         });
       },
     });
   }
 
-  /** Removes the unit view, optionally with a quick pop-out burst on death. */
+  /** Removes the unit view, optionally with a locomotion-matched defeat burst. */
   destroy(died = false): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.hitFlashTimer?.remove(false);
+    this.hitFlashTimer = null;
+    this.scene.tweens.killTweensOf(this.bodyContainer);
+    this.scene.tweens.killTweensOf(this.attackFlare);
+    this.scene.tweens.killTweensOf(this.hitOverlay);
 
     if (!died) {
       this.root.destroy();
@@ -1259,11 +1403,11 @@ export class UnitView {
     }
 
     const burstX = this.root.x;
-    const burstY = this.root.y + this.bodyBaseY;
+    const burstY = this.root.y + this.bodyBaseY + this.currentAirLift;
     const facing = this.side === 'player' ? 1 : -1;
     const burstColor = this.isBoss ? 0xfbbf24 : SIDE_PALETTES[this.side].primary;
 
-    // Knockback dissolve ghost for custom sprites so defeats read clearly.
+    // Knockback dissolve ghost for custom sprites so defeats read clearly by locomotion.
     if (this.bodySprite && this.spriteSpec) {
       const ghost = this.scene.add
         .image(burstX, burstY + (this.spriteSpec.offsetY ?? 0), this.bodySprite.texture.key)
@@ -1272,32 +1416,53 @@ export class UnitView {
         .setDepth(this.root.depth + 2);
       this.scene.tweens.add({
         targets: ghost,
-        x: burstX - facing * 22,
-        y: ghost.y - 12,
-        rotation: -facing * 0.42,
+        x: burstX - facing * (this.locomotion === 'fly' ? 18 : 24),
+        y: ghost.y + (this.locomotion === 'fly' ? 22 : -10),
+        rotation: -facing * (this.locomotion === 'fly' ? 0.65 : 0.42),
         alpha: 0,
-        scaleX: facing * this.spriteBaseScale * this.baseScale * 0.65,
-        scaleY: this.spriteBaseScale * this.baseScale * 0.65,
-        duration: this.isBoss ? 420 : 250,
+        scaleX: facing * this.spriteBaseScale * this.baseScale * 0.6,
+        scaleY: this.spriteBaseScale * this.baseScale * 0.6,
+        duration: this.isBoss ? 440 : 260,
         ease: 'Cubic.easeOut',
-        onComplete: () => ghost.destroy(),
+        onComplete: () => {
+          if (ghost.active) ghost.destroy();
+        },
       });
     }
 
     const ring = this.scene.add
-      .circle(burstX, burstY, this.isBoss ? 14 : 9, burstColor, 0.35)
+      .circle(burstX, burstY, this.isBoss ? 15 : 9, burstColor, 0.35)
       .setStrokeStyle(2, burstColor, 0.9)
       .setDepth(this.root.depth + 3);
 
     this.scene.tweens.add({
       targets: ring,
-      scaleX: this.isBoss ? 3.2 : 2.1,
-      scaleY: this.isBoss ? 3.2 : 2.1,
+      scaleX: this.isBoss ? 3.4 : 2.2,
+      scaleY: this.isBoss ? 3.4 : 2.2,
       alpha: 0,
-      duration: this.isBoss ? 380 : 220,
+      duration: this.isBoss ? 400 : 230,
       ease: 'Cubic.easeOut',
-      onComplete: () => ring.destroy(),
+      onComplete: () => {
+        if (ring.active) ring.destroy();
+      },
     });
+
+    if (this.isBoss) {
+      const outerRing = this.scene.add
+        .circle(burstX, burstY, 18, 0xf43f5e, 0)
+        .setStrokeStyle(3, 0xfef08a, 0.95)
+        .setDepth(this.root.depth + 4);
+      this.scene.tweens.add({
+        targets: outerRing,
+        scale: 4.5,
+        alpha: 0,
+        duration: 500,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          if (outerRing.active) outerRing.destroy();
+        },
+      });
+    }
 
     this.root.destroy();
   }
