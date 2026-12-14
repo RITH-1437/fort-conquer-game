@@ -41,6 +41,12 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   lightningStrike: { freqStart: 980, freqEnd: 260, durationSec: 0.3, type: 'sawtooth', gain: 0.2 },
   fireballStrike: { freqStart: 180, freqEnd: 60, durationSec: 0.4, type: 'sawtooth', gain: 0.22 },
   beastClawStrike: { freqStart: 620, freqEnd: 180, durationSec: 0.26, type: 'triangle', gain: 0.18 },
+  monsterSkillRoar: { freqStart: 195, freqEnd: 74, durationSec: 0.28, type: 'sawtooth', gain: 0.14 },
+  monsterSkillBreath: { freqStart: 320, freqEnd: 135, durationSec: 0.24, type: 'triangle', gain: 0.12 },
+  monsterSkillSlash: { freqStart: 700, freqEnd: 210, durationSec: 0.14, type: 'triangle', gain: 0.11 },
+  monsterSkillDive: { freqStart: 540, freqEnd: 165, durationSec: 0.18, type: 'sine', gain: 0.11 },
+  monsterSkillSupport: { freqStart: 520, freqEnd: 880, durationSec: 0.22, type: 'sine', gain: 0.12 },
+  skillReady: { freqStart: 660, freqEnd: 990, durationSec: 0.12, type: 'sine', gain: 0.08 },
   waveEasy: { freqStart: 320, freqEnd: 480, durationSec: 0.2, type: 'sine', gain: 0.12 },
   waveMedium: { freqStart: 280, freqEnd: 520, durationSec: 0.24, type: 'triangle', gain: 0.14 },
   waveHard: { freqStart: 220, freqEnd: 140, durationSec: 0.34, type: 'sawtooth', gain: 0.16 },
@@ -56,6 +62,17 @@ const SYNTH_TONES: Readonly<Record<AudioCue, ToneSpec>> = {
   fusionStart: { freqStart: 260, freqEnd: 640, durationSec: 0.35, type: 'sine', gain: 0.14 },
   fusionReveal: { freqStart: 440, freqEnd: 980, durationSec: 0.42, type: 'triangle', gain: 0.18 },
 };
+
+const THROTTLED_CUES: ReadonlySet<AudioCue> = new Set([
+  'attack',
+  'unitDied',
+  'fortSiege',
+  'monsterSkillRoar',
+  'monsterSkillBreath',
+  'monsterSkillSlash',
+  'monsterSkillDive',
+  'monsterSkillSupport',
+]);
 
 const MAX_HISTORY = 32;
 
@@ -143,7 +160,8 @@ export class AudioManager {
   play(cue: AudioCue, context: AudioEventContext = {}): void {
     const t = nowMs();
     const prev = this.lastPlayedAt.get(cue) ?? -Infinity;
-    if ((cue === 'attack' || cue === 'unitDied' || cue === 'fortSiege') && t - prev < this.minCueGapMs) return;
+    const minGap = cue.startsWith('monsterSkill') ? Math.max(this.minCueGapMs, 140) : this.minCueGapMs;
+    if (THROTTLED_CUES.has(cue) && t - prev < minGap) return;
     this.lastPlayedAt.set(cue, t);
 
     this.history.push({ cue, context, timestampMs: t });

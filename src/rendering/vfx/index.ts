@@ -1,5 +1,15 @@
 export { BattleVfx, type BattlefieldBounds } from './BattleVfx.ts';
 export {
+  SkillVfx,
+  type DiveStrikeOptions,
+  type ElementalBurstOptions,
+  type RoarShockwaveOptions,
+  type SkillPoint,
+  type SkillSurgeBounds,
+  type SlashRushOptions,
+  type SupportPulseOptions,
+} from './SkillVfx.ts';
+export {
   CHANGELOG_ENTRIES,
   showChangelogCard,
   type ChangelogCardHandle,

@@ -432,9 +432,19 @@ export class FortView {
           alpha: 0,
           duration: isBreach ? 420 : 280,
           ease: 'Quad.easeOut',
-          onComplete: () => dmgText.destroy(),
+          onComplete: () => {
+            if (dmgText.active) dmgText.destroy();
+          },
         });
       },
     });
+  }
+
+  destroy(): void {
+    this.scene.tweens.killTweensOf(this.container);
+    this.scene.tweens.killTweensOf(this.hitFlash);
+    if (this.container.active) {
+      this.container.destroy(true);
+    }
   }
 }
