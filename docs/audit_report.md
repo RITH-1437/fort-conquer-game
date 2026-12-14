@@ -14,7 +14,7 @@
 | CI (GitHub Actions + Vercel) | ✅ green on PR #91 |
 | Bundle | Entry 127 kB · Phaser 1.19 MB · Supabase 219 kB (loaded at idle) |
 
-**Signs:** ✅ 20 · 🔧 2 · ⚡ 2 · 🗑️ 1
+**Signs:** ✅ 20 · 🔧 2 · ⚡ 2 · 🗑️ 0
 
 ---
 
@@ -41,7 +41,7 @@
 | 17 | Agent rules | ✅ Only CC and AGY open and merge PRs; OC retired | `AGENTS.md` |
 | 18 | Tasks | ✅ All task docs `[DONE]` | `docs/*/0*.md` |
 | 19 | `main` folder | ✅ Up to date with GitHub and clean | integration folder |
-| 20 | Cleanup | ✅ Removed `oc-work`, `fc-oc`, `agy-release-v1.2.0`, dead code and stale stash | git |
+| 20 | Cleanup | ✅ Removed `oc-work`, `cc-new-user-experience` and their worktrees, `agy-release-v1.2.0`, dead code and stale stash; only `main`, `cc-work`, `codex-work`, `agy-work` remain | git |
 
 ---
 
@@ -65,9 +65,7 @@
 
 ## 5. 🗑️ Should Remove
 
-| Item | Note |
-| --- | --- |
-| 🗑️ `cc-new-user-experience` branch + `../fc-cc-new-user-experience` worktree | Merged in PR #89 with 0 unique commits; safe to delete |
+Nothing left to remove.
 
 **Kept on purpose:** monster preview GIFs (9.2 MB; unused by the game but approved art), the blueprint PDF (deleting it doesn't shrink git history), and the `main`-folder stash holding `@vercel/analytics` (waiting on your decision).
 
@@ -78,4 +76,3 @@
 1. **You:** merge PR #91. Rotate the OAuth secret if needed. Decide on `@vercel/analytics`, the GIFs and balance tooling.
 2. **`main` folder:** `git pull --ff-only` after the merge.
 3. **`codex-work` / `agy-work`:** merge `origin/main` before their next task (20 and 18 commits behind).
-4. **Cleanup:** delete `cc-new-user-experience` and its worktree.
