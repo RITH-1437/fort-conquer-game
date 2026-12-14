@@ -13,7 +13,7 @@ description: CC (Claude Code) role for Fort Conquer Rebuild — owner of the hea
 
 ## Rules
 
-1. **Push only to `cc-work`** (and `cc-integration` in Block 4). `main` is protected: changes reach it only through a pull request.
+1. **Push only to `cc-work`** (and `cc-integration` in Block 4). `main` is protected: changes reach it only through a pull request. CC (with AGY) is one of the two agents allowed to open and merge PRs, including PRs for `codex-work` and `oc-work` once they're marked *Ready for PR*. Merge only when CI is green and the branch is current with `origin/main`.
 2. **Dependency-first:** Before starting a task, check its *Depends on*. Finish incomplete prerequisites first.
 3. **Headless core:** No Phaser, DOM, `Math.random` or wall-clock time in `src/core`. All randomness uses `src/core/replay/rng.ts`.
 4. **Deterministic:** Same config + seed + actions per tick must give the same `hashBattleState`. Never iterate in a non-deterministic order.

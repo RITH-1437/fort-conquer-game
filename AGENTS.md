@@ -33,18 +33,29 @@ Then open your current task in `docs/<you>/` and check its *Depends on*.
 ## 3. Git Rules
 
 1. **Push only to your own branch.** Never to `main`, never to another agent's branch.
-2. **`main` is protected.** Everything lands through a pull request: `gh pr create --base main --head <your-branch>`. A rejected push to `main` means "open a PR", never "find a workaround".
-3. **One task per PR**, or one clear slice of a task. Title: `Task NN: <what>`.
-4. **Merge `origin/main` into your branch before opening a PR** and fix any conflicts on your branch.
-5. **Never** force-push, rewrite pushed history, use `--no-verify`, or commit `node_modules/`, `dist/`, `.env` or secrets.
-6. **Commit messages:** imperative summary under 72 characters, then a short body saying what changed and why.
-7. **PR descriptions go through a file:** write the Markdown to a temp file and run `gh pr create --body-file <file>` (or `gh pr edit <n> --body-file <file>`). Never pass Markdown inline in PowerShell: its backtick escapes turn `` `r ``, `` `f ``, `` `b ``, `` `n `` into control characters and corrupt the text.
-8. **Don't merge PRs yourself** unless the user asks you to.
+2. **Only CC and AGY open and merge pull requests.**
+
+   | Agent | Push own branch | Open / edit PRs | Merge PRs |
+   | ----- | :-------------: | :-------------: | :-------: |
+   | CC    | ✅ | ✅ | ✅ |
+   | AGY   | ✅ | ✅ | ✅ |
+   | Codex | ✅ | ❌ | ❌ |
+   | OC    | ✅ | ❌ | ❌ |
+
+   - **Codex and OC** push finished work to their own branch, set the task to `[REVIEW]`, and add a *Ready for PR* note in the task doc (branch, commit, checks run). They never run `gh pr create`, `gh pr edit`, `gh pr merge` or any other merge into `main`.
+   - **CC or AGY** then reviews that branch and opens the PR for it: `gh pr create --base main --head codex-work` (or `oc-work`), naming the authoring agent in the description.
+   - **Merge only when** CI is green, the branch is up to date with `origin/main`, and the §7 Definition of Done holds. Use a merge commit (`gh pr merge <n> --merge`), never squash or rebase over another agent's history.
+3. **`main` is protected.** Everything lands through a pull request. A rejected push to `main` means "get a PR opened", never "find a workaround".
+4. **One task per PR**, or one clear slice of a task. Title: `Task NN: <what>`.
+5. **Merge `origin/main` into your branch before asking for or opening a PR**, and fix any conflicts on your branch.
+6. **Never** force-push, rewrite pushed history, use `--no-verify`, or commit `node_modules/`, `dist/`, `.env` or secrets.
+7. **Commit messages:** imperative summary under 72 characters, then a short body saying what changed and why.
+8. **PR descriptions go through a file** (CC and AGY): write the Markdown to a temp file and run `gh pr create --body-file <file>` (or `gh pr edit <n> --body-file <file>`). Never pass Markdown inline in PowerShell: its backtick escapes turn `` `r ``, `` `f ``, `` `b ``, `` `n `` into control characters and corrupt the text.
 
 ## 4. Tasks
 
 - **Dependency-first:** If a task's *Depends on* is not merged into `main`, do that prerequisite first, or work against a fixture (see §6) and say so in the PR.
-- **Status tags** at the top of each task doc: `[OPEN]` ready to start · `[ACTIVE]` in progress · `[REVIEW]` PR open · `[BLOCKED: reason]` · `[DONE]` merged into `main`. Set `[REVIEW]` when you open the PR; it becomes `[DONE]` after merge.
+- **Status tags** at the top of each task doc: `[OPEN]` ready to start · `[ACTIVE]` in progress · `[REVIEW]` pushed and waiting for (or in) a PR · `[BLOCKED: reason]` · `[DONE]` merged into `main`. Set `[REVIEW]` when your work is pushed and ready; it becomes `[DONE]` after merge.
 - **Update your task doc as you go:** tick acceptance criteria and add a short *Notes for other agents* section for anything they must know (new exports, how to use them).
 - **`[OPEN]` handoffs:** You may pick up another agent's `[OPEN]` task only after your own active tasks are done. Mark it `[ACTIVE]` with your name, work on **your own** branch, and say so in the PR.
 - **Blocked?** Set `[BLOCKED: reason]`, write what you need in *Requests*, and move to another unblocked item.

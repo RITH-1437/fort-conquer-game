@@ -20,6 +20,7 @@ Day-to-day working rules (ownership, git, Definition of Done, how agents communi
 
 - **`main` is protected.** Nobody pushes to it, admins included. Work lands only through pull requests; review conversations must be resolved before merging. Force-pushes and deleting `main` are blocked.
 - **Own-branch push rule:** Each agent commits and pushes only to its own branch (CC may also use `cc-integration` in Block 4). Never push to another agent's branch.
+- **PR and merge rule:** Only **CC and AGY** open, edit and merge pull requests. Codex and OC push to their own branch and mark the task *Ready for PR*. CC or AGY then opens the PR and merges it once CI is green (see `AGENTS.md` §3).
 - **Dependency-first rule:** Each task spec (`docs/<agent>/NN_taskName.md`) lists *Depends on*. If a prerequisite is incomplete, finish it first.
 - **`[OPEN]` handoffs:** Owners work their own folder first. A helper agent may pick up an `[OPEN]` task from another folder, finishing its prerequisites first, and pushes the work to the **helper's own** branch.
 - **Task status tags:** `[ACTIVE]` (in progress), `[OPEN]` (ready for anyone once prerequisites are done), `[DONE]`.

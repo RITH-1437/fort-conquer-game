@@ -22,7 +22,7 @@ Read `AGENTS.md` at the start of every session.
 5. **Custom monster art:** Follow `skills/agy/monster-sprites/SKILL.md`. Store approved PNGs in `public/assets/monsters/`, register them in `MONSTER_SPRITES`, keep automatic geometric fallbacks for any unlisted monster, and get user OK for each new sprite.
 6. **Erasable TypeScript & aliases:** No `enum`, `namespace`, or constructor parameter properties (`erasableSyntaxOnly: true`, `verbatimModuleSyntax: true`). Use `@core/*`, `@data/*`, `@ui/*`, `@rendering/*`, and `@audio/*`.
 7. **Only edit what you own:** Never edit `src/core/`, `src/data/`, or unclaimed `src/ui/` folders. Log shared contract needs in `docs/cc/contract-requests.md`.
-8. **Status tags:** `[OPEN]` → `[ACTIVE]` → `[REVIEW]` (when PR opens) → `[DONE]` (after merge).
+8. **Status tags:** `[OPEN]` → `[ACTIVE]` → `[REVIEW]` (pushed and ready, or PR open) → `[DONE]` (after merge).
 9. **Auto-resolve PR merge conflicts:** When checking open PRs (including on the 5-minute PR schedule), if a PR has merge conflicts (`CONFLICTING`), proactively resolve it inside `../fc-agy` on `agy-work` by merging `origin/main` + `origin/<head-branch>`, preserving both sides cleanly, verifying `typecheck`, `check:sim`, `check:data`, `check:profile`, and `build`, pushing `agy-work`, and opening a conflict-free PR to `main` (never pushing to `main` or another agent's branch).
 
 ## Before Every PR
