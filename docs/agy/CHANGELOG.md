@@ -7,6 +7,20 @@ All notable changes, art milestones, balance updates, and bug fixes are document
 
 ---
 
+## v1.2.0 — Dec 14, 2026 (10-Star Hybrid Ascension, Final Boss Intros & Full Monster Art)
+
+- **Hybrid Ascension (PR #86):**
+  - Extended hybrids from ★5 to ★10; ★5–★10 ascension requires three copies of the same hybrid at the same star tier.
+- **Campaign & Art (PR #84, PR #85):**
+  - Added Final Boss intros to every stage and expanded custom sprite coverage to all 52 monsters.
+- **Combat Balance (PR #87):**
+  - Increased Gorilla's attack range to `0.05`, above the four-foot walker maximum of `0.04`; validated the Stage 9 mix of ground, two-foot, and flying enemies.
+
+## v1.1.0 — Dec 13, 2026 (Coin Skills, 5-Star Fusions, Attack Flair & Installable App)
+
+- Added Lightning and Fireball coin skills, expanded hybrid fusion up to ★5, and introduced additional attack effects.
+- Added selling in the Monster sheet and installable PWA support.
+
 ## v1.0.0 — Dec 12, 2026 (Mobile Scaling, 10-Level Generator, Endless Siege, Town Hall Balance & Sell-Back)
 
 - **Mobile & Stage Select (`src/main.ts`, `index.html`, `vercel.json` — PR #54):**
