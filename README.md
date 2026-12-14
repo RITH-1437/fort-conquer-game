@@ -3,7 +3,7 @@
 **5-lane monster strategy game** · summon beasts ➜ push lanes ➜ break the enemy fort.
 
 [![Play](https://img.shields.io/badge/▶_Play_now-fort--conquer--game.vercel.app-2563eb)](https://fort-conquer-game.vercel.app/)
-[![Version](https://img.shields.io/badge/version-v1.3.2-16a34a)](public/changelog.html)
+[![Version](https://img.shields.io/badge/version-v1.3.3-16a34a)](public/changelog.html)
 [![CI](https://github.com/RITH-1437/fort-conquer-game/actions/workflows/ci.yml/badge.svg)](https://github.com/RITH-1437/fort-conquer-game/actions/workflows/ci.yml)
 
 `TypeScript` · `Phaser 3` · `Vite` · `Supabase` · `Vercel`
@@ -76,7 +76,7 @@ flowchart LR
 | ⚡ Point generator | Lv 1 ➜ Lv 10 · 1 ➜ 10 points/sec |
 | 🏯 Player fort | Lv 1 ➜ Lv 10 · 1,000 ➜ 10,000 HP · more storage |
 | 🏹 Hero rank | E ➜ D ➜ C ➜ B ➜ A ➜ S ➜ SS ➜ National ➜ Monarch |
-| 🗺️ Campaign | 100 stages · 10 worlds · 👹 every stage ends with a Final Boss; stage 1 and every 5th stage add a milestone boss |
+| 🗺️ Campaign | 100 stages · 10 worlds · 👹 every stage ends with a Final Boss (🐾 walk ⇄ 🪽 fly, rotating); stage 1 and every 5th stage add a milestone boss |
 
 🌍 Grassland ➜ Highway ➜ Desert ➜ Cloud Silk ➜ Glass Sea ➜ Frost Field ➜ Stone Waste ➜ Moon ➜ Lava Rift ➜ Sun Core
 

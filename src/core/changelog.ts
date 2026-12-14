@@ -22,6 +22,17 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
     version: APP_VERSION_LABEL,
     date: 'Dec 15, 2026',
+    title: 'A Different Final Boss Every Stage',
+    tag: 'NEW',
+    highlights: [
+      'Final Bosses now alternate between walking and flying beasts, instead of almost always flying.',
+      'The boss changes from stage to stage, with 15 different beasts across the campaign.',
+      'Milestone stages (every 5th) still bring the strongest boss of their type.',
+    ],
+  },
+  {
+    version: 'v1.3.2',
+    date: 'Dec 15, 2026',
     title: 'Store Intros for Every Hero & Monster',
     tag: 'NEW',
     highlights: [
